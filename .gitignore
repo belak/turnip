@@ -4,3 +4,6 @@
 # Built binaries
 /tmp/
 /result*
+
+# Handoff and review notes for agents; kept out of the repo.
+/docs/handoff/

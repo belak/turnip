@@ -48,8 +48,15 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 
 ## Rules
 
+- Handoff, plan, and review documents live in `docs/handoff/`, which git
+  ignores. Keep scratch review reports in runtime-managed artifact
+  directories, not in the repo root.
 - Use the justfile recipes (`just test`, `just lint`, `just build`,
   `just generate`) instead of calling `go` directly.
+- Run `just check` before every commit: it regenerates code, then runs
+  `just fmt --ci` (fails on any file treefmt would change, non-Go files
+  included), `just lint`, and `just test`. Commit anything it regenerated,
+  since CI's `check-generate` fails on uncommitted generated output.
 - No cgo, no ORM, no Cobra. The stack is ff/v4, go-toml/v2, expr-lang/expr,
   ncruces/go-sqlite3, sqlc, `github.com/belak/x/migrate`, and
   `go.senan.xyz/taglib`.

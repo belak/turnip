@@ -40,6 +40,11 @@ lint:
 fmt *args:
     treefmt {{ args }}
 
+# Run CI's checks before committing: regenerate, then formatting, lint, and
+# tests. Commit anything it regenerates; CI fails on uncommitted output.
+[group('check')]
+check: generate (fmt "--ci") lint test
+
 # Verify that generated files are up to date and committed
 [group('ci')]
 check-generate: generate
