@@ -45,11 +45,16 @@ type app struct {
 	ctx        context.Context
 	stdin      *bufio.Reader
 	lines      chan lineResult
+	wants      chan struct{}
+	reading    bool
 	eof        bool
 	stdout     io.Writer
 	stderr     io.Writer
 	tty        bool
 	configPath string
+	// editorIn and editorOut are the terminal $EDITOR runs on.
+	editorIn  io.Reader
+	editorOut io.Writer
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
@@ -59,16 +64,27 @@ type IO struct {
 	Stdout io.Writer
 	Stderr io.Writer
 	TTY    bool
+	// EditorIn and EditorOut are the terminal streams $EDITOR runs on;
+	// nil gives it none.
+	EditorIn  io.Reader
+	EditorOut io.Writer
 }
 
 // Main runs turnip with args (without the program name) on the process's
 // standard streams and returns the exit code.
 func Main(ctx context.Context, args []string) int {
+	// The editor gets the terminal: stdout when it is one, else stderr.
+	editorOut := os.Stderr
+	if isTerminal(os.Stdout) {
+		editorOut = os.Stdout
+	}
 	return Run(ctx, args, IO{
-		Stdin:  os.Stdin,
-		Stdout: os.Stdout,
-		Stderr: os.Stderr,
-		TTY:    isTerminal(os.Stdin) && isTerminal(os.Stderr),
+		Stdin:     os.Stdin,
+		Stdout:    os.Stdout,
+		Stderr:    os.Stderr,
+		TTY:       isTerminal(os.Stdin) && isTerminal(os.Stderr),
+		EditorIn:  os.Stdin,
+		EditorOut: editorOut,
 	})
 }
 
@@ -85,7 +101,10 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		stdin = strings.NewReader("")
 	}
 	stdout, stderr := stdio.Stdout, stdio.Stderr
-	a := &app{ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY}
+	a := &app{
+		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY,
+		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut,
+	}
 
 	rootFlags := ff.NewFlagSet("turnip")
 	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $TURNIP_CONFIG, then $XDG_CONFIG_HOME/turnip/config.toml)")
@@ -97,7 +116,9 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
 			a.importCommand(rootFlags),
+			a.editCommand(rootFlags),
 			a.reconcileCommand(rootFlags),
+			a.forgetCommand(rootFlags),
 			a.showCommand(rootFlags),
 			a.statusCommand(rootFlags),
 			a.doctorCommand(rootFlags),

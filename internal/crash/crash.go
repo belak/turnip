@@ -4,7 +4,7 @@
 package crash
 
 // Points at which a writer has published a file but not yet recorded it,
-// plus Staged, where tests make outside edits during a write.
+// plus Staged and EditorClosed, where tests make outside edits.
 const (
 	// Staged follows copying a master file to staging, before writing it.
 	Staged = "staged"
@@ -17,6 +17,9 @@ const (
 	// IntentCommitted follows committing a plan's new pins and analysis,
 	// before any of its files are written.
 	IntentCommitted = "intent-committed"
+	// EditorClosed follows the editor exiting during turnip edit, where
+	// tests make outside edits during an editor session.
+	EditorClosed = "editor-closed"
 	// ImportCommitted follows the import's catalog commit, before any
 	// master file is written.
 	ImportCommitted = "import-committed"

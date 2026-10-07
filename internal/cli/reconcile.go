@@ -82,7 +82,7 @@ func (a *app) reconcile(ctx context.Context, md mode, src string) error {
 		}
 	}
 
-	r := &reconcileRun{app: a, s: s, mode: md, planner: planner}
+	r := &reconcileRun{app: a, s: s, mode: md}
 	var work []*apply.Plan
 	for _, p := range plans {
 		if ctx.Err() != nil {
@@ -101,7 +101,7 @@ func (a *app) reconcile(ctx context.Context, md mode, src string) error {
 			r.skipped++
 			continue
 		}
-		p, ok, err := r.resolveConflicts(ctx, p)
+		p, ok, err := a.resolveConflicts(ctx, md, planner, p, "run turnip reconcile interactively")
 		if err != nil {
 			return err
 		}
@@ -212,10 +212,9 @@ func recordOnly(work []*apply.Plan) []*apply.Plan {
 }
 
 type reconcileRun struct {
-	app     *app
-	s       *session
-	mode    mode
-	planner *apply.Planner
+	app  *app
+	s    *session
+	mode mode
 
 	proposed, applied, skipped, failed int
 	interrupted, declined              bool
@@ -224,16 +223,16 @@ type reconcileRun struct {
 // resolveConflicts asks about each outside edit, then replans the album
 // with the chosen pins in memory and the reviewed observations of the
 // conflicting tracks as their baseline. Nothing is committed here; the
-// pins commit only when the album is applied.
-func (r *reconcileRun) resolveConflicts(ctx context.Context, p *apply.Plan) (*apply.Plan, bool, error) {
+// pins commit only when the album is applied. Outside an interactive run
+// the album is skipped, with hint saying how to decide.
+func (a *app) resolveConflicts(ctx context.Context, md mode, planner *apply.Planner, p *apply.Plan, hint string) (*apply.Plan, bool, error) {
 	conflicts := p.Conflicts()
 	if len(conflicts) == 0 {
 		return p, true, nil
 	}
-	a := r.app
-	if r.mode != interactive {
-		reason := "skipped: outside edits need a decision; run turnip reconcile interactively"
-		if r.mode == dryRun {
+	if md != interactive {
+		reason := "skipped: outside edits need a decision; " + hint
+		if md == dryRun {
 			reason = "would skip: outside edits need a decision"
 		}
 		fmt.Fprintf(a.stdout, "  %s\n\n", reason)
@@ -288,8 +287,8 @@ func (r *reconcileRun) resolveConflicts(ctx context.Context, p *apply.Plan) (*ap
 	for _, tp := range conflicts {
 		approved[tp.Track.Row.ID] = tp.Obs
 	}
-	replanned := r.planner.Plan(ctx, &album, approved)
-	replanned.Pins = proposed
+	replanned := planner.Plan(ctx, &album, approved)
+	replanned.Pins, replanned.Unpins = mergePins(p.Pins, p.Unpins, proposed)
 	fmt.Fprintln(a.stdout, "after those choices:")
 	printPlan(a.stdout, replanned, false)
 	fmt.Fprintln(a.stdout)
@@ -297,6 +296,22 @@ func (r *reconcileRun) resolveConflicts(ctx context.Context, p *apply.Plan) (*ap
 		return nil, false, nil
 	}
 	return replanned, true, nil
+}
+
+// mergePins adds pins chosen during conflict review to a plan's proposed
+// pin changes; a later pin on the same field replaces an earlier pin or
+// unpin.
+func mergePins(pins, unpins, later []dbq.Pin) ([]dbq.Pin, []dbq.Pin) {
+	same := func(p dbq.Pin) func(dbq.Pin) bool {
+		return func(old dbq.Pin) bool { return old.Field == p.Field && old.TrackID == p.TrackID }
+	}
+	pins, unpins = slices.Clone(pins), slices.Clone(unpins)
+	for _, p := range later {
+		pins = slices.DeleteFunc(pins, same(p))
+		unpins = slices.DeleteFunc(unpins, same(p))
+		pins = append(pins, p)
+	}
+	return pins, unpins
 }
 
 // pinValue turns a file's tag values into a pin value for the field.

@@ -14,16 +14,18 @@ limited.
 
 ## Status
 
-Build steps 1 and 2 are done. Turnip keeps a catalog in
-`$XDG_DATA_HOME/turnip/turnip.db` and can take in the existing master and
-keep it in line with the config. There is no MusicBrainz support yet, so
-every album is imported as-is from its own tags.
+Build steps 1 to 3 are done. Turnip keeps a catalog in
+`$XDG_DATA_HOME/turnip/turnip.db`, can take in the existing master, keep
+it in line with the config, and pin corrections made in an editor. There
+is no MusicBrainz support yet, so every album is imported as-is from its
+own tags.
 
 ```sh
 turnip doctor --init-root /path/to/master   # mark the master root once
 turnip import --dry-run /path/to/master     # preview the in-place import
 turnip import /path/to/master               # review and import each album
 turnip reconcile                            # arm the config gate
+turnip edit 'album == "Kind of Blue"'       # pin corrections in $EDITOR
 turnip status                               # what to run next
 ```
 
@@ -36,6 +38,16 @@ turnip status                               # what to run next
 - `reconcile [QUERY]` makes master files match desired state after a config
   change or an interrupted run. Outside edits are conflicts: pin the file's
   value, overwrite it, or skip the album.
+- `edit QUERY` opens the selected albums' metadata as TOML in `$EDITOR`.
+  Changing a value pins it, removing a name from `pinned` returns the
+  field to its upstream value, and `""` pins a field empty. Invalid
+  documents reopen with the errors at the top. The resulting tag and path
+  changes are shown with Apply / Edit again / Discard; approved pins are
+  committed, then the files are written. `edit` always needs a terminal.
+- `forget QUERY` removes albums from the catalog, pins and all, and leaves
+  their files where they are. `status` then lists their directories as
+  uncatalogued. It also runs while the config gate is blocked, so an album
+  whose files are lost can be dropped and `reconcile` can finish.
 - `show QUERY [--check]` prints each album's pinned, desired, and file
   values. `status` summarizes the catalog from cached state.
 - `doctor` checks helpers, roots and their markers, NFS options, the lock,

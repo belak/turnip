@@ -15,7 +15,8 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 - `cmd/turnip` - entrypoint
 - `internal/cli` - ff/v4 commands, execution modes, prompts, exit codes;
   end-to-end tests, including SIGKILL crash tests that re-run the test
-  binary as turnip (`TestMain` in `helpers_test.go`)
+  binary as turnip, and as `$EDITOR` for `edit` (`TestMain` in
+  `helpers_test.go`)
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/meta` - field registry and desired album/track metadata
 - `internal/paths` - Expr path rendering and post-processing; golden
@@ -27,6 +28,7 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 - `internal/apply` - plans and executes master file changes under the file
   safety rules, recording each operation as it completes
 - `internal/importer` - in-place import discovery, proposals, and commit
+- `internal/editdoc` - the `edit` TOML document and its pin changes
 - `internal/fsafe` - containment, symlink refusal, staging, verified copies
 - `internal/roots` - root markers and the root gate
 - `internal/lock` - the single-writer flock

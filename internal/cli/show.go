@@ -171,7 +171,7 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 		}
 		desired := m.Value(f.Name)
 		file, mixed := albumFileValue(observed, f)
-		if desired == "" && file == "" {
+		if _, pinned := albumPins[f.Name]; desired == "" && file == "" && !pinned {
 			continue
 		}
 		differs := mixed || (len(f.Tags) > 0 && !sameValue(f, desired, file))
@@ -204,7 +204,7 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 				continue
 			}
 			desired := m.Tracks[i].Value(f.Name)
-			if desired == "" && file == "" {
+			if _, pinned := pins[f.Name]; desired == "" && file == "" && !pinned {
 				continue
 			}
 			row(!sameValue(f, desired, file), f.Name+" "+label, "-", pinCell(pins, f.Name), dash(desired), dash(file))

@@ -126,8 +126,10 @@ and a catalog root of that kind already recorded, it refuses, since a new
 marker would reinterpret catalog paths against another tree.
 
 **Step 2 interaction** (import). Without MusicBrainz, the review offers
-**Import this album** or **Skip**; Edit, Different match, and As-is arrive
-with steps 3 and 4. Every album is as-is, so `import --apply` skips them all
+**Import this album** or **Skip**. Decided with Kaleb in step 3: Edit,
+Different match, and As-is all arrive with step 4, where the review is
+built around MusicBrainz candidates; step 3 builds `edit` on catalogued
+albums only. Every album is as-is, so `import --apply` skips them all
 and exits 1. `reconcile` asks about each conflict field, then asks once to
 apply the whole proposal. Prompts read line answers on stderr/stdin (no
 Huh forms yet); Ctrl-C at a prompt cancels the run.
@@ -151,6 +153,62 @@ the rsgain version, so upgrading rsgain does not re-measure the library.
 `assets` (one row per file holding applied and observed state).
 `import_sources`, `snapshots` (MusicBrainz), `mb_cache`, and `outputs` are
 left to the steps that need them; migrations add them then.
+
+**Adding a name to `pinned`** (edit). The document table does not say
+what a name added to `pinned` with its value unchanged does. Decided with
+Kaleb: it pins the field's current value, so `pinned` lists what will be
+pinned. A name of a field that is not editable at that level is an error.
+
+**Forget and the config gate** (Gates, forget). Every writer but
+`reconcile` is gated, but a lost file makes every unscoped reconcile skip
+its album, so the gate could never clear while `forget`, the documented
+fix for a missing file, is refused. Decided with Kaleb: `forget` skips the
+config gate. It still checks config validity, the root marker, and the
+writer lock, and clears staging like any writer. It never writes master
+files, so a changed policy cannot make it write the wrong thing.
+
+**Forgotten albums in status** (forget, status). `status` reads
+uncatalogued directories from the last `doctor --scan`. Decided with
+Kaleb: `forget` drops scan findings for the forgotten files and records
+an uncatalogued finding for each album directory, so `status` lists them
+at once; the next scan replaces them. After an interrupted move leaves
+an album's tracks in two directories, each gets a finding. There is no `outputs` table until
+step 5, which must keep ownership rows when an album is forgotten.
+
+**Edit document details** (edit). Choices that follow from the spec but
+are not spelled out there:
+
+- The `id` lines identify each album and track block, so a block whose
+  id is missing, unknown, or repeated is an error rather than an ignored
+  read-only change. Deleting a whole block changes nothing.
+- Values are typed: strings and dates quoted, `disc` and `number` whole
+  numbers from 1, `compilation` true or false. A changed `date` must be
+  YYYY, YYYY-MM, or YYYY-MM-DD. `""` on `compilation` means false.
+- The MusicBrainz IDs appear as read-only lines when present; derived
+  fields (`year`, `discs`, `disc_tracks`) do not, and adding one is a
+  read-only change, ignored with a warning.
+- A reopened document saved without changes while it still has errors
+  ends the session with exit 1, so a user who cannot fix it is not stuck
+  in a loop.
+- The Apply / Edit again / Discard menu defaults to Discard, as generic
+  confirmations default to No; end of input discards too.
+- After the editor, the edited albums are planned with fresh reads, so an
+  outside edit made during the session is a conflict even when it kept
+  the file's size and mtime. Conflicts follow the reconcile rules; blocked
+  albums and albums skipped at a conflict keep none of their edits.
+- Directory collisions are checked again after conflict choices and
+  again after the approval reread, since a pinned file value can move an
+  album and an album that is not applied keeps its stored pins, which
+  still reserve its directory. Each dropped album can reserve another
+  directory, so the check repeats until nothing more drops.
+- Apply rereads every file of each album once more, then commits every
+  approved album's pin changes in one transaction before writing any
+  file. An album that changed since the proposal is refused before its
+  pins commit; one that changes after the commit keeps its pins and is
+  left for `reconcile`, like any interrupted write.
+- `$EDITOR` runs through `sh -c`, so it may carry arguments, and falls
+  back to `vi`. It gets the terminal, with stdout replaced by stderr when
+  stdout is redirected.
 
 **Mount points** (Roots). The spec now says whether a root is a mount point
 does not matter. `doctor` reports it as information only, and

@@ -100,6 +100,38 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	return nil
 }
 
+// Recheck rereads every file of the album and compares it with the
+// reviewed observation, and checks the destinations again, so intent is
+// not committed for an album that changed during review. A track that
+// changed has its fresh observation cached, so the next run shows the
+// outside edit.
+func (e *Executor) Recheck(ctx context.Context, p *Plan) error {
+	if blockers := Destinations(e.Root, p); len(blockers) > 0 {
+		return fmt.Errorf("destination changed since the proposal: %s", blockers[0])
+	}
+	for _, tp := range p.Tracks {
+		if _, err := e.precondition(ctx, tp); err != nil {
+			return fmt.Errorf("%s: %w", tp.From, err)
+		}
+	}
+	for _, a := range p.assets() {
+		if !a.Drop {
+			if err := e.sameAsset(a); err != nil {
+				return err
+			}
+			continue
+		}
+		now, err := ObserveAsset(e.Root, dbq.Asset{}, a.From, false)
+		if err != nil {
+			return err
+		}
+		if !now.Missing {
+			return fmt.Errorf("%s: %w", a.From, errChanged)
+		}
+	}
+	return nil
+}
+
 // commitIntent measures the album if it needs analysis, then commits the
 // plan's new pins and the measurements together, before any file write.
 func (e *Executor) commitIntent(ctx context.Context, p *Plan) error {
@@ -114,13 +146,13 @@ func (e *Executor) commitIntent(ctx context.Context, p *Plan) error {
 			return err
 		}
 	}
-	if results == nil && len(p.Pins) == 0 {
+	if results == nil && len(p.Pins) == 0 && len(p.Unpins) == 0 {
 		return nil
 	}
 
 	now := catalog.Now()
 	err := e.DB.Tx(ctx, func(q *dbq.Queries) error {
-		if err := CommitPins(ctx, q, p.Pins); err != nil {
+		if err := CommitPins(ctx, q, p.Pins, p.Unpins); err != nil {
 			return err
 		}
 		for i, r := range results {
@@ -155,8 +187,20 @@ func (e *Executor) commitIntent(ctx context.Context, p *Plan) error {
 	return nil
 }
 
-// CommitPins records proposed pins, replacing any pin on the same field.
-func CommitPins(ctx context.Context, q *dbq.Queries, pins []dbq.Pin) error {
+// CommitPins removes unpinned fields, then records proposed pins,
+// replacing any pin on the same field.
+func CommitPins(ctx context.Context, q *dbq.Queries, pins, unpins []dbq.Pin) error {
+	for _, pin := range unpins {
+		var err error
+		if pin.TrackID.Valid {
+			err = q.DeleteTrackPin(ctx, dbq.DeleteTrackPinParams{TrackID: pin.TrackID, Field: pin.Field})
+		} else {
+			err = q.DeleteAlbumPin(ctx, dbq.DeleteAlbumPinParams{AlbumID: pin.AlbumID, Field: pin.Field})
+		}
+		if err != nil {
+			return fmt.Errorf("remove pin %s: %w", pin.Field, err)
+		}
+	}
 	for _, pin := range pins {
 		var err error
 		if pin.TrackID.Valid {

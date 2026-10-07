@@ -12,6 +12,11 @@ import (
 // printPlan writes an album's proposal. Every catalogued file gets a line
 // when it changes; unchanged files are counted, or with everyFile listed.
 func printPlan(w io.Writer, p *apply.Plan, everyFile bool) {
+	printPlanWith(w, p, everyFile, nil)
+}
+
+// printPlanWith writes a proposal with extra lines after its heading.
+func printPlanWith(w io.Writer, p *apply.Plan, everyFile bool, extra []string) {
 	m := p.Desired.Meta
 	year := ""
 	if m.Year != 0 {
@@ -22,6 +27,9 @@ func printPlan(w io.Writer, p *apply.Plan, everyFile bool) {
 		source = "mb:" + p.Album.Row.MbAlbumid
 	}
 	fmt.Fprintf(w, "== %s\n   %s%s, %s, %s\n", dash(p.Album.Dir()), dash(m.Album), year, dash(m.AlbumArtist), source)
+	for _, line := range extra {
+		fmt.Fprintf(w, "  %s\n", line)
+	}
 
 	unchanged := 0
 	for _, tp := range p.Tracks {

@@ -102,13 +102,18 @@ type lineResult struct {
 
 // readLine reads one line from stdin, returning early with
 // context.Canceled when the command's context is cancelled (Ctrl-C at a
-// prompt). The reading goroutine lives until the process exits or the
-// line arrives.
+// prompt). A goroutine reads one line per request, so nothing is read
+// from stdin between prompts, while an editor owns the terminal. It
+// lives until the process exits or stdin ends.
 func (a *app) readLine() (string, error) {
+	if a.eof {
+		return "", io.EOF
+	}
 	if a.lines == nil {
-		a.lines = make(chan lineResult)
+		a.lines = make(chan lineResult, 1)
+		a.wants = make(chan struct{})
 		go func() {
-			for {
+			for range a.wants {
 				line, err := a.stdin.ReadString('\n')
 				a.lines <- lineResult{line, err}
 				if err != nil {
@@ -117,11 +122,13 @@ func (a *app) readLine() (string, error) {
 			}
 		}()
 	}
-	if a.eof {
-		return "", io.EOF
+	if !a.reading {
+		a.wants <- struct{}{}
+		a.reading = true
 	}
 	select {
 	case r := <-a.lines:
+		a.reading = false
 		if r.err != nil {
 			a.eof = true
 		}

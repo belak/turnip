@@ -209,27 +209,29 @@ func (a *app) statusScan(ctx context.Context, s *session) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	if !ok {
-		fmt.Fprintln(a.stdout, "scan: never run; run: turnip doctor --scan")
-		return nil
-	}
 	complete, _, err := db.Setting(ctx, s.db.Q, db.SettingScanComplete)
 	if err != nil {
 		return failureErr(err)
 	}
+	// forget records findings too, so there can be some before any scan.
 	findings, err := s.db.Q.ListScanFindings(ctx)
 	if err != nil {
 		return failureErr(err)
+	}
+	if !ok {
+		fmt.Fprintln(a.stdout, "scan: never run; run: turnip doctor --scan")
 	}
 	counts := map[string]int{}
 	for _, f := range findings {
 		counts[f.Kind]++
 	}
-	state := "complete"
-	if complete != "true" {
-		state = "incomplete, so nothing was recorded as missing"
+	if ok {
+		state := "complete"
+		if complete != "true" {
+			state = "incomplete, so nothing was recorded as missing"
+		}
+		fmt.Fprintf(a.stdout, "scan: last doctor --scan %s (%s)\n", age(at), state)
 	}
-	fmt.Fprintf(a.stdout, "scan: last doctor --scan %s (%s)\n", age(at), state)
 	if n := counts["uncatalogued"]; n > 0 {
 		fmt.Fprintf(a.stdout, "  %d uncatalogued album director(ies); run: turnip import --dry-run PATH\n", n)
 	}

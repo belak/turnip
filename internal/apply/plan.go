@@ -51,6 +51,9 @@ type Plan struct {
 	// before its files are written. The album's desired state already
 	// includes them.
 	Pins []dbq.Pin
+	// Unpins are pins to remove, by album, track, and field, committed
+	// with Pins.
+	Unpins []dbq.Pin
 	// Blockers skip the album; each names the reason.
 	Blockers []string
 	// Notes are informational lines for the proposal.
