@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/alecthomas/assert/v2 v2.11.0
+	github.com/belak/x v0.0.0-20260929221658-aee2021080d9
 	github.com/expr-lang/expr v1.17.8
 	github.com/ncruces/go-sqlite3 v0.35.6
 	github.com/pelletier/go-toml/v2 v2.4.3

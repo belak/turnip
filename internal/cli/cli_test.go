@@ -69,6 +69,8 @@ func TestUsage(t *testing.T) {
 		{name: "unknown flag", args: []string{"show", "--bogus", "x"}, code: exitUsage, stderr: "bogus"},
 		{name: "show without path", args: []string{"--config", e.config, "show"}, code: exitUsage, stderr: "at least one PATH"},
 		{name: "doctor with args", args: []string{"--config", e.config, "doctor", "x"}, code: exitUsage, stderr: "no arguments"},
+		{name: "version", args: []string{"version"}, code: exitOK, stdout: "turnip "},
+		{name: "version with args", args: []string{"version", "x"}, code: exitUsage, stderr: "no arguments"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -345,6 +347,16 @@ func TestShow(t *testing.T) {
 			assert.Contains(t, stderr, tt.stderr)
 		})
 	}
+}
+
+func TestVersionStamp(t *testing.T) {
+	old := Version
+	t.Cleanup(func() { Version = old })
+	Version = "v1.2.3"
+
+	code, stdout, _ := run(t, "version")
+	assert.Equal(t, exitOK, code)
+	assert.True(t, strings.HasPrefix(stdout, "turnip v1.2.3 (go"), stdout)
 }
 
 func TestShowMissingPath(t *testing.T) {

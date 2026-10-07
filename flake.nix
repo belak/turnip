@@ -32,12 +32,17 @@
             rsgain
           ];
 
-          turnip = pkgs.buildGoModule {
+          turnip = pkgs.buildGoModule rec {
             pname = "turnip";
             version = "0.0.1-dev";
             src = ./.;
-            vendorHash = "sha256-oiszA+1DShnFslitwX7XwYP9sfYcTLVmpfNwoB/xqSY=";
+            vendorHash = "sha256-9cH5d3C4gmRmLw4HzaNTv0u2cZAM1Ku2/6XQFFIMwKU=";
             subPackages = [ "cmd/turnip" ];
+            ldflags = [
+              "-s"
+              "-w"
+              "-X github.com/belak/turnip/internal/cli.Version=v${version}"
+            ];
             env.CGO_ENABLED = 0;
             nativeBuildInputs = [ pkgs.makeWrapper ];
             nativeCheckInputs = helpers;

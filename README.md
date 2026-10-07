@@ -21,6 +21,7 @@ Build step 1 (read-only) is done:
   next to what the files hold. Rows marked `*` differ.
 - `turnip doctor` checks the config, roots, `flac`/`lame`/`rsgain`, and
   the database if one exists.
+- `turnip version` prints the build version.
 
 Nothing writes files yet.
 

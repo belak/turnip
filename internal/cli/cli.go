@@ -61,6 +61,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Subcommands: []*ff.Command{
 			a.showCommand(rootFlags),
 			a.doctorCommand(rootFlags),
+			a.versionCommand(rootFlags),
 		},
 	}
 
