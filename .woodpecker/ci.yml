@@ -1,4 +1,5 @@
-# CI: formatting, generated code, lint, tests, and the Nix package build.
+# CI: formatting, generated code, and lint in parallel, then tests and the
+# Nix package build.
 when:
   - event: pull_request
   - event: push
@@ -11,6 +12,7 @@ steps:
       NIX_CONFIG: experimental-features = nix-command flakes
     commands:
       - nix develop --command just fmt --ci
+    depends_on: []
 
   check-generate:
     image: nixos/nix:2.35.1
@@ -19,13 +21,15 @@ steps:
     commands:
       - git config --global --add safe.directory '*' || true
       - nix develop --command just check-generate
+    depends_on: []
 
-  lint:
+  check-lint:
     image: nixos/nix:2.35.1
     environment:
       NIX_CONFIG: experimental-features = nix-command flakes
     commands:
       - nix develop --command just lint
+    depends_on: []
 
   test:
     image: nixos/nix:2.35.1
@@ -33,6 +37,7 @@ steps:
       NIX_CONFIG: experimental-features = nix-command flakes
     commands:
       - nix develop --command just test
+    depends_on: [check-fmt, check-generate, check-lint]
 
   build:
     image: nixos/nix:2.35.1
@@ -40,3 +45,4 @@ steps:
       NIX_CONFIG: experimental-features = nix-command flakes
     commands:
       - nix build --print-build-logs
+    depends_on: [test]
