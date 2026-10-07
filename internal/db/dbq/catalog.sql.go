@@ -10,12 +10,44 @@ import (
 	"database/sql"
 )
 
+const deleteAlbum = `-- name: DeleteAlbum :exec
+DELETE FROM albums WHERE id = ?
+`
+
+func (q *Queries) DeleteAlbum(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteAlbum, id)
+	return err
+}
+
+const deleteAlbumPin = `-- name: DeleteAlbumPin :exec
+DELETE FROM pins WHERE album_id = ? AND track_id IS NULL AND field = ?
+`
+
+type DeleteAlbumPinParams struct {
+	AlbumID int64
+	Field   string
+}
+
+func (q *Queries) DeleteAlbumPin(ctx context.Context, arg DeleteAlbumPinParams) error {
+	_, err := q.db.ExecContext(ctx, deleteAlbumPin, arg.AlbumID, arg.Field)
+	return err
+}
+
 const deleteAsset = `-- name: DeleteAsset :exec
 DELETE FROM assets WHERE id = ?
 `
 
 func (q *Queries) DeleteAsset(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteAsset, id)
+	return err
+}
+
+const deleteScanFinding = `-- name: DeleteScanFinding :exec
+DELETE FROM scan_findings WHERE id = ?
+`
+
+func (q *Queries) DeleteScanFinding(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteScanFinding, id)
 	return err
 }
 
@@ -34,6 +66,20 @@ DELETE FROM settings WHERE key = ?
 
 func (q *Queries) DeleteSetting(ctx context.Context, key string) error {
 	_, err := q.db.ExecContext(ctx, deleteSetting, key)
+	return err
+}
+
+const deleteTrackPin = `-- name: DeleteTrackPin :exec
+DELETE FROM pins WHERE track_id = ? AND field = ?
+`
+
+type DeleteTrackPinParams struct {
+	TrackID sql.NullInt64
+	Field   string
+}
+
+func (q *Queries) DeleteTrackPin(ctx context.Context, arg DeleteTrackPinParams) error {
+	_, err := q.db.ExecContext(ctx, deleteTrackPin, arg.TrackID, arg.Field)
 	return err
 }
 

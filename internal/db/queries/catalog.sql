@@ -155,3 +155,15 @@ UPDATE tracks SET path = ? WHERE id = ?;
 
 -- name: UpdateAssetPath :exec
 UPDATE assets SET path = ? WHERE id = ?;
+
+-- name: DeleteAlbumPin :exec
+DELETE FROM pins WHERE album_id = ? AND track_id IS NULL AND field = ?;
+
+-- name: DeleteTrackPin :exec
+DELETE FROM pins WHERE track_id = ? AND field = ?;
+
+-- name: DeleteAlbum :exec
+DELETE FROM albums WHERE id = ?;
+
+-- name: DeleteScanFinding :exec
+DELETE FROM scan_findings WHERE id = ?;
