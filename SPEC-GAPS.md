@@ -26,6 +26,11 @@ default; any key it sets replaces the default, and a list it sets replaces
 the whole list. The file must state `schema` itself. A minimal config is
 `schema = 1` plus `library.master`.
 
+**Lyrics tag** (Field registry). 34 master tracks hold lyrics only in
+`UNSYNCEDLYRICS`, which mediafile also writes. Decided: `lyrics` reads
+`LYRICS`, then `UNSYNCEDLYRICS`; writes use `LYRICS`. Synced lyrics (ID3
+`SYLT`, LRC) are out of scope.
+
 ## Open
 
 **`show` input before the catalog exists** (Commands, Build order step 1).

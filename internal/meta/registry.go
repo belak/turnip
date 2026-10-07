@@ -104,7 +104,7 @@ var registry = []Field{
 	{Name: "disc", Scope: TrackScope, Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER"}},
 	{Name: "number", Scope: TrackScope, Type: Int, Editable: true, Required: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER"}},
 	{Name: "disc_tracks", Scope: TrackScope, Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS"}},
-	{Name: "lyrics", Scope: TrackScope, Type: String, Editable: true, Source: "import snapshot only", Beets: "lyrics", Tags: []string{"LYRICS"}},
+	{Name: "lyrics", Scope: TrackScope, Type: String, Editable: true, Source: "import snapshot only", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
 	{Name: "mb_trackid", Scope: TrackScope, Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}},
 	{Name: "mb_releasetrackid", Scope: TrackScope, Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}},
 	{Name: "mb_artistid", Scope: TrackScope, Type: MBIDList, Source: "MB", Beets: "mb_artistid", Tags: []string{"MUSICBRAINZ_ARTISTID"}},

@@ -182,6 +182,24 @@ func TestDerive(t *testing.T) {
 	}
 }
 
+func TestTagFallback(t *testing.T) {
+	tests := []struct {
+		name  string
+		files []TrackTags
+		want  string
+	}{
+		{"lyrics", []TrackTags{tags("LYRICS", "a")}, "a"},
+		{"unsynced lyrics only", []TrackTags{tags("UNSYNCEDLYRICS", "b")}, "b"},
+		{"lyrics preferred", []TrackTags{tags("UNSYNCEDLYRICS", "b", "LYRICS", "a")}, "a"},
+		{"neither", []TrackTags{tags("TITLE", "x")}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, FromTags(tt.files).Tracks[0].Lyrics)
+		})
+	}
+}
+
 func TestSortTracks(t *testing.T) {
 	a := FromTags([]TrackTags{
 		tags("DISCNUMBER", "2", "TRACKNUMBER", "1", "TITLE", "c"),
