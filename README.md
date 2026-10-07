@@ -14,11 +14,10 @@ limited.
 
 ## Status
 
-Build step 1 (read-only) is done:
+Build step 1 (read-only) is done. Its `show PATH...` directory mode and
+the artist alias rules were dropped from the spec and removed; `show` returns
+with the catalog in step 2.
 
-- `turnip show PATH...` finds album directories under each path and
-  prints, per album, every registry field and each track's rendered path
-  next to what the files hold. Rows marked `*` differ.
 - `turnip doctor` checks the config, roots, `flac`/`lame`/`rsgain`, and
   the database if one exists.
 - `turnip version` prints the build version.

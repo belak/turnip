@@ -59,7 +59,6 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ShortHelp: "manage a FLAC master library and its MP3 tree",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
-			a.showCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},

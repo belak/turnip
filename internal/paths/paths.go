@@ -55,10 +55,6 @@ type Env struct {
 	MBReleaseTrackID string   `expr:"mb_releasetrackid"`
 	MBArtistID       []string `expr:"mb_artistid"`
 
-	// PathArtist is albumartist after artist_aliases.
-	PathArtist string `expr:"path_artist"`
-	// PathTrackArtist is the track artist after artist_aliases.
-	PathTrackArtist string `expr:"path_track_artist"`
 	// EditionSuffix is empty or a bracketed disambiguator with its leading
 	// space, such as " [2014]".
 	EditionSuffix string `expr:"edition_suffix"`
@@ -71,11 +67,6 @@ var padFunc = expr.Function("pad",
 	new(func(int, int) string),
 )
 
-type alias struct {
-	re     *regexp.Regexp
-	folder string
-}
-
 type replacement struct {
 	re   *regexp.Regexp
 	with string
@@ -84,7 +75,6 @@ type replacement struct {
 // Renderer turns desired metadata into sanitized relative paths.
 type Renderer struct {
 	components []*vm.Program
-	aliases    []alias
 	replace    []replacement
 }
 
@@ -99,14 +89,6 @@ func New(cfg config.Paths) (*Renderer, error) {
 			continue
 		}
 		r.components = append(r.components, prog)
-	}
-	for i, a := range cfg.ArtistAliases {
-		re, err := a.Regexp()
-		if err != nil {
-			errs = append(errs, fmt.Errorf("paths.artist_aliases[%d].match: %w", i, err))
-			continue
-		}
-		r.aliases = append(r.aliases, alias{re: re, folder: a.Folder})
 	}
 	for i, rule := range cfg.Replace {
 		re, err := rule.Regexp()
@@ -123,17 +105,6 @@ func New(cfg config.Paths) (*Renderer, error) {
 		return nil, err
 	}
 	return &r, nil
-}
-
-// Alias returns the folder name for an artist: the first alias whose
-// pattern matches the whole name, or the name itself.
-func (r *Renderer) Alias(artist string) string {
-	for _, a := range r.aliases {
-		if a.re.MatchString(artist) {
-			return a.folder
-		}
-	}
-	return artist
 }
 
 // Error is a path that cannot be rendered or fails a check.
@@ -232,9 +203,7 @@ func (r *Renderer) env(a *meta.Album, t *meta.Track, editionSuffix string) Env {
 		MBReleaseTrackID: t.MBReleaseTrackID,
 		MBArtistID:       t.MBArtistID,
 
-		PathArtist:      r.Alias(a.AlbumArtist),
-		PathTrackArtist: r.Alias(t.Artist),
-		EditionSuffix:   editionSuffix,
+		EditionSuffix: editionSuffix,
 	}
 }
 

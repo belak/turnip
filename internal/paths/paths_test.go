@@ -62,33 +62,13 @@ func goldenCases() []goldenCase {
 			"0.1 So What")},
 		{name: "multi-disc", album: album("Glenn Crytzer", "Two Discs", "2014",
 			"1.1 First", "1.2 Second", "2.1 Third")},
-		{name: "compilation with aliased track artists", album: comp},
+		{name: "compilation", album: comp},
 		{name: "compilation flag without Various Artists", album: compFlag},
 		{name: "Various Artists without MusicBrainz", album: album("Various Artists", "Tagged Only", "",
 			"1.1 Song // Someone")},
 		{name: "missing year", album: album("Artist", "Undated", "", "1.1 Song")},
 		{name: "existing aunique suffix", album: album("Artist", "Same Title", "2014", "1.1 Song"), edition: " [2014]"},
 		{name: "same title other edition", album: album("Artist", "Same Title", "2014", "1.1 Song"), edition: " [Deluxe]"},
-	}
-
-	// Every artist alias, in order, plus near misses.
-	for _, artist := range []string{
-		"Jacob Zimmerman", "The Jacob Zimmerman Quintet",
-		"Glenn Crytzer", "THE GLENN CRYTZER ORCHESTRA", "Glenn Crytzer and His Syncopators",
-		"Jonathan Doyle", "The Jonathan Doyle Sextet",
-		"Greg Ruby", "The Greg Ruby Quartet",
-		"The Spirit of Kansas City Meets Chicago",
-		"The Oxblood Melodians",
-		"Jonathan Stout and His Campus Five featuring Hilary Alexander",
-		"Jonathan Stout and his Campus Five",
-		"The Oxblood Melodians & Friends",
-		"Spirit of Kansas City Meets Chicago",
-		"Mr. Glenn Crytzer",
-	} {
-		cases = append(cases, goldenCase{
-			name:  "alias: " + artist,
-			album: album(artist, "Album", "2020", "1.1 Song"),
-		})
 	}
 
 	// Every replace rule, ported and built in.
@@ -162,27 +142,6 @@ func TestGolden(t *testing.T) {
 	want, err := os.ReadFile(golden)
 	assert.NoError(t, err)
 	assert.Equal(t, string(want), b.String())
-}
-
-func TestAliasWholeValue(t *testing.T) {
-	r := defaultRenderer(t)
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"exact", "The Oxblood Melodians", "Jonathan Doyle"},
-		{"case-insensitive", "the oxblood melodians", "Jonathan Doyle"},
-		{"longer name without .*", "The Oxblood Melodians & Friends", "The Oxblood Melodians & Friends"},
-		{"trailing .*", "Glenn Crytzer Orchestra", "Glenn Crytzer"},
-		{"not anchored at start", "Mr. Glenn Crytzer", "Mr. Glenn Crytzer"},
-		{"empty", "", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, r.Alias(tt.in))
-		})
-	}
 }
 
 func TestBareRenderer(t *testing.T) {

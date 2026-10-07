@@ -59,21 +59,8 @@ type Analysis struct {
 
 // Paths holds the path expressions and their post-processing rules.
 type Paths struct {
-	Album         []string      `toml:"album"`
-	ArtistAliases []ArtistAlias `toml:"artist_aliases"`
-	Replace       []Replace     `toml:"replace"`
-}
-
-// ArtistAlias maps matching artist names to a folder name, for paths only.
-type ArtistAlias struct {
-	Match  string `toml:"match"`
-	Folder string `toml:"folder"`
-}
-
-// Regexp compiles the alias pattern so it matches the whole value,
-// case-insensitively.
-func (a ArtistAlias) Regexp() (*regexp.Regexp, error) {
-	return regexp.Compile(`(?i)^(?:` + a.Match + `)$`)
+	Album   []string  `toml:"album"`
+	Replace []Replace `toml:"replace"`
 }
 
 // Replace is one ordered path-component replacement.
@@ -267,14 +254,6 @@ func (c *Config) validate() error {
 
 	if len(c.Paths.Album) == 0 {
 		add("paths.album: needs at least one component")
-	}
-	for i, a := range c.Paths.ArtistAliases {
-		if a.Folder == "" {
-			add("paths.artist_aliases[%d].folder: required", i)
-		}
-		if _, err := a.Regexp(); err != nil {
-			add("paths.artist_aliases[%d].match: %w", i, err)
-		}
 	}
 	for i, r := range c.Paths.Replace {
 		if _, err := r.Regexp(); err != nil {

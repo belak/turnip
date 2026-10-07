@@ -6,14 +6,6 @@ spec itself is updated.
 
 ## Resolved
 
-**Artist alias matching** (Configuration, `[[paths.artist_aliases]]`). The
-spec says aliases match "the whole albumartist, like beets' rewrite", but
-beets' rewrite uses `re.match`, which is anchored only at the start. Decided:
-match the whole value, case-insensitively. This differs from beets for the
-three ported rules without a trailing `.*` (Spirit of Kansas City, Oxblood
-Melodians, Stout featuring Hilary Alexander): a longer name starting with
-them is no longer aliased.
-
 **Length limits** (Path expression environment). Decided: the 200-byte
 limit counts UTF-8 bytes of each component, with the extension on the
 filename, as beets' `truncate_path` does. The 240-character budget counts
@@ -37,36 +29,12 @@ says; only each field's canonical tag is written.
 `LYRICS`, then `UNSYNCEDLYRICS`; writes use `LYRICS`. Synced lyrics (ID3
 `SYLT`, LRC) are out of scope.
 
-**Leaked artist aliases** (Field registry trial). beets' rewrite leaked
-into the tags: all 22 albums in alias folders have `ALBUMARTIST` and
-`ARTIST` equal to the folder name, including *The Oxblood Melodians*
-(2020) tagged "Jonathan Doyle". Decided: tags carry the real MusicBrainz
-credits; only paths use the leader. Adoption should therefore offer to
-revert these, not pin them.
-
 ## Open
-
-**Pin defaults for leaked aliases** (import --adopt). Adoption proposes a
-pin, default yes, for every editable field where the file differs from
-policy over the fetched release. For the leaked names above, default yes
-keeps the leak. Step 4 needs a rule, for example default No when the file
-value is an alias folder and the MB value matches that alias's pattern.
-Related: if the leader should show in a player's album-artist view for a
-given album, a pin on `albumartist` does that, and then `path_artist`
-follows the pin. Whether `artist_aliases` is still needed once pins
-exist (it also drives `path_track_artist` in compilations) is a question
-for the research notes.
 
 **Master root is not a mount point** (Roots). The NFS mount on freya is
 `/mnt/amarant/media`; the master `/mnt/amarant/media/Music Lossless` is a
 directory inside it. `doctor --init-root` will refuse it without
 `--not-a-mount`.
-
-**`show` input before the catalog exists** (Commands, Build order step 1).
-Step 1 `show` takes directories (`turnip show PATH...`) because there is no
-catalog to query. The spec's `show` takes a QUERY. Step 2 needs to decide
-whether directory mode survives next to QUERY, and how the two are told
-apart.
 
 **Built-in replace rules after the ported ones** (Configuration mapping
 table). The spec appends all eight beets built-ins after the eleven ported

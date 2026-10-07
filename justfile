@@ -45,7 +45,7 @@ fmt *args:
 check-generate: generate
     @test -z "$(git status --porcelain)" || (echo "uncommitted generated changes:" && git status --short && exit 1)
 
-# Run turnip from source (just run show ~/rips/album)
+# Run turnip from source (just run doctor)
 [group('dev')]
 run *args:
     go run ./cmd/turnip {{ args }}

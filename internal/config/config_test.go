@@ -18,16 +18,6 @@ func TestDefaultPortsBeetsRules(t *testing.T) {
 	assert.True(t, cfg.Analysis.ReplayGain)
 	assert.Equal(t, 3, len(cfg.Paths.Album))
 
-	// All 7 rewrite rules, in beets order.
-	var folders []string
-	for _, a := range cfg.Paths.ArtistAliases {
-		folders = append(folders, a.Folder)
-	}
-	assert.Equal(t, []string{
-		"Jacob Zimmerman", "Glenn Crytzer", "Jonathan Doyle", "Greg Ruby",
-		"Jonathan Doyle", "Jonathan Doyle", "Jonathan Stout and his Campus Five",
-	}, folders)
-
 	// The 11 beets replace rules in order, then the 8 built-ins.
 	var patterns []string
 	for _, r := range cfg.Paths.Replace {
@@ -73,7 +63,7 @@ with = "y"
 `))
 	assert.NoError(t, err)
 	assert.Equal(t, []Replace{{Pattern: "x", With: "y"}}, cfg.Paths.Replace)
-	assert.Equal(t, Default().Paths.ArtistAliases, cfg.Paths.ArtistAliases)
+	assert.Equal(t, Default().Paths.Album, cfg.Paths.Album)
 }
 
 func TestParseProfileDefaults(t *testing.T) {
@@ -106,8 +96,7 @@ func TestParseErrors(t *testing.T) {
 		{"type", "schema = 1\n[library]\nmaster = 3\n", "line 3"},
 		{"no master", "schema = 1\n", "library.master: required"},
 		{"no profile root", "schema = 1\n[library]\nmaster = \"/m\"\n[profiles.mp3]\n", "profiles.mp3.root: required"},
-		{"bad alias regexp", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.artist_aliases]]\nmatch = '('\nfolder = \"x\"\n", "paths.artist_aliases[0].match"},
-		{"alias without folder", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.artist_aliases]]\nmatch = 'x'\n", "paths.artist_aliases[0].folder: required"},
+		{"aliases removed", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.artist_aliases]]\nmatch = 'x'\nfolder = \"y\"\n", "unknown keys: paths.artist_aliases"},
 		{"bad replace regexp", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.replace]]\npattern = '['\n", "paths.replace[0].pattern"},
 		{"no components", "schema = 1\n[library]\nmaster = \"/m\"\n[paths]\nalbum = []\n", "paths.album"},
 		{"bad glob", "schema = 1\n[library]\nmaster = \"/m\"\n[sidecars]\ncopy = ['[']\n", "sidecars.copy"},

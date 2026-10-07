@@ -22,41 +22,11 @@ replaygain = true
 # year and track are zero-padded like beets' PaddedInt fields.
 [paths]
 album = [
-  'path_artist',
+  'albumartist',
   'album + " (" + pad(year, 4) + ")" + edition_suffix',
   '''(discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " + title +
-     (compilation ? " (" + path_track_artist + ")" : "")''',
+     (compilation ? " (" + artist + ")" : "")''',
 ]
-
-# Path-only aliases, from beets' rewrite plugin. Each pattern must match the
-# whole albumartist or track artist, case-insensitively. The first match wins.
-[[paths.artist_aliases]]
-match = '(the )?jacob zimmerman.*'
-folder = "Jacob Zimmerman"
-
-[[paths.artist_aliases]]
-match = '(the )?glenn crytzer.*'
-folder = "Glenn Crytzer"
-
-[[paths.artist_aliases]]
-match = '(the )?jonathan doyle.*'
-folder = "Jonathan Doyle"
-
-[[paths.artist_aliases]]
-match = '(the )?greg ruby.*'
-folder = "Greg Ruby"
-
-[[paths.artist_aliases]]
-match = 'the spirit of kansas city meets chicago'
-folder = "Jonathan Doyle"
-
-[[paths.artist_aliases]]
-match = 'the oxblood melodians'
-folder = "Jonathan Doyle"
-
-[[paths.artist_aliases]]
-match = 'jonathan stout and his campus five featuring hilary alexander'
-folder = "Jonathan Stout and his Campus Five"
 
 # Ordered replacements, applied to each path component. These are the beets
 # replace rules in order, followed by the beets built-ins they merged with.
