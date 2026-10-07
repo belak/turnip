@@ -13,7 +13,16 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 ## Layout
 
 - `cmd/turnip` - entrypoint
-- `internal/` - flat packages grouped by domain
+- `internal/cli` - ff/v4 commands and exit codes
+- `internal/config` - TOML loading, validation, embedded `default.toml`
+- `internal/meta` - field registry and desired album/track metadata
+- `internal/paths` - Expr path rendering and post-processing; golden
+  tests in `testdata/render.golden` (`just golden`, then review the diff)
+- `internal/tags` - TagLib reader
+- `internal/scan` - album directory discovery
+- `internal/inspect` - reads an album directory into metadata
+- `internal/doctor` - environment checks
+- `internal/fixture` - test FLAC generation with `flac`
 
 ## Rules
 

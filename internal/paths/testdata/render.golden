@@ -1,0 +1,110 @@
+== single disc
+Miles Davis/Kind of Blue (1959)/01. So What.flac
+Miles Davis/Kind of Blue (1959)/02. Freddie Freeloader.flac
+Miles Davis/Kind of Blue (1959)/10. Track Ten.flac
+== no disc numbers
+Miles Davis/Kind of Blue (1959)/01. So What.flac
+== multi-disc
+Glenn Crytzer/Two Discs (2014)/1.01. First.flac
+Glenn Crytzer/Two Discs (2014)/1.02. Second.flac
+Glenn Crytzer/Two Discs (2014)/2.01. Third.flac
+== compilation with aliased track artists
+Various Artists/Swing Sampler (2015)/01. Shout (Glenn Crytzer).flac
+Various Artists/Swing Sampler (2015)/02. Stomp (Jonathan Doyle).flac
+Various Artists/Swing Sampler (2015)/03. Blues (Count Basie).flac
+== compilation flag without Various Artists
+Bob's Label/Label Sampler (2010)/01. One (Greg Ruby).flac
+== Various Artists without MusicBrainz
+Various Artists/Tagged Only (0000)/01. Song (Someone).flac
+== missing year
+Artist/Undated (0000)/01. Song.flac
+== existing aunique suffix
+Artist/Same Title (2014) [2014]/01. Song.flac
+== same title other edition
+Artist/Same Title (2014) [Deluxe]/01. Song.flac
+== alias: Jacob Zimmerman
+Jacob Zimmerman/Album (2020)/01. Song.flac
+== alias: The Jacob Zimmerman Quintet
+Jacob Zimmerman/Album (2020)/01. Song.flac
+== alias: Glenn Crytzer
+Glenn Crytzer/Album (2020)/01. Song.flac
+== alias: THE GLENN CRYTZER ORCHESTRA
+Glenn Crytzer/Album (2020)/01. Song.flac
+== alias: Glenn Crytzer and His Syncopators
+Glenn Crytzer/Album (2020)/01. Song.flac
+== alias: Jonathan Doyle
+Jonathan Doyle/Album (2020)/01. Song.flac
+== alias: The Jonathan Doyle Sextet
+Jonathan Doyle/Album (2020)/01. Song.flac
+== alias: Greg Ruby
+Greg Ruby/Album (2020)/01. Song.flac
+== alias: The Greg Ruby Quartet
+Greg Ruby/Album (2020)/01. Song.flac
+== alias: The Spirit of Kansas City Meets Chicago
+Jonathan Doyle/Album (2020)/01. Song.flac
+== alias: The Oxblood Melodians
+Jonathan Doyle/Album (2020)/01. Song.flac
+== alias: Jonathan Stout and His Campus Five featuring Hilary Alexander
+Jonathan Stout and his Campus Five/Album (2020)/01. Song.flac
+== alias: Jonathan Stout and his Campus Five
+Jonathan Stout and his Campus Five/Album (2020)/01. Song.flac
+== alias: The Oxblood Melodians & Friends
+The Oxblood Melodians & Friends/Album (2020)/01. Song.flac
+== alias: Spirit of Kansas City Meets Chicago
+Spirit of Kansas City Meets Chicago/Album (2020)/01. Song.flac
+== alias: Mr. Glenn Crytzer
+Mr. Glenn Crytzer/Album (2020)/01. Song.flac
+== replace: "Don’t ‘Quote’ Me"
+Don't 'Quote' Me/Don't 'Quote' Me (2020)/01. Don't 'Quote' Me.flac
+== replace: "Say “Hello”"
+Say _Hello_/Say _Hello_ (2020)/01. Say _Hello_.flac
+== replace: "The Fed Hop :: Extras"
+The Fed Hop - Extras/The Fed Hop - Extras (2020)/01. The Fed Hop - Extras.flac
+== replace: "Op. 67: I. Allegro"
+Op. 67 - I. Allegro/Op. 67 - I. Allegro (2020)/01. Op. 67 - I. Allegro.flac
+== replace: "Op. 67 : II. Andante"
+Op. 67 - II. Andante/Op. 67 - II. Andante (2020)/01. Op. 67 - II. Andante.flac
+== replace: "Time:Out"
+Time - Out/Time - Out (2020)/01. Time - Out.flac
+== replace: "What? <Why> *Who* |Pipe|"
+What_ _Why_ _Who_ _Pipe_/What_ _Why_ _Who_ _Pipe_ (2020)/01. What_ _Why_ _Who_ _Pipe_.flac
+== replace: "A \"Straight\" Quote"
+A _Straight_ Quote/A _Straight_ Quote (2020)/01. A _Straight_ Quote.flac
+== replace: "AC/DC \\ Back"
+AC_DC _ Back/AC_DC _ Back (2020)/01. AC_DC _ Back.flac
+== replace: ".Hidden"
+_Hidden/_Hidden (2020)/01. .Hidden.flac
+== replace: "Trailing."
+Trailing_/Trailing. (2020)/01. Trailing_.flac
+== replace: "Tab\there\x01"
+Tab_here_/Tab_here_ (2020)/01. Tab_here_.flac
+== replace: "Trailing Space   "
+Trailing Space/Trailing Space    (2020)/01. Trailing Space.flac
+== replace: "   Leading Space"
+Leading Space/Leading Space (2020)/01.    Leading Space.flac
+== replace: "-Dash"
+_Dash/_Dash (2020)/01. -Dash.flac
+== replace: "Ellipsis..."
+Ellipsis.._/Ellipsis... (2020)/01. Ellipsis.._.flac
+== unicode NFC
+Café/Siño (2020)/01. Résumé.flac
+== case collision
+Artist/Album (2020)/01. Intro.flac
+Artist/Album (2020)/01. INTRO.flac
+album error: Artist/Album (2020)/01. INTRO.flac: collides with Artist/Album (2020)/01. Intro.flac
+== unicode case collision
+Artist/Album (2020)/01. Straße.flac
+Artist/Album (2020)/01. STRASSE.flac
+album error: Artist/Album (2020)/01. STRASSE.flac: collides with Artist/Album (2020)/01. Straße.flac
+== empty albumartist
+error: component 1 is empty
+== component at 200 bytes
+Artist/Album (2020)/01. aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.flac
+== component over 200 bytes
+error: Artist/Album (2020)/01. aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.flac: component 3 is 201 bytes (limit 200)
+== multibyte component over 200 bytes
+error: Artist/Album (2020)/01. éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.flac: component 3 is 201 bytes (limit 200)
+== path at 240 characters
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (2020)/01. ddddddddddddddddddddddddddddd.flac
+== path over 240 characters
+error: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (2020)/01. dddddddddddddddddddddddddddddd.flac: path is 241 characters (limit 240)

@@ -25,6 +25,11 @@ clean:
 test: generate
     CGO_ENABLED=0 go test ./...
 
+# Rewrite golden files from the current output; review the diff
+[group('check')]
+golden:
+    CGO_ENABLED=0 go test ./internal/paths -run TestGolden -update
+
 # Run linting checks
 [group('check')]
 lint:

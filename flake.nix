@@ -36,7 +36,7 @@
             pname = "turnip";
             version = "0.0.1-dev";
             src = ./.;
-            vendorHash = "sha256-ofz8AAclMDAaP3JSiodPovvRG//dhrFqtU9nKeZwZoI=";
+            vendorHash = "sha256-oiszA+1DShnFslitwX7XwYP9sfYcTLVmpfNwoB/xqSY=";
             subPackages = [ "cmd/turnip" ];
             env.CGO_ENABLED = 0;
             nativeBuildInputs = [ pkgs.makeWrapper ];

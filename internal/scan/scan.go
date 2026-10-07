@@ -1,0 +1,170 @@
+// Package scan finds album directories under a path.
+package scan
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// StateDir is the per-root directory Turnip owns. Walks never enter it.
+const StateDir = ".turnip"
+
+// discDir matches multi-disc rip subdirectories such as "CD1" or "Disc 2".
+var discDir = regexp.MustCompile(`(?i)^(cd|disc|disk)\s*(\d+)`)
+
+// Album is one album directory and its audio files.
+type Album struct {
+	// Dir is the album directory.
+	Dir string
+	// Tracks are the audio files, in directory order.
+	Tracks []Track
+	// Other lists non-audio files directly in Dir, relative to it.
+	Other []string
+}
+
+// Track is one audio file of an album.
+type Track struct {
+	Path string
+	// Disc is the disc number from a CD1/CD2-style subdirectory, or 0.
+	Disc int
+}
+
+// Result is everything a walk found.
+type Result struct {
+	Albums []Album
+	// Nested lists directories holding audio below an album directory.
+	// They are reported, not treated as albums.
+	Nested []string
+	// Errs are directories that could not be read.
+	Errs []error
+}
+
+// IsAudio reports whether a file name is an audio file Turnip manages.
+func IsAudio(name string) bool {
+	return strings.EqualFold(filepath.Ext(name), ".flac")
+}
+
+// Walk finds album directories under root. Descent stops at the first
+// directory with audio. A directory with no audio of its own whose
+// subdirectories all match CD1/Disc 2-style names and hold audio is one
+// multi-disc album.
+func Walk(root string) *Result {
+	var res Result
+	res.walk(root)
+	return &res
+}
+
+func (r *Result) walk(dir string) {
+	audio, other, subdirs, err := list(dir)
+	if err != nil {
+		r.Errs = append(r.Errs, err)
+		return
+	}
+
+	if len(audio) > 0 {
+		album := Album{Dir: dir, Other: other}
+		for _, name := range audio {
+			album.Tracks = append(album.Tracks, Track{Path: filepath.Join(dir, name)})
+		}
+		r.Albums = append(r.Albums, album)
+		for _, sub := range subdirs {
+			r.nested(filepath.Join(dir, sub))
+		}
+		return
+	}
+
+	if album, ok := r.multiDisc(dir, other, subdirs); ok {
+		r.Albums = append(r.Albums, album)
+		return
+	}
+
+	for _, sub := range subdirs {
+		r.walk(filepath.Join(dir, sub))
+	}
+}
+
+// multiDisc builds a multi-disc album when every subdirectory is a disc
+// directory holding audio.
+func (r *Result) multiDisc(dir string, other, subdirs []string) (Album, bool) {
+	if len(subdirs) == 0 {
+		return Album{}, false
+	}
+
+	album := Album{Dir: dir, Other: other}
+	var deeper []string
+	for _, sub := range subdirs {
+		m := discDir.FindStringSubmatch(sub)
+		if m == nil {
+			return Album{}, false
+		}
+		disc, err := strconv.Atoi(m[2])
+		if err != nil {
+			return Album{}, false
+		}
+
+		path := filepath.Join(dir, sub)
+		audio, subOther, subSubdirs, err := list(path)
+		if err != nil || len(audio) == 0 {
+			return Album{}, false
+		}
+		for _, name := range audio {
+			album.Tracks = append(album.Tracks, Track{Path: filepath.Join(path, name), Disc: disc})
+		}
+		for _, name := range subOther {
+			album.Other = append(album.Other, filepath.Join(sub, name))
+		}
+		for _, s := range subSubdirs {
+			deeper = append(deeper, filepath.Join(path, s))
+		}
+	}
+
+	for _, d := range deeper {
+		r.nested(d)
+	}
+	return album, true
+}
+
+// nested records every directory at or below dir that holds audio.
+func (r *Result) nested(dir string) {
+	audio, _, subdirs, err := list(dir)
+	if err != nil {
+		r.Errs = append(r.Errs, err)
+		return
+	}
+	if len(audio) > 0 {
+		r.Nested = append(r.Nested, dir)
+	}
+	for _, sub := range subdirs {
+		r.nested(filepath.Join(dir, sub))
+	}
+}
+
+// list splits a directory's entries into audio files, other files, and
+// subdirectories, skipping StateDir and anything that is not a regular
+// file or directory.
+func list(dir string) (audio, other, subdirs []string, err error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case e.IsDir():
+			if name != StateDir {
+				subdirs = append(subdirs, name)
+			}
+		case e.Type().IsRegular():
+			if IsAudio(name) {
+				audio = append(audio, name)
+			} else {
+				other = append(other, name)
+			}
+		}
+	}
+	return audio, other, subdirs, nil
+}
