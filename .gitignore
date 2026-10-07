@@ -1,0 +1,6 @@
+# direnv
+/.direnv/
+
+# Built binaries
+/tmp/
+/result*
