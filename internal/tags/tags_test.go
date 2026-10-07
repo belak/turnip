@@ -128,3 +128,41 @@ func TestReadNotAudio(t *testing.T) {
 	_, err := Read(path)
 	assert.Error(t, err)
 }
+
+func TestWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "track.flac")
+	back := fixture.JPEG(t, 20, 20)
+	fixture.FLAC{
+		Tags:     fixture.Tags("TITLE", "Old", "ALBUM ARTIST", "dup", "COMMENT", "x"),
+		Pictures: []fixture.Picture{{Type: 4, MIME: "image/jpeg", Data: back}},
+	}.Write(t, path)
+
+	f, err := Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, -1, f.FrontIndex)
+
+	front := fixture.JPEG(t, 30, 30)
+	want := map[string][]string{"TITLE": {"New"}, "MUSICBRAINZ_ARTISTID": {"a", "b"}}
+	assert.NoError(t, Write(path, want, front, f.FrontIndex))
+
+	f, err = Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, want, f.Tags)
+	assert.Equal(t, front, f.Front)
+	assert.Equal(t, 2, len(f.Images))
+	assert.Equal(t, "Back Cover", f.Images[0].Type)
+
+	// Replace in place, then remove; the back cover stays.
+	other := fixture.JPEG(t, 40, 40)
+	assert.NoError(t, Write(path, want, other, f.FrontIndex))
+	f, err = Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, other, f.Front)
+	assert.Equal(t, 2, len(f.Images))
+
+	assert.NoError(t, Write(path, want, nil, f.FrontIndex))
+	f, err = Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, -1, f.FrontIndex)
+	assert.Equal(t, []Image{{Type: "Back Cover", MIME: "image/jpeg", Width: 20, Height: 20}}, f.Images)
+}

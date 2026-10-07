@@ -10,6 +10,7 @@ require (
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/peterbourgon/ff/v4 v4.0.0-beta.1
 	go.senan.xyz/taglib v0.14.0
+	golang.org/x/image v0.46.0
 	golang.org/x/text v0.42.0
 )
 

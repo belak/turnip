@@ -25,7 +25,14 @@ type File struct {
 	Audio Audio
 	// Images are the embedded pictures, in file order.
 	Images []Image
+	// Front is the data of the first front-cover picture, the one the art
+	// policy manages, and FrontIndex its position in Images, or -1.
+	Front      []byte
+	FrontIndex int
 }
+
+// FrontCoverType is TagLib's name for the front cover picture type.
+const FrontCoverType = "Front Cover"
 
 // Audio is a file's stream format.
 type Audio struct {
@@ -57,8 +64,9 @@ func Read(path string) (*File, error) {
 	}
 
 	f := &File{
-		Path: path,
-		Tags: tags,
+		Path:       path,
+		Tags:       tags,
+		FrontIndex: -1,
 		Audio: Audio{
 			Format:     props.Format,
 			Length:     props.Length,
@@ -79,6 +87,9 @@ func Read(path string) (*File, error) {
 		}
 		if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
 			img.Width, img.Height = cfg.Width, cfg.Height
+		}
+		if desc.Type == FrontCoverType && f.FrontIndex < 0 {
+			f.Front, f.FrontIndex = data, i
 		}
 		f.Images = append(f.Images, img)
 	}
@@ -106,4 +117,33 @@ func (f *File) Unmanaged() []string {
 		}
 	}
 	return out
+}
+
+// Write replaces every tag in the file at path with tags, and sets its
+// front cover to front (a JPEG), or removes it when front is nil. Other
+// embedded pictures are left alone. frontIndex is the current front cover's
+// position from Read, or -1.
+func Write(path string, tags map[string][]string, front []byte, frontIndex int) error {
+	if err := taglib.WriteTags(path, tags, taglib.Clear); err != nil {
+		return fmt.Errorf("write tags to %s: %w", path, err)
+	}
+	switch {
+	case front != nil:
+		idx := frontIndex
+		if idx < 0 {
+			props, err := taglib.ReadProperties(path)
+			if err != nil {
+				return fmt.Errorf("read properties from %s: %w", path, err)
+			}
+			idx = len(props.Images)
+		}
+		if err := taglib.WriteImageOptions(path, front, idx, FrontCoverType, "", "image/jpeg"); err != nil {
+			return fmt.Errorf("write cover to %s: %w", path, err)
+		}
+	case frontIndex >= 0:
+		if err := taglib.WriteImageOptions(path, nil, frontIndex, "", "", ""); err != nil {
+			return fmt.Errorf("remove cover from %s: %w", path, err)
+		}
+	}
+	return nil
 }

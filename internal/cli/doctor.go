@@ -2,29 +2,58 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"text/tabwriter"
 
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/config"
+	"github.com/belak/turnip/internal/db"
+	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/doctor"
+	"github.com/belak/turnip/internal/lock"
+	"github.com/belak/turnip/internal/roots"
 )
 
 func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("doctor").SetParent(parent)
+	scanFlag := flags.Bool(0, "scan", "walk the master (or PATH inside it) and record what changed")
+	initRoot := flags.String(0, "init-root", "", "create or enroll the root marker of the configured root at `ROOT`")
 	return &ff.Command{
 		Name:      "doctor",
-		Usage:     "turnip doctor",
-		ShortHelp: "check helpers, roots, and the database",
+		Usage:     "turnip doctor [--scan [PATH]] [--init-root ROOT]",
+		ShortHelp: "check helpers, roots, mounts, the lock, and the database",
 		LongHelp: "Checks that flac, lame, and rsgain are on PATH and reports their\n" +
-			"versions, that every configured root exists and no two overlap, and\n" +
-			"the integrity of the database if it exists. Failed root checks are\n" +
-			"reported rather than refusing to run. Changes nothing.",
+			"versions; that every configured root exists, no two overlap, and each\n" +
+			"has a marker the catalog knows; NFS attribute-cache options; who holds\n" +
+			"the writer lock; and the database's integrity and schema. Failed\n" +
+			"root checks are reported rather than refusing to run.\n\n" +
+			"--scan walks the master root, or PATH inside it, refreshes cached\n" +
+			"observations, and records uncatalogued, missing, and changed files\n" +
+			"for status. It never imports, retags, or deletes. An incomplete scan\n" +
+			"records nothing as missing.\n\n" +
+			"--init-root writes <ROOT>/.turnip/root.toml with a new root ID, or\n" +
+			"enrolls an existing marker into a catalog that has no root of that\n" +
+			"kind. ROOT must be a configured root. It refuses a second root of the\n" +
+			"same kind.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
-			if len(args) > 0 {
-				return usageErr(fmt.Errorf("doctor takes no arguments"))
+			switch {
+			case *initRoot != "" && (*scanFlag || len(args) > 0):
+				return usageErr(errors.New("--init-root runs on its own"))
+			case *initRoot != "":
+				return a.initRoot(ctx, *initRoot)
+			case len(args) > 1, len(args) == 1 && !*scanFlag:
+				return usageErr(errors.New("doctor takes no arguments; PATH goes with --scan"))
+			case *scanFlag:
+				path := ""
+				if len(args) == 1 {
+					path = args[0]
+				}
+				return a.doctorScan(ctx, path)
 			}
 			return a.doctor(ctx)
 		},
@@ -39,14 +68,30 @@ func (a *app) doctor(ctx context.Context) error {
 
 	checks := []doctor.Check{{Kind: "config", Name: cfgPath, Detail: "valid"}}
 	checks = append(checks, doctor.Roots(cfg.Roots())...)
+
+	dbPath, dbErr := config.DefaultDatabasePath()
+	var known []dbq.Root
+	if dbErr == nil {
+		if d, err := db.OpenExisting(ctx, dbPath); err == nil {
+			known, _ = d.Q.ListRoots(ctx)
+			d.Close()
+		}
+	}
+	for _, r := range cfg.Roots() {
+		if _, err := os.Stat(r.Path); err == nil {
+			checks = append(checks, doctor.Marker(r, known))
+		}
+		if c, ok := doctor.NFS(r); ok {
+			checks = append(checks, c)
+		}
+	}
 	for _, name := range doctor.Helpers {
 		checks = append(checks, doctor.Helper(ctx, name))
 	}
-	dbPath, err := config.DefaultDatabasePath()
-	if err != nil {
-		checks = append(checks, doctor.Check{Kind: "database", Status: doctor.Fail, Detail: err.Error()})
+	if dbErr != nil {
+		checks = append(checks, doctor.Check{Kind: "database", Status: doctor.Fail, Detail: dbErr.Error()})
 	} else {
-		checks = append(checks, doctor.Database(ctx, dbPath))
+		checks = append(checks, doctor.Database(ctx, dbPath), doctor.Schema(ctx, dbPath), doctor.Lock(lock.Path(dbPath)))
 	}
 
 	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
@@ -55,7 +100,7 @@ func (a *app) doctor(ctx context.Context) error {
 		if c.Status == doctor.Fail {
 			failed++
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.Status, c.Kind, c.Name, c.Detail)
+		fmt.Fprintf(w, "%-4s\t%s\t%s\t%s\n", c.Status, c.Kind, c.Name, c.Detail)
 	}
 	if err := w.Flush(); err != nil {
 		return err
@@ -63,6 +108,122 @@ func (a *app) doctor(ctx context.Context) error {
 
 	if failed > 0 {
 		fmt.Fprintf(a.stderr, "turnip: %d checks failed\n", failed)
+		return failureErr(errPartial)
+	}
+	return nil
+}
+
+// openDoctorWriter takes the lock and opens the catalog, for the doctor
+// actions that write.
+func (a *app) openDoctorWriter(ctx context.Context) (*config.Config, *db.DB, *lock.Lock, error) {
+	cfg, _, err := a.loadConfig(false)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	dbPath, err := config.DefaultDatabasePath()
+	if err != nil {
+		return nil, nil, nil, failureErr(err)
+	}
+	l, err := lock.Acquire(lock.Path(dbPath))
+	if err != nil {
+		return nil, nil, nil, failureErr(err)
+	}
+	d, err := db.Open(ctx, dbPath)
+	if err != nil {
+		_ = l.Release()
+		return nil, nil, nil, failureErr(err)
+	}
+	return cfg, d, l, nil
+}
+
+func (a *app) initRoot(ctx context.Context, arg string) error {
+	cfg, d, l, err := a.openDoctorWriter(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = l.Release() }()
+	defer d.Close()
+
+	target, err := resolveDir(arg)
+	if err != nil {
+		return usageErr(err)
+	}
+	var root *config.Root
+	for _, r := range cfg.Roots() {
+		if p, err := resolveDir(r.Path); err == nil && p == target {
+			root = &r
+		}
+	}
+	if root == nil {
+		return usageErr(fmt.Errorf("%s is not a configured root (library.master or a profile root)", arg))
+	}
+	out, m, err := roots.Init(ctx, d.Q, root.Kind, target)
+	if err != nil {
+		return failureErr(err)
+	}
+	fmt.Fprintf(a.stdout, "%s: %s %s root %s\n", root.Key, out, root.Kind, m.ID)
+	return nil
+}
+
+func resolveDir(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("%s is not a directory", path)
+	}
+	return real, nil
+}
+
+func (a *app) doctorScan(ctx context.Context, path string) error {
+	s, err := a.openConfig()
+	if err != nil {
+		return err
+	}
+	_, d, l, err := a.openDoctorWriter(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = l.Release() }()
+	defer d.Close()
+
+	if err := roots.Check(ctx, d.Q, config.MasterKind, s.master.Path); err != nil {
+		return failureErr(fmt.Errorf("not scanning: %w", err))
+	}
+	scope := s.master.Path
+	if path != "" {
+		if scope, err = resolveDir(path); err != nil {
+			return usageErr(err)
+		}
+		if _, inside := s.master.Rel(scope); !inside && scope != s.master.Path {
+			return usageErr(fmt.Errorf("%s is outside the master root", path))
+		}
+	}
+
+	res, err := doctor.Scan(ctx, d, s.master, scope)
+	if err != nil {
+		return failureErr(err)
+	}
+	for _, e := range res.Errs {
+		a.warn("%v", e)
+	}
+	counts := map[string]int{}
+	for _, f := range res.Findings {
+		counts[f.Kind]++
+		fmt.Fprintf(a.stdout, "%s: %s%s\n", f.Kind, f.Path, suffix(f.Detail))
+	}
+	state := "complete"
+	if !res.Complete {
+		state = "incomplete; nothing recorded as missing"
+	}
+	fmt.Fprintf(a.stdout, "scanned %d catalogued file(s) (%s): %d uncatalogued, %d missing, %d changed\n",
+		res.Files, state, counts["uncatalogued"], counts["missing"], counts["changed"])
+	if !res.Complete {
 		return failureErr(errPartial)
 	}
 	return nil

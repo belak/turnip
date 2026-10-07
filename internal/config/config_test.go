@@ -33,10 +33,7 @@ func TestDefaultPortsBeetsRules(t *testing.T) {
 		MasterMax:   1200,
 		EmbedMax:    500,
 		JPEGQuality: 90,
-		CoverNames: []string{
-			"cover", "Cover", "front", "Front", "art", "Art",
-			"album", "Album", "folder", "Folder",
-		},
+		CoverNames:  []string{"cover", "front", "art", "album", "folder"},
 	}, cfg.Art)
 	assert.Equal(t, Sidecars{
 		Copy:    []string{"*.cue", "*.log", "*.txt", "*.pdf", "*.jpg", "*.jpeg", "*.png"},
@@ -77,8 +74,8 @@ root = "/mp3"
 	assert.NoError(t, err)
 	assert.Equal(t, Profile{Root: "/mp3", EncoderArgs: []string{"-V0"}, ArtMax: 500}, cfg.Profiles["mp3"])
 	assert.Equal(t, []Root{
-		{Key: "library.master", Path: "/music"},
-		{Key: "profiles.mp3.root", Path: "/mp3"},
+		{Key: "library.master", Kind: "master", Path: "/music"},
+		{Key: "profiles.mp3.root", Kind: "profile:mp3", Path: "/mp3"},
 	}, cfg.Roots())
 }
 

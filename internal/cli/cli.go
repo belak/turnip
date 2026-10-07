@@ -2,11 +2,13 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
@@ -40,15 +42,50 @@ var errPartial = errors.New("completed with errors")
 
 // app holds what every command shares.
 type app struct {
+	ctx        context.Context
+	stdin      *bufio.Reader
+	lines      chan lineResult
+	eof        bool
 	stdout     io.Writer
 	stderr     io.Writer
+	tty        bool
 	configPath string
 }
 
-// Main runs turnip with args (without the program name) and returns the
+// IO is a command's standard streams. TTY says whether stdin and stderr
+// are terminals, which allows prompting.
+type IO struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	TTY    bool
+}
+
+// Main runs turnip with args (without the program name) on the process's
+// standard streams and returns the exit code.
+func Main(ctx context.Context, args []string) int {
+	return Run(ctx, args, IO{
+		Stdin:  os.Stdin,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
+		TTY:    isTerminal(os.Stdin) && isTerminal(os.Stderr),
+	})
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+// Run runs turnip with args (without the program name) and returns the
 // exit code.
-func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	a := &app{stdout: stdout, stderr: stderr}
+func Run(ctx context.Context, args []string, stdio IO) int {
+	stdin := stdio.Stdin
+	if stdin == nil {
+		stdin = strings.NewReader("")
+	}
+	stdout, stderr := stdio.Stdout, stdio.Stderr
+	a := &app{ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY}
 
 	rootFlags := ff.NewFlagSet("turnip")
 	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $TURNIP_CONFIG, then $XDG_CONFIG_HOME/turnip/config.toml)")
@@ -59,6 +96,10 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		ShortHelp: "manage a FLAC master library and its MP3 tree",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
+			a.importCommand(rootFlags),
+			a.reconcileCommand(rootFlags),
+			a.showCommand(rootFlags),
+			a.statusCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},
@@ -125,4 +166,8 @@ func (a *app) resolveConfigPath() (string, error) {
 		return env, nil
 	}
 	return config.DefaultPath()
+}
+
+func (a *app) warn(format string, args ...any) {
+	fmt.Fprintf(a.stderr, "turnip: "+format+"\n", args...)
 }

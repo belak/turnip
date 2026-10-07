@@ -1,0 +1,150 @@
+// Package flac reads a FLAC file's audio identity and verifies files with
+// the flac helper.
+package flac
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/md5"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+// maxStderr bounds the helper output kept for error messages.
+const maxStderr = 2000
+
+// StreamMD5 returns the STREAMINFO MD5 of a FLAC file as hex. All zeros
+// means the encoder did not record one.
+func StreamMD5(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	r := bufio.NewReader(f)
+
+	magic := make([]byte, 4)
+	if _, err := io.ReadFull(r, magic); err != nil {
+		return "", fmt.Errorf("%s: not a FLAC file", path)
+	}
+	// Some taggers prepend an ID3v2 tag; skip it.
+	if string(magic[:3]) == "ID3" {
+		rest := make([]byte, 6)
+		if _, err := io.ReadFull(r, rest); err != nil {
+			return "", fmt.Errorf("%s: truncated ID3 header", path)
+		}
+		size := int64(rest[2])<<21 | int64(rest[3])<<14 | int64(rest[4])<<7 | int64(rest[5])
+		if _, err := io.CopyN(io.Discard, r, size); err != nil {
+			return "", fmt.Errorf("%s: truncated ID3 tag", path)
+		}
+		if _, err := io.ReadFull(r, magic); err != nil {
+			return "", fmt.Errorf("%s: not a FLAC file", path)
+		}
+	}
+	if string(magic) != "fLaC" {
+		return "", fmt.Errorf("%s: not a FLAC file", path)
+	}
+
+	var header [4]byte
+	if _, err := io.ReadFull(r, header[:]); err != nil {
+		return "", fmt.Errorf("%s: truncated metadata", path)
+	}
+	if header[0]&0x7f != 0 {
+		return "", fmt.Errorf("%s: first metadata block is not STREAMINFO", path)
+	}
+	length := int(binary.BigEndian.Uint32([]byte{0, header[1], header[2], header[3]}))
+	if length < 34 {
+		return "", fmt.Errorf("%s: short STREAMINFO", path)
+	}
+	info := make([]byte, length)
+	if _, err := io.ReadFull(r, info); err != nil {
+		return "", fmt.Errorf("%s: truncated STREAMINFO", path)
+	}
+	return hex.EncodeToString(info[18:34]), nil
+}
+
+// zeroMD5 is an unset STREAMINFO MD5.
+var zeroMD5 = strings.Repeat("0", 32)
+
+// IsZero reports whether a hex MD5 is all zeros.
+func IsZero(md5 string) bool { return md5 == zeroMD5 }
+
+// DecodedMD5 decodes the file with flac and returns the MD5 of its PCM, in
+// the same form STREAMINFO uses: little-endian signed samples, interleaved.
+func DecodedMD5(ctx context.Context, path string) (string, error) {
+	cmd := exec.CommandContext(ctx, "flac", "--decode", "--stdout", "--silent",
+		"--force-raw-format", "--endian=little", "--sign=signed", "--", path)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
+	if err := cmd.Start(); err != nil {
+		return "", fmt.Errorf("run flac: %w", err)
+	}
+	h := md5.New()
+	_, copyErr := io.Copy(h, out)
+	if err := cmd.Wait(); err != nil {
+		return "", fmt.Errorf("flac --decode %s: %w: %s", path, err, trim(stderr.String()))
+	}
+	if copyErr != nil {
+		return "", fmt.Errorf("flac --decode %s: %w", path, copyErr)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// AudioIdentity returns the file's STREAMINFO MD5, or its decoded-audio MD5
+// when STREAMINFO has none.
+func AudioIdentity(ctx context.Context, path string) (string, error) {
+	sum, err := StreamMD5(path)
+	if err != nil {
+		return "", err
+	}
+	if !IsZero(sum) {
+		return sum, nil
+	}
+	return DecodedMD5(ctx, path)
+}
+
+// Test runs flac -t, which decodes the file and checks the STREAMINFO MD5
+// when one is set.
+func Test(ctx context.Context, path string) error {
+	cmd := exec.CommandContext(ctx, "flac", "--test", "--silent", "--", path)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("flac --test %s: %w: %s", path, err, trim(string(out)))
+	}
+	return nil
+}
+
+// Verify checks a staged master file: flac -t passes and its audio identity
+// equals want.
+func Verify(ctx context.Context, path, want string) error {
+	if err := Test(ctx, path); err != nil {
+		return err
+	}
+	got, err := AudioIdentity(ctx, path)
+	if err != nil {
+		return err
+	}
+	if got != want {
+		return errors.New("audio does not match the catalog's audio identity")
+	}
+	return nil
+}
+
+func trim(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > maxStderr {
+		s = s[:maxStderr] + "…"
+	}
+	return s
+}

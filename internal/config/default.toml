@@ -111,8 +111,8 @@ with = "_"
 master_max = 1200
 embed_max = 500
 jpeg_quality = 90
-cover_names = ["cover", "Cover", "front", "Front", "art", "Art",
-               "album", "Album", "folder", "Folder"]
+# Matched against the whole file stem, case-insensitively.
+cover_names = ["cover", "front", "art", "album", "folder"]
 
 [sidecars]
 copy = ["*.cue", "*.log", "*.txt", "*.pdf", "*.jpg", "*.jpeg", "*.png"]

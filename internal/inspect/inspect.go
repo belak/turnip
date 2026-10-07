@@ -19,6 +19,9 @@ type Album struct {
 	Meta *meta.Album
 	// Files holds each track's file, aligned with Meta.Tracks.
 	Files []*tags.File
+	// Discs holds each file's disc number from a CD1/CD2-style directory,
+	// or 0, aligned with Files.
+	Discs []int
 	// Other lists non-audio files, relative to Dir.
 	Other []string
 	// Errs are files that could not be read. They are left out of Meta.
@@ -40,6 +43,7 @@ func Read(sa scan.Album) *Album {
 		snap.Disc = tr.Disc
 		snaps = append(snaps, snap)
 		a.Files = append(a.Files, f)
+		a.Discs = append(a.Discs, tr.Disc)
 	}
 
 	a.Meta = meta.FromTags(snaps)
@@ -59,9 +63,10 @@ func Read(sa scan.Album) *Album {
 	})
 	tracks := make([]*meta.Track, len(order))
 	files := make([]*tags.File, len(order))
+	discs := make([]int, len(order))
 	for i, j := range order {
-		tracks[i], files[i] = a.Meta.Tracks[j], a.Files[j]
+		tracks[i], files[i], discs[i] = a.Meta.Tracks[j], a.Files[j], a.Discs[j]
 	}
-	a.Meta.Tracks, a.Files = tracks, files
+	a.Meta.Tracks, a.Files, a.Discs = tracks, files, discs
 	return a
 }

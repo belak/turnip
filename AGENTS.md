@@ -13,16 +13,32 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 ## Layout
 
 - `cmd/turnip` - entrypoint
-- `internal/cli` - ff/v4 commands and exit codes
+- `internal/cli` - ff/v4 commands, execution modes, prompts, exit codes;
+  end-to-end tests, including SIGKILL crash tests that re-run the test
+  binary as turnip (`TestMain` in `helpers_test.go`)
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/meta` - field registry and desired album/track metadata
 - `internal/paths` - Expr path rendering and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
-- `internal/tags` - TagLib reader
+- `internal/db` - migrations (`migrations/`), sqlc queries (`queries/`),
+  generated code in `dbq/` (`just generate`)
+- `internal/catalog` - loads albums and computes desired state and the
+  master-policy hash
+- `internal/apply` - plans and executes master file changes under the file
+  safety rules, recording each operation as it completes
+- `internal/importer` - in-place import discovery, proposals, and commit
+- `internal/fsafe` - containment, symlink refusal, staging, verified copies
+- `internal/roots` - root markers and the root gate
+- `internal/lock` - the single-writer flock
+- `internal/art` - cover choice and the art policy
+- `internal/flac`, `internal/rsgain` - helper wrappers
+- `internal/query` - Expr album queries
+- `internal/crash` - crash points for hard-kill tests
+- `internal/tags` - TagLib reader and writer
 - `internal/scan` - album directory discovery
 - `internal/inspect` - reads an album directory into metadata
-- `internal/doctor` - environment checks
-- `internal/fixture` - test FLAC generation with `flac`
+- `internal/doctor` - environment checks and `doctor --scan`
+- `internal/fixture` - test FLAC and image generation
 
 ## Rules
 
@@ -32,7 +48,9 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
   ncruces/go-sqlite3, sqlc, `github.com/belak/x/migrate`, and
   `go.senan.xyz/taglib`.
 - Test audio is generated in tests with `flac`, never copied from the real
-  library. MusicBrainz tests use recorded responses.
+  library. MusicBrainz tests use recorded responses. The one checked-in
+  image, `internal/art/testdata/progressive.jpg`, is a synthetic gradient
+  made with `cjpeg -progressive`, since Go cannot encode progressive JPEG.
 - The real library (`/mnt/amarant/media/Music Lossless` on freya) is off
   limits without asking first, every session.
 - When `go.mod` or `go.sum` changes, run `nix build` and update

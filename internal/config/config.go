@@ -102,10 +102,21 @@ var (
 	defaultArtMax      = 500
 )
 
+// Root kinds, as recorded in root markers and the catalog.
+const (
+	MasterKind    = "master"
+	profilePrefix = "profile:"
+)
+
+// ProfileKind returns the root kind of a named profile.
+func ProfileKind(name string) string { return profilePrefix + name }
+
 // Root is a configured tree that Turnip manages.
 type Root struct {
 	// Key is the config key that set it, e.g. "library.master".
-	Key  string
+	Key string
+	// Kind is MasterKind or a ProfileKind.
+	Kind string
 	Path string
 }
 
@@ -288,9 +299,9 @@ func (c *Config) validate() error {
 
 // Roots lists the master root followed by each profile root, by name.
 func (c *Config) Roots() []Root {
-	roots := []Root{{Key: "library.master", Path: c.Library.Master}}
+	roots := []Root{{Key: "library.master", Kind: MasterKind, Path: c.Library.Master}}
 	for _, name := range slices.Sorted(maps.Keys(c.Profiles)) {
-		roots = append(roots, Root{Key: "profiles." + name + ".root", Path: c.Profiles[name].Root})
+		roots = append(roots, Root{Key: "profiles." + name + ".root", Kind: ProfileKind(name), Path: c.Profiles[name].Root})
 	}
 	return roots
 }

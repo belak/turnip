@@ -2,6 +2,7 @@ package meta
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -235,7 +236,7 @@ func mostCommon(files []TrackTags, tags []string) string {
 	return best
 }
 
-// parseInt reads "N" or "N/M" as N. Anything else is 0.
+// ParseInt reads "N" or "N/M" as N. Anything else is 0.
 func ParseInt(s string) int {
 	s, _, _ = strings.Cut(strings.TrimSpace(s), "/")
 	n, err := strconv.Atoi(strings.TrimSpace(s))
@@ -272,4 +273,119 @@ func formatInt(n int) string {
 		return ""
 	}
 	return strconv.Itoa(n)
+}
+
+// Tags returns the tags a track's file should hold for its desired
+// metadata: each field's canonical tag, with empty values left out.
+// Analysis tags are added by the caller.
+func (a *Album) Tags(t *Track) map[string][]string {
+	out := map[string][]string{}
+	str := func(field, v string) {
+		if v != "" {
+			out[byName[field].Tags[0]] = []string{v}
+		}
+	}
+	list := func(field string, vs []string) {
+		var kept []string
+		for _, v := range vs {
+			if v != "" {
+				kept = append(kept, v)
+			}
+		}
+		if len(kept) > 0 {
+			out[byName[field].Tags[0]] = kept
+		}
+	}
+	num := func(field string, n int) {
+		if n > 0 {
+			str(field, strconv.Itoa(n))
+		}
+	}
+
+	str("album", a.Album)
+	str("albumartist", a.AlbumArtist)
+	str("albumartist_sort", a.AlbumArtistSort)
+	str("genre", a.Genre)
+	str("date", a.Date)
+	str("original_date", a.OriginalDate)
+	if a.Compilation {
+		str("compilation", "1")
+	}
+	num("discs", a.Discs)
+	str("mb_albumid", a.MBAlbumID)
+	list("mb_albumartistid", a.MBAlbumArtistID)
+	str("mb_releasegroupid", a.MBReleaseGroupID)
+
+	str("title", t.Title)
+	str("artist", t.Artist)
+	str("composer", t.Composer)
+	str("composer_sort", t.ComposerSort)
+	num("disc", t.Disc)
+	num("number", t.Number)
+	num("disc_tracks", t.DiscTracks)
+	str("lyrics", t.Lyrics)
+	str("mb_trackid", t.MBTrackID)
+	str("mb_releasetrackid", t.MBReleaseTrackID)
+	list("mb_artistid", t.MBArtistID)
+	return out
+}
+
+// Set sets an editable album-scoped field from its string form, as a pin
+// stores it. An empty value clears the field.
+func (a *Album) Set(name, value string) error {
+	switch name {
+	case "album":
+		a.Album = value
+	case "albumartist":
+		a.AlbumArtist = value
+	case "albumartist_sort":
+		a.AlbumArtistSort = value
+	case "genre":
+		a.Genre = value
+	case "date":
+		a.Date = value
+	case "original_date":
+		a.OriginalDate = value
+	case "compilation":
+		a.Compilation = ParseBool(value)
+	default:
+		return fmt.Errorf("%s is not an editable album field", name)
+	}
+	return nil
+}
+
+// Set sets an editable track-scoped field from its string form, as a pin
+// stores it. An empty value clears the field.
+func (t *Track) Set(name, value string) error {
+	switch name {
+	case "title":
+		t.Title = value
+	case "artist":
+		t.Artist = value
+	case "composer":
+		t.Composer = value
+	case "composer_sort":
+		t.ComposerSort = value
+	case "disc":
+		t.Disc = ParseInt(value)
+	case "number":
+		t.Number = ParseInt(value)
+	case "lyrics":
+		t.Lyrics = value
+	default:
+		return fmt.Errorf("%s is not an editable track field", name)
+	}
+	return nil
+}
+
+// FieldForTag returns the registry field that holds a file tag.
+func FieldForTag(tag string) (Field, bool) {
+	for _, f := range registry {
+		for _, t := range f.Tags {
+			if t == tag {
+				return f, true
+			}
+		}
+	}
+	return Field{}, false
 }

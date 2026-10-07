@@ -14,15 +14,40 @@ limited.
 
 ## Status
 
-Build step 1 (read-only) is done. Its `show PATH...` directory mode and
-the artist alias rules were dropped from the spec and removed; `show` returns
-with the catalog in step 2.
+Build steps 1 and 2 are done. Turnip keeps a catalog in
+`$XDG_DATA_HOME/turnip/turnip.db` and can take in the existing master and
+keep it in line with the config. There is no MusicBrainz support yet, so
+every album is imported as-is from its own tags.
 
-- `turnip doctor` checks the config, roots, `flac`/`lame`/`rsgain`, and
-  the database if one exists.
-- `turnip version` prints the build version.
+```sh
+turnip doctor --init-root /path/to/master   # mark the master root once
+turnip import --dry-run /path/to/master     # preview the in-place import
+turnip import /path/to/master               # review and import each album
+turnip reconcile                            # arm the config gate
+turnip status                               # what to run next
+```
 
-Nothing writes files yet.
+- `import PATH...` finds uncatalogued album directories inside the master
+  and proposes each one: tag changes (stripping tags outside the registry),
+  renames, ReplayGain measurement with rsgain, the cover, and every
+  sidecar. An approved album is catalogued and its files are rewritten in
+  place. Without MusicBrainz every album needs review, so `--apply` skips
+  them.
+- `reconcile [QUERY]` makes master files match desired state after a config
+  change or an interrupted run. Outside edits are conflicts: pin the file's
+  value, overwrite it, or skip the album.
+- `show QUERY [--check]` prints each album's pinned, desired, and file
+  values. `status` summarizes the catalog from cached state.
+- `doctor` checks helpers, roots and their markers, NFS options, the lock,
+  and the database; `--scan [PATH]` records uncatalogued, missing, and
+  changed files; `--init-root ROOT` creates or enrolls a root marker.
+
+Writing commands prompt on a terminal and otherwise need `--dry-run` or
+`--apply`. Every file write is staged under `<root>/.turnip/staging/`,
+verified, and renamed into place, and an interrupted run is finished by the
+next `reconcile`. Queries are Expr expressions over desired metadata, such
+as `'albumartist contains "Doyle" && year >= 2015'`; see `turnip show
+--help`.
 
 ## Configuration
 

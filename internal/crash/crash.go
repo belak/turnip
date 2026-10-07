@@ -1,0 +1,29 @@
+// Package crash marks the points where a hard kill matters for recovery.
+// Production code calls Point; tests install a hook that kills the process
+// at a named point to check roll-forward recovery.
+package crash
+
+// Points at which a writer has published a file but not yet recorded it.
+const (
+	// ContentRenamed follows renaming a staged file over a master file.
+	ContentRenamed = "content-renamed"
+	// PathRenamed follows moving a master file or asset to its new path.
+	PathRenamed = "path-renamed"
+	// CoverCreated follows publishing a cover extracted during import.
+	CoverCreated = "cover-created"
+	// ImportCommitted follows the import's catalog commit, before any
+	// master file is written.
+	ImportCommitted = "import-committed"
+)
+
+var hook func(name string)
+
+// SetHook installs a function called at every point. Tests only.
+func SetHook(f func(name string)) { hook = f }
+
+// Point marks a crash point.
+func Point(name string) {
+	if hook != nil {
+		hook(name)
+	}
+}

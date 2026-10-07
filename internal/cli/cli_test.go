@@ -39,7 +39,7 @@ func (e *env) writeConfig(t *testing.T, extra string) {
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Main(context.Background(), args, &stdout, &stderr)
+	code := Run(context.Background(), args, IO{Stdout: &stdout, Stderr: &stderr})
 	return code, stdout.String(), stderr.String()
 }
 
@@ -71,7 +71,7 @@ func TestUsage(t *testing.T) {
 	}
 }
 
-func TestConfigGate(t *testing.T) {
+func TestConfigLoad(t *testing.T) {
 	tests := []struct {
 		name    string
 		setup   func(t *testing.T, e *env)
@@ -118,6 +118,7 @@ func TestConfigGate(t *testing.T) {
 
 func TestConfigFromEnv(t *testing.T) {
 	e := newEnv(t)
+	e.initRoot(t)
 	t.Setenv("TURNIP_CONFIG", e.config)
 	code, stdout, _ := run(t, "doctor")
 	assert.Contains(t, stdout, "ok    config    "+e.config)
@@ -127,15 +128,24 @@ func TestConfigFromEnv(t *testing.T) {
 
 func TestDoctor(t *testing.T) {
 	e := newEnv(t)
+	code, stdout, _ := run(t, "--config", e.config, "doctor")
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stdout, "FAIL  marker    library.master")
+	assert.Contains(t, stdout, "doctor --init-root")
+	assert.Contains(t, stdout, "not created yet")
+
+	e.initRoot(t)
 	code, stdout, stderr := run(t, "--config", e.config, "doctor")
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	for _, want := range []string{
 		"ok    root      library.master",
+		"ok    marker    library.master",
 		"ok    helper    flac",
 		"ok    helper    lame",
 		"ok    helper    rsgain",
-		"info  database",
-		"not created yet",
+		"ok    database",
+		"ok    schema",
+		"ok    lock",
 	} {
 		assert.Contains(t, stdout, want)
 	}

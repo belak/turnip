@@ -8,10 +8,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/belak/turnip/internal/roots"
 )
 
 // StateDir is the per-root directory Turnip owns. Walks never enter it.
-const StateDir = ".turnip"
+const StateDir = roots.StateDir
 
 // discDir matches multi-disc rip subdirectories such as "CD1" or "Disc 2".
 var discDir = regexp.MustCompile(`(?i)^(cd|disc|disk)\s*(\d+)`)

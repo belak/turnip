@@ -1,0 +1,73 @@
+package flac
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/alecthomas/assert/v2"
+
+	"github.com/belak/turnip/internal/fixture"
+)
+
+func TestAudioIdentity(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	withMD5 := filepath.Join(dir, "a.flac")
+	without := filepath.Join(dir, "b.flac")
+	other := filepath.Join(dir, "c.flac")
+	hiRes := filepath.Join(dir, "d.flac")
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "a")}.Write(t, withMD5)
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "b"), ZeroMD5: true}.Write(t, without)
+	fixture.FLAC{Tone: 660}.Write(t, other)
+	fixture.FLAC{BitDepth: 24, SampleRate: 48000}.Write(t, hiRes)
+
+	stream, err := StreamMD5(withMD5)
+	assert.NoError(t, err)
+	assert.False(t, IsZero(stream))
+
+	// The decoded digest is the same thing STREAMINFO records.
+	decoded, err := DecodedMD5(ctx, withMD5)
+	assert.NoError(t, err)
+	assert.Equal(t, stream, decoded)
+	hiStream, err := StreamMD5(hiRes)
+	assert.NoError(t, err)
+	hiDecoded, err := DecodedMD5(ctx, hiRes)
+	assert.NoError(t, err)
+	assert.Equal(t, hiStream, hiDecoded)
+
+	zero, err := StreamMD5(without)
+	assert.NoError(t, err)
+	assert.True(t, IsZero(zero))
+	id, err := AudioIdentity(ctx, without)
+	assert.NoError(t, err)
+	assert.Equal(t, stream, id, "same audio, different tags")
+
+	otherID, err := AudioIdentity(ctx, other)
+	assert.NoError(t, err)
+	assert.NotEqual(t, stream, otherID)
+
+	assert.NoError(t, Verify(ctx, withMD5, stream))
+	assert.NoError(t, Verify(ctx, without, stream))
+	assert.Error(t, Verify(ctx, other, stream))
+}
+
+func TestCorrupt(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "a.flac")
+	fixture.FLAC{}.Write(t, path)
+	data, err := os.ReadFile(path)
+	assert.NoError(t, err)
+	// Flip bits in the last audio frame.
+	for i := len(data) - 40; i < len(data)-20; i++ {
+		data[i] ^= 0xff
+	}
+	assert.NoError(t, os.WriteFile(path, data, 0o644))
+	assert.Error(t, Test(ctx, path))
+
+	notFLAC := filepath.Join(t.TempDir(), "x.flac")
+	assert.NoError(t, os.WriteFile(notFLAC, []byte("hello world, not audio"), 0o644))
+	_, err = StreamMD5(notFLAC)
+	assert.Error(t, err)
+}

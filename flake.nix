@@ -36,7 +36,7 @@
             pname = "turnip";
             version = "0.0.1-dev";
             src = ./.;
-            vendorHash = "sha256-9cH5d3C4gmRmLw4HzaNTv0u2cZAM1Ku2/6XQFFIMwKU=";
+            vendorHash = "sha256-/vjrLn2iGTN7lPj0KURmf4CCCQphKZhEH1W8Y7NKXmI=";
             subPackages = [ "cmd/turnip" ];
             ldflags = [
               "-s"
