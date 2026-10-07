@@ -1,0 +1,12 @@
+# golangci-lint settings for `just lint`.
+version: "2"
+
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        - (*os.File).Close
+        - (*database/sql.DB).Close
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Fprint

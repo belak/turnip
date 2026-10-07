@@ -1,0 +1,46 @@
+# Turnip task runner.
+
+# Show the list of recipes
+default:
+    @just --list
+
+# Build the turnip binary into tmp/
+[group('build')]
+build: generate
+    mkdir -p tmp
+    CGO_ENABLED=0 go build -o tmp/turnip ./cmd/turnip
+
+# Generate code (sqlc)
+[group('build')]
+generate:
+    go generate ./...
+
+# Remove build artifacts
+[group('build')]
+clean:
+    rm -rf tmp/
+
+# Run all tests
+[group('check')]
+test: generate
+    CGO_ENABLED=0 go test ./...
+
+# Run linting checks
+[group('check')]
+lint:
+    golangci-lint run
+
+# Format all code (pass --fail-on-change to check only)
+[group('check')]
+fmt *args:
+    treefmt {{ args }}
+
+# Verify that generated files are up to date and committed
+[group('ci')]
+check-generate: generate
+    @test -z "$(git status --porcelain)" || (echo "uncommitted generated changes:" && git status --short && exit 1)
+
+# Run turnip from source (just run show ~/rips/album)
+[group('dev')]
+run *args:
+    go run ./cmd/turnip {{ args }}

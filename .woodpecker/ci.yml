@@ -1,0 +1,42 @@
+# CI: formatting, generated code, lint, tests, and the Nix package build.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+
+steps:
+  check-fmt:
+    image: nixos/nix:2.35.1
+    environment:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    commands:
+      - nix develop --command just fmt --ci
+
+  check-generate:
+    image: nixos/nix:2.35.1
+    environment:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    commands:
+      - git config --global --add safe.directory '*' || true
+      - nix develop --command just check-generate
+
+  lint:
+    image: nixos/nix:2.35.1
+    environment:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    commands:
+      - nix develop --command just lint
+
+  test:
+    image: nixos/nix:2.35.1
+    environment:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    commands:
+      - nix develop --command just test
+
+  build:
+    image: nixos/nix:2.35.1
+    environment:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    commands:
+      - nix build --print-build-logs

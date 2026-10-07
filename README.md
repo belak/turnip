@@ -11,3 +11,18 @@ implementation spec in the ai-research repo
 
 This project is vibecoded and meant for personal use, so support is
 limited.
+
+## Development
+
+The Nix dev shell (loaded by direnv) provides Go, sqlc, sqlite, and the
+helpers Turnip runs: `flac`, `lame`, and `rsgain`.
+
+```sh
+just build   # tmp/turnip
+just test
+just lint
+just fmt
+```
+
+Test fixtures are generated during tests with `flac`; nothing is copied
+from a real library.
