@@ -26,12 +26,41 @@ default; any key it sets replaces the default, and a list it sets replaces
 the whole list. The file must state `schema` itself. A minimal config is
 `schema = 1` plus `library.master`.
 
+**Duplicate beets tags** (Field registry). Every master track carries
+mediafile's alternate names: `ALBUM ARTIST`, `ALBUM_ARTIST`, `DISC`,
+`DISCC`, `TRACK`, `TRACKC`, `YEAR`, and on most tracks
+`REPLAYGAIN_REFERENCE_LOUDNESS`. Decided: strip them on write as the spec
+says; only each field's canonical tag is written.
+
 **Lyrics tag** (Field registry). 34 master tracks hold lyrics only in
 `UNSYNCEDLYRICS`, which mediafile also writes. Decided: `lyrics` reads
 `LYRICS`, then `UNSYNCEDLYRICS`; writes use `LYRICS`. Synced lyrics (ID3
 `SYLT`, LRC) are out of scope.
 
+**Leaked artist aliases** (Field registry trial). beets' rewrite leaked
+into the tags: all 22 albums in alias folders have `ALBUMARTIST` and
+`ARTIST` equal to the folder name, including *The Oxblood Melodians*
+(2020) tagged "Jonathan Doyle". Decided: tags carry the real MusicBrainz
+credits; only paths use the leader. Adoption should therefore offer to
+revert these, not pin them.
+
 ## Open
+
+**Pin defaults for leaked aliases** (import --adopt). Adoption proposes a
+pin, default yes, for every editable field where the file differs from
+policy over the fetched release. For the leaked names above, default yes
+keeps the leak. Step 4 needs a rule, for example default No when the file
+value is an alias folder and the MB value matches that alias's pattern.
+Related: if the leader should show in a player's album-artist view for a
+given album, a pin on `albumartist` does that, and then `path_artist`
+follows the pin. Whether `artist_aliases` is still needed once pins
+exist (it also drives `path_track_artist` in compilations) is a question
+for the research notes.
+
+**Master root is not a mount point** (Roots). The NFS mount on freya is
+`/mnt/amarant/media`; the master `/mnt/amarant/media/Music Lossless` is a
+directory inside it. `doctor --init-root` will refuse it without
+`--not-a-mount`.
 
 **`show` input before the catalog exists** (Commands, Build order step 1).
 Step 1 `show` takes directories (`turnip show PATH...`) because there is no
