@@ -124,3 +124,34 @@ func Setting(ctx context.Context, q *dbq.Queries, key string) (string, bool, err
 	}
 	return v, true, nil
 }
+
+// MBCache is the MusicBrainz lookup cache, stored in the catalog database
+// but disposable.
+type MBCache struct {
+	Q *dbq.Queries
+}
+
+// Get returns a cached response and when it was fetched.
+func (c MBCache) Get(ctx context.Context, key string) ([]byte, time.Time, bool, error) {
+	row, err := c.Q.GetMBCache(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, time.Time{}, false, nil
+	}
+	if err != nil {
+		return nil, time.Time{}, false, fmt.Errorf("read MusicBrainz cache: %w", err)
+	}
+	fetched, err := time.Parse(time.RFC3339Nano, row.FetchedAt)
+	if err != nil {
+		return nil, time.Time{}, false, nil
+	}
+	return []byte(row.Body), fetched, true, nil
+}
+
+// Put stores a response.
+func (c MBCache) Put(ctx context.Context, key string, body []byte, fetched time.Time) error {
+	err := c.Q.PutMBCache(ctx, dbq.PutMBCacheParams{Key: key, Body: string(body), FetchedAt: fetched.UTC().Format(time.RFC3339Nano)})
+	if err != nil {
+		return fmt.Errorf("write MusicBrainz cache: %w", err)
+	}
+	return nil
+}

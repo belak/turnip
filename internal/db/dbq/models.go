@@ -46,11 +46,24 @@ type EditionSuffix struct {
 	Suffix  string
 }
 
+type ImportSource struct {
+	ID         int64
+	AlbumID    int64
+	Path       string
+	ImportedAt string
+}
+
 type ImportTag struct {
 	TrackID int64
 	Tags    string
 	DirDisc int64
 	ReadAt  string
+}
+
+type MbCache struct {
+	Key       string
+	Body      string
+	FetchedAt string
 }
 
 type Pin struct {
@@ -59,6 +72,14 @@ type Pin struct {
 	TrackID sql.NullInt64
 	Field   string
 	Value   string
+}
+
+type Release struct {
+	AlbumID    int64
+	Mbid       string
+	Data       string
+	FetchedAt  string
+	AcceptedAt string
 }
 
 type Root struct {
@@ -80,18 +101,19 @@ type Setting struct {
 }
 
 type Track struct {
-	ID            int64
-	AlbumID       int64
-	Position      int64
-	Path          string
-	AudioMd5      string
-	AppliedTags   string
-	AppliedArt    string
-	ObservedSize  int64
-	ObservedMtime int64
-	ObservedTags  string
-	ObservedArt   string
-	ObservedAt    string
-	Missing       int64
-	ObservedAudio string
+	ID               int64
+	AlbumID          int64
+	Position         int64
+	Path             string
+	AudioMd5         string
+	AppliedTags      string
+	AppliedArt       string
+	ObservedSize     int64
+	ObservedMtime    int64
+	ObservedTags     string
+	ObservedArt      string
+	ObservedAt       string
+	Missing          int64
+	ObservedAudio    string
+	MbReleasetrackid string
 }

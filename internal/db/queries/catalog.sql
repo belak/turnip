@@ -27,8 +27,9 @@ SELECT * FROM albums ORDER BY id;
 -- name: InsertTrack :one
 INSERT INTO tracks (
     album_id, position, path, audio_md5, applied_tags, applied_art,
-    observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at,
+    mb_releasetrackid
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListTracks :many
@@ -167,3 +168,34 @@ DELETE FROM albums WHERE id = ?;
 
 -- name: DeleteScanFinding :exec
 DELETE FROM scan_findings WHERE id = ?;
+
+-- name: SetRelease :exec
+INSERT INTO releases (album_id, mbid, data, fetched_at, accepted_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (album_id) DO UPDATE SET
+    mbid = excluded.mbid, data = excluded.data,
+    fetched_at = excluded.fetched_at, accepted_at = excluded.accepted_at;
+
+-- name: ListReleases :many
+SELECT * FROM releases ORDER BY album_id;
+
+-- name: SetAlbumMatch :exec
+UPDATE albums SET mb_albumid = ?, matched = ? WHERE id = ?;
+
+-- name: InsertImportSource :exec
+INSERT INTO import_sources (album_id, path, imported_at) VALUES (?, ?, ?);
+
+-- name: GetImportSource :one
+SELECT * FROM import_sources WHERE path = ?;
+
+-- name: ListImportSources :many
+SELECT * FROM import_sources ORDER BY album_id, path;
+
+-- name: SetTrackReleaseTrack :exec
+UPDATE tracks SET mb_releasetrackid = ? WHERE id = ?;
+
+-- name: GetMBCache :one
+SELECT * FROM mb_cache WHERE key = ?;
+
+-- name: PutMBCache :exec
+INSERT INTO mb_cache (key, body, fetched_at) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at;

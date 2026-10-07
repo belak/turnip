@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/alecthomas/assert/v2"
+	"github.com/belak/x/migrate"
 
 	"github.com/belak/turnip/internal/db/dbq"
 )
@@ -180,4 +182,61 @@ func TestTxRollback(t *testing.T) {
 	albums, err := d.Q.ListAlbums(ctx)
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(albums))
+}
+
+// TestMigrationPreservesCatalog applies the step 2 and 3 schema, records
+// an album, then migrates to the current schema: nothing recorded is lost,
+// and the album stays as-is.
+func TestMigrationPreservesCatalog(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "turnip.db")
+	old := fstest.MapFS{}
+	for _, name := range []string{"20261007_catalog.sql", "20261008_observed_audio.sql"} {
+		data, err := migrations.ReadFile("migrations/" + name)
+		assert.NoError(t, err)
+		old["migrations/"+name] = &fstest.MapFile{Data: data}
+	}
+	sqlDB, err := sql.Open("sqlite3", "file:"+path+"?_pragma=foreign_keys(1)")
+	assert.NoError(t, err)
+	m := migrate.New(migrate.NewDriver(sqlDB, migrate.SQLiteDialect{}),
+		migrate.WithLayers(migrate.Layer{Name: "turnip", FS: old}), migrate.WithDirectory("migrations"))
+	_, err = m.Migrate(ctx)
+	assert.NoError(t, err)
+	for _, stmt := range []string{
+		`INSERT INTO albums (id, added_at) VALUES (1, 'now')`,
+		`INSERT INTO tracks (id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size,
+			observed_mtime, observed_tags, observed_art, observed_at) VALUES (1, 1, 1, 'A/B/01.flac', 'md5', '{}', '', 1, 1, '{}', '', 'now')`,
+		`INSERT INTO import_tags (track_id, tags, read_at) VALUES (1, '{"COMMENT":["x"]}', 'now')`,
+		`INSERT INTO pins (album_id, field, value) VALUES (1, 'album', 'Pinned')`,
+	} {
+		_, err := sqlDB.ExecContext(ctx, stmt)
+		assert.NoError(t, err, stmt)
+	}
+	assert.NoError(t, sqlDB.Close())
+
+	d, err := Open(ctx, path)
+	assert.NoError(t, err)
+	defer d.Close()
+	tracks, err := d.Q.ListTracks(ctx)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, len(tracks))
+	assert.Equal(t, "md5", tracks[0].AudioMd5)
+	assert.Equal(t, "", tracks[0].MbReleasetrackid)
+	tags, err := d.Q.ListImportTags(ctx)
+	assert.NoError(t, err)
+	assert.Equal(t, `{"COMMENT":["x"]}`, tags[0].Tags)
+	pins, err := d.Q.ListPins(ctx)
+	assert.NoError(t, err)
+	assert.Equal(t, "Pinned", pins[0].Value)
+	rels, err := d.Q.ListReleases(ctx)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, len(rels))
+
+	// Forgetting the album drops its MusicBrainz state with it.
+	assert.NoError(t, d.Q.SetRelease(ctx, dbq.SetReleaseParams{AlbumID: 1, Mbid: "x", Data: "{}", FetchedAt: "now", AcceptedAt: "now"}))
+	assert.NoError(t, d.Q.InsertImportSource(ctx, dbq.InsertImportSourceParams{AlbumID: 1, Path: "/src", ImportedAt: "now"}))
+	assert.NoError(t, d.Q.DeleteAlbum(ctx, 1))
+	rels, _ = d.Q.ListReleases(ctx)
+	sources, _ := d.Q.ListImportSources(ctx)
+	assert.Equal(t, 0, len(rels)+len(sources))
 }
