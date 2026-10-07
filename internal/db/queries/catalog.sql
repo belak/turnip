@@ -27,8 +27,8 @@ SELECT * FROM albums ORDER BY id;
 -- name: InsertTrack :one
 INSERT INTO tracks (
     album_id, position, path, audio_md5, applied_tags, applied_art,
-    observed_size, observed_mtime, observed_tags, observed_art, observed_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListTracks :many
@@ -41,13 +41,13 @@ SELECT * FROM tracks WHERE album_id = ? ORDER BY position;
 UPDATE tracks SET
     path = ?, applied_tags = ?, applied_art = ?,
     observed_size = ?, observed_mtime = ?, observed_tags = ?, observed_art = ?,
-    observed_at = ?, missing = 0
+    observed_audio = ?, observed_at = ?, missing = 0
 WHERE id = ?;
 
 -- name: UpdateTrackObserved :exec
 UPDATE tracks SET
     observed_size = ?, observed_mtime = ?, observed_tags = ?, observed_art = ?,
-    observed_at = ?, missing = 0
+    observed_audio = ?, observed_at = ?, missing = 0
 WHERE id = ?;
 
 -- name: UpdateTrackAudio :exec

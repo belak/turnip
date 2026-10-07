@@ -3,14 +3,20 @@
 // at a named point to check roll-forward recovery.
 package crash
 
-// Points at which a writer has published a file but not yet recorded it.
+// Points at which a writer has published a file but not yet recorded it,
+// plus Staged, where tests make outside edits during a write.
 const (
+	// Staged follows copying a master file to staging, before writing it.
+	Staged = "staged"
 	// ContentRenamed follows renaming a staged file over a master file.
 	ContentRenamed = "content-renamed"
 	// PathRenamed follows moving a master file or asset to its new path.
 	PathRenamed = "path-renamed"
 	// CoverCreated follows publishing a cover extracted during import.
 	CoverCreated = "cover-created"
+	// IntentCommitted follows committing a plan's new pins and analysis,
+	// before any of its files are written.
+	IntentCommitted = "intent-committed"
 	// ImportCommitted follows the import's catalog commit, before any
 	// master file is written.
 	ImportCommitted = "import-committed"

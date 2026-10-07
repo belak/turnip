@@ -65,7 +65,6 @@ func TestWalk(t *testing.T) {
 	assert.Equal(t, []albumSummary{
 		{Dir: "Artist/Album (2020)", Tracks: []string{"01. One.flac", "02. Two.FLAC"}, Discs: []int{0, 0}, Other: []string{"cover.jpg"}},
 		{Dir: "Artist/Other (2021)", Tracks: []string{"01. One.flac"}, Discs: []int{0}},
-		{Dir: "Mixed/CD1", Tracks: []string{"01. A.flac"}, Discs: []int{0}},
 		{Dir: "Rip", Tracks: []string{"CD1/01. A.flac", "Disc 2/01. B.flac"}, Discs: []int{1, 2}, Other: []string{"CD1/rip.log"}},
 	}, summarize(t, root, res))
 	assert.Equal(t, []string{filepath.Join(root, "Artist/Album (2020)/Scans")}, res.Nested)

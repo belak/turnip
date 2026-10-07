@@ -38,6 +38,9 @@ func MarkerPath(root string) string {
 // ReadMarker reads a root's marker. A missing marker returns an error
 // matching fs.ErrNotExist.
 func ReadMarker(root string) (Marker, error) {
+	if err := checkStateDir(root); err != nil {
+		return Marker{}, err
+	}
 	data, err := os.ReadFile(MarkerPath(root))
 	if err != nil {
 		return Marker{}, err
@@ -54,14 +57,35 @@ func ReadMarker(root string) (Marker, error) {
 	return m, nil
 }
 
+// checkStateDir refuses a state directory that is a symlink or not a
+// directory, so a marker is never read from or written to another tree.
+// A missing directory returns an error matching fs.ErrNotExist.
+func checkStateDir(root string) error {
+	dir := filepath.Join(root, StateDir)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 || !info.IsDir() {
+		return fmt.Errorf("%s is a symlink or not a directory", dir)
+	}
+	return nil
+}
+
 func writeMarker(root string, m Marker) error {
 	data, err := toml.Marshal(m)
 	if err != nil {
 		return err
 	}
 	dir := filepath.Join(root, StateDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := checkStateDir(root); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	if err := checkStateDir(root); err != nil {
+		return err
 	}
 	tmp, err := os.CreateTemp(dir, markerName+".*")
 	if err != nil {

@@ -93,4 +93,5 @@ type Track struct {
 	ObservedArt   string
 	ObservedAt    string
 	Missing       int64
+	ObservedAudio string
 }

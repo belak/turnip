@@ -89,6 +89,11 @@ func (a *app) runImport(ctx context.Context, md mode, args []string) error {
 			a.warn("audio below an album directory, not imported: %s", rel)
 			r.failed++
 		}
+		for _, n := range res.Unsupported {
+			rel, _ := s.master.Rel(n)
+			a.warn("unsupported layout, not imported: %s mixes CD1/Disc 2-style directories with others", rel)
+			r.failed++
+		}
 		for _, sa := range res.Albums {
 			if ctx.Err() != nil {
 				r.interrupted = true

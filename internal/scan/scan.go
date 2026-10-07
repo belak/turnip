@@ -41,6 +41,10 @@ type Result struct {
 	// Nested lists directories holding audio below an album directory.
 	// They are reported, not treated as albums.
 	Nested []string
+	// Unsupported lists directories laid out partly like a multi-disc rip
+	// (some CD1/Disc 2-style subdirectories with audio, plus others). They
+	// are reported, not guessed at.
+	Unsupported []string
 	// Errs are directories that could not be read.
 	Errs []error
 }
@@ -81,6 +85,10 @@ func (r *Result) walk(dir string) {
 
 	if album, ok := r.multiDisc(dir, other, subdirs); ok {
 		r.Albums = append(r.Albums, album)
+		return
+	}
+	if r.partlyDiscs(dir, subdirs) {
+		r.Unsupported = append(r.Unsupported, dir)
 		return
 	}
 
@@ -128,6 +136,20 @@ func (r *Result) multiDisc(dir string, other, subdirs []string) (Album, bool) {
 		r.nested(d)
 	}
 	return album, true
+}
+
+// partlyDiscs reports whether some subdirectory is a disc directory
+// holding audio, when multiDisc did not accept the layout.
+func (r *Result) partlyDiscs(dir string, subdirs []string) bool {
+	for _, sub := range subdirs {
+		if !discDir.MatchString(sub) {
+			continue
+		}
+		if audio, _, _, err := list(filepath.Join(dir, sub)); err == nil && len(audio) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // nested records every directory at or below dir that holds audio.

@@ -117,3 +117,20 @@ func TestReadMarkerRejectsJunk(t *testing.T) {
 	_, err = ReadMarker(root)
 	assert.Error(t, err)
 }
+
+func TestMarkerRefusesLinkedStateDir(t *testing.T) {
+	ctx := context.Background()
+	elsewhere := t.TempDir()
+	q := catalog(t)
+	_, _, err := Init(ctx, q, "master", elsewhere)
+	assert.NoError(t, err)
+
+	root := t.TempDir()
+	assert.NoError(t, os.Symlink(filepath.Join(elsewhere, StateDir), filepath.Join(root, StateDir)))
+	_, err = ReadMarker(root)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "symlink")
+	_, _, err = Init(ctx, catalog(t), "master", root)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "symlink")
+}

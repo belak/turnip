@@ -32,6 +32,8 @@ type FLAC struct {
 	Tone int
 	// ZeroMD5 clears the STREAMINFO MD5, as some encoders leave it.
 	ZeroMD5 bool
+	// Silent writes digital silence instead of a tone.
+	Silent bool
 }
 
 // Picture is an embedded picture. Type is the FLAC picture type (3 is the
@@ -96,7 +98,11 @@ func (f FLAC) Write(t *testing.T, path string) {
 		tone = 440
 	}
 	cmd := exec.Command("flac", args...)
-	cmd.Stdin = bytes.NewReader(sine(rate, depth, tone))
+	pcm := sine(rate, depth, tone)
+	if f.Silent {
+		pcm = make([]byte, len(pcm))
+	}
+	cmd.Stdin = bytes.NewReader(pcm)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("flac %v: %v\n%s", args, err, out)
 	}

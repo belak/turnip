@@ -76,6 +76,10 @@ func Scan(ctx context.Context, d *db.DB, root fsafe.Root, scope string) (*ScanRe
 		rel, _ := root.Rel(dir)
 		res.Findings = append(res.Findings, Finding{Kind: "uncatalogued", Path: rel, Detail: "audio below an album directory"})
 	}
+	for _, dir := range walk.Unsupported {
+		rel, _ := root.Rel(dir)
+		res.Findings = append(res.Findings, Finding{Kind: "uncatalogued", Path: rel, Detail: "unsupported disc layout"})
+	}
 
 	var missing []Finding
 	for _, a := range albums {
@@ -101,7 +105,7 @@ func Scan(ctx context.Context, d *db.DB, root fsafe.Root, scope string) (*ScanRe
 			if obs.Fresh {
 				if err := d.Q.UpdateTrackObserved(ctx, dbq.UpdateTrackObservedParams{
 					ObservedSize: obs.Size, ObservedMtime: obs.Mtime, ObservedTags: catalog.EncodeTags(obs.Tags),
-					ObservedArt: obs.Art, ObservedAt: catalog.Now(), ID: t.Row.ID,
+					ObservedArt: obs.Art, ObservedAudio: obs.Audio, ObservedAt: catalog.Now(), ID: t.Row.ID,
 				}); err != nil {
 					return nil, err
 				}

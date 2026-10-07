@@ -158,8 +158,8 @@ func (q *Queries) InsertScanFinding(ctx context.Context, arg InsertScanFindingPa
 const insertTrack = `-- name: InsertTrack :one
 INSERT INTO tracks (
     album_id, position, path, audio_md5, applied_tags, applied_art,
-    observed_size, observed_mtime, observed_tags, observed_art, observed_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -174,6 +174,7 @@ type InsertTrackParams struct {
 	ObservedMtime int64
 	ObservedTags  string
 	ObservedArt   string
+	ObservedAudio string
 	ObservedAt    string
 }
 
@@ -189,6 +190,7 @@ func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) (int64
 		arg.ObservedMtime,
 		arg.ObservedTags,
 		arg.ObservedArt,
+		arg.ObservedAudio,
 		arg.ObservedAt,
 	)
 	var id int64
@@ -343,7 +345,7 @@ func (q *Queries) ListAlbumPins(ctx context.Context, albumID int64) ([]Pin, erro
 }
 
 const listAlbumTracks = `-- name: ListAlbumTracks :many
-SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing FROM tracks WHERE album_id = ? ORDER BY position
+SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio FROM tracks WHERE album_id = ? ORDER BY position
 `
 
 func (q *Queries) ListAlbumTracks(ctx context.Context, albumID int64) ([]Track, error) {
@@ -369,6 +371,7 @@ func (q *Queries) ListAlbumTracks(ctx context.Context, albumID int64) ([]Track, 
 			&i.ObservedArt,
 			&i.ObservedAt,
 			&i.Missing,
+			&i.ObservedAudio,
 		); err != nil {
 			return nil, err
 		}
@@ -647,7 +650,7 @@ func (q *Queries) ListScanFindings(ctx context.Context) ([]ScanFinding, error) {
 }
 
 const listTracks = `-- name: ListTracks :many
-SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing FROM tracks ORDER BY album_id, position
+SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio FROM tracks ORDER BY album_id, position
 `
 
 func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
@@ -673,6 +676,7 @@ func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
 			&i.ObservedArt,
 			&i.ObservedAt,
 			&i.Missing,
+			&i.ObservedAudio,
 		); err != nil {
 			return nil, err
 		}
@@ -904,7 +908,7 @@ const updateTrackApplied = `-- name: UpdateTrackApplied :exec
 UPDATE tracks SET
     path = ?, applied_tags = ?, applied_art = ?,
     observed_size = ?, observed_mtime = ?, observed_tags = ?, observed_art = ?,
-    observed_at = ?, missing = 0
+    observed_audio = ?, observed_at = ?, missing = 0
 WHERE id = ?
 `
 
@@ -916,6 +920,7 @@ type UpdateTrackAppliedParams struct {
 	ObservedMtime int64
 	ObservedTags  string
 	ObservedArt   string
+	ObservedAudio string
 	ObservedAt    string
 	ID            int64
 }
@@ -929,6 +934,7 @@ func (q *Queries) UpdateTrackApplied(ctx context.Context, arg UpdateTrackApplied
 		arg.ObservedMtime,
 		arg.ObservedTags,
 		arg.ObservedArt,
+		arg.ObservedAudio,
 		arg.ObservedAt,
 		arg.ID,
 	)
@@ -952,7 +958,7 @@ func (q *Queries) UpdateTrackAudio(ctx context.Context, arg UpdateTrackAudioPara
 const updateTrackObserved = `-- name: UpdateTrackObserved :exec
 UPDATE tracks SET
     observed_size = ?, observed_mtime = ?, observed_tags = ?, observed_art = ?,
-    observed_at = ?, missing = 0
+    observed_audio = ?, observed_at = ?, missing = 0
 WHERE id = ?
 `
 
@@ -961,6 +967,7 @@ type UpdateTrackObservedParams struct {
 	ObservedMtime int64
 	ObservedTags  string
 	ObservedArt   string
+	ObservedAudio string
 	ObservedAt    string
 	ID            int64
 }
@@ -971,6 +978,7 @@ func (q *Queries) UpdateTrackObserved(ctx context.Context, arg UpdateTrackObserv
 		arg.ObservedMtime,
 		arg.ObservedTags,
 		arg.ObservedArt,
+		arg.ObservedAudio,
 		arg.ObservedAt,
 		arg.ID,
 	)

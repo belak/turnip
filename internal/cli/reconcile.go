@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/peterbourgon/ff/v4"
@@ -185,7 +186,7 @@ func planAll(ctx context.Context, pl *apply.Planner, all, selected []*catalog.Al
 	chosen := map[int64]bool{}
 	for _, a := range selected {
 		chosen[a.Row.ID] = true
-		plans = append(plans, pl.Plan(ctx, a, false))
+		plans = append(plans, pl.Plan(ctx, a, nil))
 	}
 	others := map[string]string{}
 	for _, a := range all {
@@ -220,9 +221,10 @@ type reconcileRun struct {
 	interrupted, declined              bool
 }
 
-// resolveConflicts asks about each outside edit. Pinning commits the pins
-// before anything is written; the album is then replanned with the files'
-// current state accepted as the baseline.
+// resolveConflicts asks about each outside edit, then replans the album
+// with the chosen pins in memory and the reviewed observations of the
+// conflicting tracks as their baseline. Nothing is committed here; the
+// pins commit only when the album is applied.
 func (r *reconcileRun) resolveConflicts(ctx context.Context, p *apply.Plan) (*apply.Plan, bool, error) {
 	conflicts := p.Conflicts()
 	if len(conflicts) == 0 {
@@ -266,38 +268,32 @@ func (r *reconcileRun) resolveConflicts(ctx context.Context, p *apply.Plan) (*ap
 		}
 	}
 
-	if len(pins) > 0 {
-		err := r.s.db.Tx(ctx, func(q *dbq.Queries) error {
-			for _, pn := range pins {
-				var err error
-				if pn.field.Scope == meta.AlbumScope {
-					err = q.SetAlbumPin(ctx, dbq.SetAlbumPinParams{AlbumID: p.Album.Row.ID, Field: pn.field.Name, Value: pn.value})
-				} else {
-					err = q.SetTrackPin(ctx, dbq.SetTrackPinParams{
-						AlbumID: p.Album.Row.ID, TrackID: sql.NullInt64{Int64: pn.track.Row.ID, Valid: true},
-						Field: pn.field.Name, Value: pn.value,
-					})
-				}
-				if err != nil {
-					return fmt.Errorf("record pin: %w", err)
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, false, failureErr(err)
+	// Pins stay proposed until the album is applied; the replan sees them
+	// in memory, with the reviewed observations as the baseline.
+	album := *p.Album
+	album.Pins = slices.Clone(p.Album.Pins)
+	var proposed []dbq.Pin
+	for _, pn := range pins {
+		pin := dbq.Pin{AlbumID: album.Row.ID, Field: pn.field.Name, Value: pn.value}
+		if pn.field.Scope == meta.TrackScope {
+			pin.TrackID = sql.NullInt64{Int64: pn.track.Row.ID, Valid: true}
 		}
+		album.Pins = slices.DeleteFunc(album.Pins, func(old dbq.Pin) bool {
+			return old.Field == pin.Field && old.TrackID == pin.TrackID
+		})
+		album.Pins = append(album.Pins, pin)
+		proposed = append(proposed, pin)
 	}
-
-	album, err := catalog.LoadAlbum(ctx, r.s.db.Q, p.Album.Row.ID)
-	if err != nil {
-		return nil, false, failureErr(err)
+	approved := map[int64]apply.TrackObs{}
+	for _, tp := range conflicts {
+		approved[tp.Track.Row.ID] = tp.Obs
 	}
-	replanned := r.planner.Plan(ctx, album, true)
+	replanned := r.planner.Plan(ctx, &album, approved)
+	replanned.Pins = proposed
 	fmt.Fprintln(a.stdout, "after those choices:")
 	printPlan(a.stdout, replanned, false)
 	fmt.Fprintln(a.stdout)
-	if len(replanned.Blockers) > 0 {
+	if len(replanned.Blockers) > 0 || len(replanned.Conflicts()) > 0 {
 		return nil, false, nil
 	}
 	return replanned, true, nil

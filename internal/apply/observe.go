@@ -27,14 +27,24 @@ type TrackObs struct {
 	// Fresh is set when the tags were read now rather than taken from the
 	// cached observation.
 	Fresh bool
-	// AudioMismatch is set when the STREAMINFO MD5 differs from the
-	// catalog's audio identity.
+	// Audio is the file's audio identity as observed: its STREAMINFO MD5,
+	// or its decoded-audio MD5 when that is zero. Empty when unknown.
+	Audio string
+	// AudioMismatch is set when Audio differs from the catalog's audio
+	// identity: the file was replaced outside Turnip.
 	AudioMismatch bool
 }
 
-// Same reports whether two observations saw the same tags and art.
+// Same reports whether two observations saw the same file: stat, tags,
+// art, and, when both know it, audio identity.
 func (o TrackObs) Same(other TrackObs) bool {
-	return o.Art == other.Art && catalog.SameTags(o.Tags, other.Tags)
+	if o.Missing != other.Missing || o.Size != other.Size || o.Mtime != other.Mtime || o.Art != other.Art {
+		return false
+	}
+	if o.Audio != "" && other.Audio != "" && o.Audio != other.Audio {
+		return false
+	}
+	return catalog.SameTags(o.Tags, other.Tags)
 }
 
 // ObserveTrack stats a track at rel and reads its tags when the stat
@@ -66,10 +76,12 @@ func ObserveTrack(root fsafe.Root, t *catalog.Track, rel string, fresh bool) (Tr
 			return obs, err
 		}
 		obs.Art = t.Row.ObservedArt
+		obs.Audio = t.Row.ObservedAudio
+		obs.AudioMismatch = obs.Audio != "" && obs.Audio != t.Row.AudioMd5
 		// The front index is only needed for writes, which always reread.
 		return obs, nil
 	}
-	return readTrack(abs, rel, t, obs)
+	return readTrack(abs, t, obs)
 }
 
 // ReadTrack always rereads a track's tags, as a writer must before
@@ -78,7 +90,7 @@ func ReadTrack(root fsafe.Root, t *catalog.Track, rel string) (TrackObs, error) 
 	return ObserveTrack(root, t, rel, true)
 }
 
-func readTrack(abs, rel string, t *catalog.Track, obs TrackObs) (TrackObs, error) {
+func readTrack(abs string, t *catalog.Track, obs TrackObs) (TrackObs, error) {
 	f, err := tags.Read(abs)
 	if err != nil {
 		return obs, err
@@ -89,13 +101,13 @@ func readTrack(abs, rel string, t *catalog.Track, obs TrackObs) (TrackObs, error
 		obs.Art = fsafe.HashBytes(f.Front)
 	}
 	obs.Fresh = true
-	sum, err := flac.StreamMD5(abs)
+	// Decoding is only needed for files without a STREAMINFO MD5, and
+	// only when their stat changed.
+	obs.Audio, err = flac.AudioIdentity(context.Background(), abs)
 	if err != nil {
 		return obs, err
 	}
-	if !flac.IsZero(sum) && sum != t.Row.AudioMd5 {
-		obs.AudioMismatch = true
-	}
+	obs.AudioMismatch = obs.Audio != t.Row.AudioMd5
 	return obs, nil
 }
 

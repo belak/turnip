@@ -23,6 +23,11 @@ const Target = -18
 // different key is stale.
 const SettingsKey = "rsgain rg2 -18lufs sample-peak album"
 
+// ErrSilentAlbum reports an album in which rsgain measured no loudness at
+// all. An entirely silent album is almost certainly a bad rip, so it is
+// refused rather than given a made-up gain.
+var ErrSilentAlbum = errors.New("every track is silent (rsgain measured no loudness); this is probably a bad rip")
+
 // Result is one track's measurement. Gains are in dB and peaks are linear
 // sample peaks.
 type Result struct {
@@ -107,11 +112,6 @@ func Parse(r io.Reader, files []string) ([]Result, error) {
 	if album[0] != "Album" {
 		return nil, fmt.Errorf("rsgain output has no Album row")
 	}
-	albumGain, albumPeak, err := parse(album, "album")
-	if err != nil {
-		return nil, err
-	}
-
 	out := make([]Result, len(files))
 	for i, f := range files {
 		row := body[i]
@@ -122,9 +122,31 @@ func Parse(r io.Reader, files []string) ([]Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Result{TrackGain: gain, TrackPeak: peak, AlbumGain: albumGain, AlbumPeak: albumPeak}
+		out[i] = Result{TrackGain: gain, TrackPeak: peak}
+	}
+
+	albumGain, albumPeak, err := parse(album, "album")
+	if err != nil {
+		if silent(out) {
+			return nil, ErrSilentAlbum
+		}
+		return nil, err
+	}
+	for i := range out {
+		out[i].AlbumGain, out[i].AlbumPeak = albumGain, albumPeak
 	}
 	return out, nil
+}
+
+// silent reports whether every track measured a zero peak, which is how
+// rsgain reports silence (with a 0 dB track gain).
+func silent(results []Result) bool {
+	for _, r := range results {
+		if r.TrackPeak != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func parseNumber(s string) (float64, error) {

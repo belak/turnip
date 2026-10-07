@@ -15,8 +15,10 @@ import (
 
 	"github.com/belak/turnip/internal/apply"
 	"github.com/belak/turnip/internal/catalog"
+	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/query"
+	"github.com/belak/turnip/internal/roots"
 )
 
 func (a *app) showCommand(parent *ff.FlagSet) *ff.Command {
@@ -70,10 +72,17 @@ func (a *app) show(ctx context.Context, src string, check bool) error {
 		return nil
 	}
 
+	if check {
+		// Reading files needs the root gate, so another tree mounted at
+		// the master path never feeds the catalog's observations.
+		if err := roots.Check(ctx, s.db.Q, config.MasterKind, s.master.Path); err != nil {
+			return usageErr(err)
+		}
+	}
 	failed := 0
 	for _, al := range selected {
 		if check {
-			p := (&apply.Planner{Root: s.master, Policy: s.policy, Fresh: true}).Plan(ctx, al, false)
+			p := (&apply.Planner{Root: s.master, Policy: s.policy, Fresh: true}).Plan(ctx, al, nil)
 			if err := apply.RecordObservations(ctx, s.db.Q, p); err != nil {
 				return failureErr(err)
 			}

@@ -196,7 +196,7 @@ func (im *Importer) candidate(ctx context.Context, sa scan.Album, rel string) *C
 				ID: int64(-1 - i), Position: int64(i + 1), Path: trackRel, AudioMd5: id,
 				AppliedTags: encoded, AppliedArt: artHash,
 				ObservedSize: info.Size(), ObservedMtime: info.ModTime().UnixNano(),
-				ObservedTags: encoded, ObservedArt: artHash,
+				ObservedTags: encoded, ObservedArt: artHash, ObservedAudio: id,
 			},
 			Import: snapshot(c.Read, i),
 		})
@@ -215,7 +215,7 @@ func (im *Importer) candidate(ctx context.Context, sa scan.Album, rel string) *C
 	}
 
 	im.classify(c, sa, a)
-	c.Plan = (&apply.Planner{Root: im.Root, Policy: im.Policy}).Plan(ctx, a, false)
+	c.Plan = (&apply.Planner{Root: im.Root, Policy: im.Policy}).Plan(ctx, a, nil)
 	return c
 }
 
@@ -398,7 +398,7 @@ func (im *Importer) Import(ctx context.Context, d *db.DB, ex *apply.Executor, c 
 	if err != nil {
 		return err
 	}
-	plan := (&apply.Planner{Root: im.Root, Policy: im.Policy}).Plan(work, album, false)
+	plan := (&apply.Planner{Root: im.Root, Policy: im.Policy}).Plan(work, album, nil)
 	if err := apply.RecordObservations(work, q, plan); err != nil {
 		return err
 	}
@@ -430,7 +430,7 @@ func (im *Importer) writeCover(pc *catalog.PendingCover) (int64, int64, error) {
 	if h, _, err := fsafe.Hash(staged); err != nil || h != fsafe.HashBytes(pc.Data) {
 		return 0, 0, fmt.Errorf("%s: staged cover failed verification", pc.Path)
 	}
-	if err := os.Rename(staged, abs); err != nil {
+	if err := fsafe.Publish(staged, abs); err != nil {
 		return 0, 0, fmt.Errorf("publish cover: %w", err)
 	}
 	crash.Point(crash.CoverCreated)
@@ -459,7 +459,7 @@ func (im *Importer) commit(ctx context.Context, d *db.DB, c *Candidate, results 
 				AlbumID: albumID, Position: r.Position, Path: r.Path, AudioMd5: r.AudioMd5,
 				AppliedTags: r.AppliedTags, AppliedArt: r.AppliedArt,
 				ObservedSize: r.ObservedSize, ObservedMtime: r.ObservedMtime,
-				ObservedTags: r.ObservedTags, ObservedArt: r.ObservedArt, ObservedAt: now,
+				ObservedTags: r.ObservedTags, ObservedArt: r.ObservedArt, ObservedAudio: r.ObservedAudio, ObservedAt: now,
 			})
 			if err != nil {
 				return fmt.Errorf("record %s: %w", r.Path, err)

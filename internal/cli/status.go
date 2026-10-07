@@ -38,6 +38,7 @@ type cachedState struct {
 	outOfDate int
 	conflicts int
 	missing   int
+	replaced  int
 	analysis  bool
 	// observed is the oldest observation a conflict or missing file rests
 	// on.
@@ -75,6 +76,11 @@ func albumState(pol catalog.Policy, al *catalog.Album) cachedState {
 	for i, t := range al.Tracks {
 		if t.Row.Missing == 1 {
 			st.missing++
+			st.saw(t.Row.ObservedAt)
+			continue
+		}
+		if t.Row.ObservedAudio != "" && t.Row.ObservedAudio != t.Row.AudioMd5 {
+			st.replaced++
 			st.saw(t.Row.ObservedAt)
 			continue
 		}
@@ -134,7 +140,7 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	var tracks, outOfDate, outAlbums, conflicts, conflictAlbums, missing, missingAlbums, analysis, asIs int
+	var tracks, outOfDate, outAlbums, conflicts, conflictAlbums, missing, missingAlbums, analysis, asIs, replaced int
 	var noArt []string
 	var conflictSeen, missingSeen cachedState
 	for _, al := range albums {
@@ -152,6 +158,7 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 			conflictAlbums++
 			conflictSeen.saw(st.observed)
 		}
+		replaced += st.replaced
 		if st.missing > 0 {
 			missing += st.missing
 			missingAlbums++
@@ -176,6 +183,9 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 	if missing > 0 {
 		fmt.Fprintf(out, "missing: %d file(s) in %d album(s) (observed %s); restore them, then run: turnip reconcile\n",
 			missing, missingAlbums, age(missingSeen.observed))
+	}
+	if replaced > 0 {
+		fmt.Fprintf(out, "replaced: %d file(s) whose audio differs from the catalog; restore the originals, then run: turnip reconcile\n", replaced)
 	}
 	if asIs > 0 {
 		fmt.Fprintf(out, "as-is: %d album(s) without a MusicBrainz match\n", asIs)

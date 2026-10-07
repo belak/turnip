@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -247,4 +248,66 @@ func answerCtx(t *testing.T, ctx context.Context, e *env, input string, args ...
 	code := Run(ctx, append([]string{"--config", e.config}, args...),
 		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true})
 	return code, stdout.String(), stderr.String()
+}
+
+// sideEffectReader answers prompts from lines, running before (if set)
+// just before handing out the line at that index, as an outside change
+// made while the user reads the proposal.
+type sideEffectReader struct {
+	lines  []string
+	before map[int]func()
+	n      int
+	buf    []byte
+}
+
+func (r *sideEffectReader) Read(p []byte) (int, error) {
+	if len(r.buf) == 0 {
+		if r.n >= len(r.lines) {
+			return 0, io.EOF
+		}
+		if f := r.before[r.n]; f != nil {
+			f()
+		}
+		r.buf = []byte(r.lines[r.n] + "\n")
+		r.n++
+	}
+	n := copy(p, r.buf)
+	r.buf = r.buf[n:]
+	return n, nil
+}
+
+// answerWith runs turnip on a terminal reading from r.
+func (e *env) answerWith(t *testing.T, r io.Reader, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
+		IO{Stdin: r, Stdout: &stdout, Stderr: &stderr, TTY: true})
+	return code, stdout.String(), stderr.String()
+}
+
+// setHook runs f at the first crash point named point, in process.
+func setHook(t *testing.T, point string, f func()) {
+	t.Helper()
+	done := false
+	crash.SetHook(func(p string) {
+		if p == point && !done {
+			done = true
+			f()
+		}
+	})
+	t.Cleanup(func() { crash.SetHook(nil) })
+}
+
+// sameSizeEdit changes a track's title to another of the same length and
+// puts its mtime back, so only a reread can see it.
+func (e *env) sameSizeEdit(t *testing.T, rel, title string) {
+	t.Helper()
+	path := filepath.Join(e.master, rel)
+	info, err := os.Stat(path)
+	assert.NoError(t, err)
+	e.metaflac(t, rel, "--remove-tag=TITLE", "--set-tag=TITLE="+title)
+	assert.NoError(t, os.Chtimes(path, info.ModTime(), info.ModTime()))
+	after, err := os.Stat(path)
+	assert.NoError(t, err)
+	assert.Equal(t, info.Size(), after.Size())
 }

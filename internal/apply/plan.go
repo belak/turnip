@@ -47,6 +47,10 @@ type Plan struct {
 	EmbedHash string
 	// Measure is set when the album needs ReplayGain analysis first.
 	Measure bool
+	// Pins are proposed pins, committed with the plan's other intent just
+	// before its files are written. The album's desired state already
+	// includes them.
+	Pins []dbq.Pin
 	// Blockers skip the album; each names the reason.
 	Blockers []string
 	// Notes are informational lines for the proposal.
@@ -169,15 +173,18 @@ func (p *Plan) block(format string, args ...any) {
 	p.Blockers = append(p.Blockers, fmt.Sprintf(format, args...))
 }
 
-// Plan observes an album's files and works out what to change. overwrite
-// accepts the current observed state of every track as the baseline, as
-// after the user chose Overwrite for its conflicts.
-func (pl *Planner) Plan(ctx context.Context, a *catalog.Album, overwrite bool) *Plan {
+// Plan observes an album's files and works out what to change. approved
+// holds, by track ID, observations the user reviewed and chose to
+// overwrite or pin from; they replace the last applied state as the
+// baseline, and a file that changed since then is blocked rather than
+// silently accepted.
+func (pl *Planner) Plan(ctx context.Context, a *catalog.Album, approved map[int64]TrackObs) *Plan {
 	d := pl.Policy.Desired(a)
 	p := &Plan{Album: a, Desired: d, Dir: d.Paths.Dir, Measure: d.NeedsAnalysis}
 	for _, err := range d.PinErrs {
 		p.block("%v", err)
 	}
+	checkRequired(p)
 	for i, err := range d.Paths.TrackErrs {
 		if err != nil {
 			p.block("track %d path: %v", i+1, err)
@@ -188,12 +195,34 @@ func (pl *Planner) Plan(ctx context.Context, a *catalog.Album, overwrite bool) *
 	}
 
 	pl.planCover(p)
-	pl.planTracks(ctx, p, overwrite)
+	pl.planTracks(ctx, p, approved)
 	pl.planSidecars(p)
 	if len(p.Blockers) == 0 {
-		pl.checkDestinations(p)
+		p.Blockers = append(p.Blockers, Destinations(pl.Root, p)...)
 	}
 	return p
+}
+
+// checkRequired blocks an album missing a required field: album,
+// albumartist, or a track's title or number. Filename hints that could
+// fill them come with MusicBrainz matching.
+func checkRequired(p *Plan) {
+	m := p.Desired.Meta
+	if m.Album == "" {
+		p.block("no album title (ALBUM); tag it before importing")
+	}
+	if m.AlbumArtist == "" {
+		p.block("no album artist (ALBUMARTIST); tag it before importing")
+	}
+	for i, t := range m.Tracks {
+		path := p.Album.Tracks[i].Row.Path
+		if t.Title == "" {
+			p.block("%s: no title (TITLE)", path)
+		}
+		if t.Number == 0 {
+			p.block("%s: no track number (TRACKNUMBER)", path)
+		}
+	}
 }
 
 func (pl *Planner) planCover(p *Plan) {
@@ -285,7 +314,7 @@ func (pl *Planner) findMovedCover(asset dbq.Asset, dir string) *AssetObs {
 	return nil
 }
 
-func (pl *Planner) planTracks(ctx context.Context, p *Plan, overwrite bool) {
+func (pl *Planner) planTracks(ctx context.Context, p *Plan, approved map[int64]TrackObs) {
 	for i, t := range p.Album.Tracks {
 		tp := &TrackPlan{Track: t, From: t.Row.Path, To: p.Desired.Paths.Tracks[i], Tags: p.Desired.Tags[i]}
 		p.Tracks = append(p.Tracks, tp)
@@ -325,7 +354,11 @@ func (pl *Planner) planTracks(ctx context.Context, p *Plan, overwrite bool) {
 			continue
 		}
 		matchesApplied := obs.Art == t.Row.AppliedArt && catalog.SameTags(obs.Tags, applied)
-		if overwrite {
+		if reviewed, ok := approved[t.Row.ID]; ok {
+			if !obs.Same(reviewed) {
+				p.block("%s changed again while its conflict was reviewed; rerun to review it", tp.From)
+				continue
+			}
 			matchesApplied = true
 		}
 		matchesDesired := !p.Measure && obs.Art == p.EmbedHash && catalog.SameTags(obs.Tags, tp.Tags)
@@ -384,6 +417,65 @@ func (pl *Planner) planSidecars(p *Plan) {
 			p.Notes = append(p.Notes, fmt.Sprintf("sidecar %s changed outside Turnip; keeping it", ap.From))
 		}
 	}
+	pl.checkCues(p)
+}
+
+// checkCues reports cue sheets whose FILE references will not match a
+// track after the proposed renames. Cue contents are never rewritten.
+func (pl *Planner) checkCues(p *Plan) {
+	desired, current := map[string]bool{}, map[string]bool{}
+	for _, t := range p.Tracks {
+		desired[t.To] = true
+		current[t.From] = true
+	}
+	for _, a := range p.Sidecars {
+		if a.Drop || !strings.EqualFold(filepath.Ext(a.Name), ".cue") {
+			continue
+		}
+		abs, err := pl.Root.Abs(a.From)
+		if err != nil {
+			continue
+		}
+		data, err := os.ReadFile(abs)
+		if err != nil {
+			continue
+		}
+		for _, ref := range CueFiles(data) {
+			ref = filepath.Clean(strings.ReplaceAll(ref, `\`, "/"))
+			if desired[filepath.Join(filepath.Dir(a.To), ref)] {
+				continue
+			}
+			why := "does not match any track"
+			if current[filepath.Join(filepath.Dir(a.From), ref)] {
+				why = "will no longer match its track after the renames"
+			}
+			p.Notes = append(p.Notes, fmt.Sprintf("cue %s: FILE %q %s (cue sheets are not rewritten)", a.Name, ref, why))
+		}
+	}
+}
+
+// CueFiles returns the FILE references of a cue sheet, in order.
+func CueFiles(data []byte) []string {
+	var out []string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
+		if len(line) < 5 || !strings.EqualFold(line[:5], "FILE ") {
+			continue
+		}
+		rest := strings.TrimSpace(line[5:])
+		if strings.HasPrefix(rest, `"`) {
+			if end := strings.Index(rest[1:], `"`); end >= 0 {
+				out = append(out, rest[1:1+end])
+			}
+			continue
+		}
+		// Unquoted: the name runs up to the file type at the end.
+		if i := strings.LastIndexByte(rest, ' '); i > 0 {
+			rest = rest[:i]
+		}
+		out = append(out, rest)
+	}
+	return out
 }
 
 // diff lists the tags a retag changes: from the observed file to desired.
@@ -435,41 +527,82 @@ func artValue(hash string) []string {
 	return []string{"image " + hash[:12]}
 }
 
-// checkDestinations applies the no-clobber and destination directory rules
-// to every move.
-func (pl *Planner) checkDestinations(p *Plan) {
-	own := map[string]bool{}
+// Destinations applies the no-clobber and destination directory rules to
+// every move and returns the blockers. Besides exact paths, each
+// destination component is compared, after case and Unicode folding, with
+// the entries already in its parent directory: only this album's own files
+// and the directories holding them may fold to the same name. Apply calls
+// it again, since destinations can change while a proposal is reviewed.
+func Destinations(root fsafe.Root, p *Plan) []string {
+	var out []string
+	block := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+
+	own, ownDirs := map[string]bool{}, map[string]bool{}
+	addOwn := func(rel string) {
+		own[paths.Fold(rel)] = true
+		for dir := filepath.Dir(rel); dir != "."; dir = filepath.Dir(dir) {
+			ownDirs[paths.Fold(dir)] = true
+		}
+	}
 	for _, t := range p.Tracks {
-		own[paths.Fold(t.From)] = true
+		addOwn(t.From)
 	}
 	for _, a := range p.assets() {
-		own[paths.Fold(a.From)] = true
+		addOwn(a.From)
 	}
 
+	listings := map[string][]string{}
+	list := func(dir string) []string {
+		if names, ok := listings[dir]; ok {
+			return names
+		}
+		var names []string
+		if entries, err := os.ReadDir(filepath.Join(root.Path, dir)); err == nil {
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+		}
+		listings[dir] = names
+		return names
+	}
+	folded := func(to string) {
+		parent := "."
+		for _, part := range strings.Split(to, string(filepath.Separator)) {
+			for _, name := range list(parent) {
+				if name == part || paths.Fold(name) != paths.Fold(part) {
+					continue
+				}
+				existing := filepath.Join(parent, name)
+				if own[paths.Fold(existing)] || ownDirs[paths.Fold(existing)] {
+					continue
+				}
+				block("destination %s collides with existing %s", to, existing)
+				return
+			}
+			parent = filepath.Join(parent, part)
+		}
+	}
 	check := func(from, to string) {
 		if from == to || to == "" {
 			return
 		}
-		abs, err := pl.Root.Abs(to)
+		abs, err := root.Abs(to)
 		if err != nil {
-			p.block("%v", err)
+			block("%v", err)
 			return
 		}
 		exists, err := fsafe.Exists(abs)
-		if err != nil {
-			p.block("%s: %v", to, err)
+		switch {
+		case err != nil:
+			block("%s: %v", to, err)
 			return
+		case exists:
+			if same, _ := sameFile(root, from, to); !same && !own[paths.Fold(to)] {
+				block("destination exists and is not this album's: %s", to)
+				return
+			}
 		}
-		if !exists {
-			return
-		}
-		if same, _ := sameFile(pl.Root, from, to); same {
-			return
-		}
-		if own[paths.Fold(to)] {
-			return
-		}
-		p.block("destination exists and is not this album's: %s", to)
+		folded(to)
 	}
 	for _, t := range p.Tracks {
 		check(t.From, t.To)
@@ -480,21 +613,14 @@ func (pl *Planner) checkDestinations(p *Plan) {
 		}
 	}
 
-	current := p.Album.Dir()
-	if p.Dir == "" || paths.Fold(p.Dir) == paths.Fold(current) {
-		return
+	if p.Dir == "" || paths.Fold(p.Dir) == paths.Fold(p.Album.Dir()) {
+		return out
 	}
-	pl.checkDestDir(p, own)
-	pl.checkSiblingCase(p, current)
-}
-
-// checkDestDir applies the destination directory rule: an existing
-// destination album directory may hold only this album's files.
-func (pl *Planner) checkDestDir(p *Plan, own map[string]bool) {
-	abs, err := pl.Root.Abs(p.Dir)
+	// An existing destination album directory may hold only this album's
+	// files.
+	abs, err := root.Abs(p.Dir)
 	if err != nil {
-		p.block("%v", err)
-		return
+		return append(out, err.Error())
 	}
 	err = filepath.WalkDir(abs, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -506,42 +632,16 @@ func (pl *Planner) checkDestDir(p *Plan, own map[string]bool) {
 		if d.IsDir() {
 			return nil
 		}
-		rel, _ := pl.Root.Rel(path)
+		rel, _ := root.Rel(path)
 		if !own[paths.Fold(rel)] {
 			return fmt.Errorf("destination directory holds other files: %s", rel)
 		}
 		return nil
 	})
 	if err != nil {
-		p.block("%v", err)
+		out = append(out, err.Error())
 	}
-}
-
-// checkSiblingCase refuses a destination directory whose name differs only
-// in case from an existing sibling that is not the album's own directory.
-func (pl *Planner) checkSiblingCase(p *Plan, current string) {
-	parent, base := filepath.Dir(p.Dir), filepath.Base(p.Dir)
-	absParent, err := pl.Root.Abs(parent)
-	if parent == "." {
-		absParent, err = pl.Root.Path, nil
-	}
-	if err != nil {
-		return
-	}
-	entries, err := os.ReadDir(absParent)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		name := e.Name()
-		if name == base || paths.Fold(name) != paths.Fold(base) {
-			continue
-		}
-		if filepath.Join(parent, name) == current || strings.HasPrefix(current, filepath.Join(parent, name)+string(filepath.Separator)) {
-			continue
-		}
-		p.block("destination %s collides with existing %s", p.Dir, filepath.Join(parent, name))
-	}
+	return out
 }
 
 func sameFile(root fsafe.Root, a, b string) (bool, error) {

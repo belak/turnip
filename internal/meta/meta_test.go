@@ -140,6 +140,18 @@ func TestDerive(t *testing.T) {
 			trackDiscs:  []int{0},
 		},
 		{
+			name:       "various artists match is exact and case-sensitive",
+			files:      []TrackTags{tags("ALBUMARTIST", "various artists")},
+			discTracks: []int{1},
+			trackDiscs: []int{0},
+		},
+		{
+			name:       "various artists substring is not a compilation",
+			files:      []TrackTags{tags("ALBUMARTIST", "Various Artists & Friends")},
+			discTracks: []int{1},
+			trackDiscs: []int{0},
+		},
+		{
 			name:        "compilation tag",
 			files:       []TrackTags{tags("ALBUMARTIST", "X", "COMPILATION", "1")},
 			compilation: true,

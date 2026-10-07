@@ -69,7 +69,50 @@ retagged in place (staged, verified, renamed over itself, recorded), then
 moved (renamed, verified, recorded). Each step is atomic and recorded on
 its own, so a hard kill between any rename and its record recovers through
 "observed equals desired" or the audio-identity check. The precondition
-reread also runs before a rename.
+reread (stat, tags, art, audio identity) runs before staging, again right
+before the replacing rename, and before every move, including a move
+right after a retag. Directories a move empties are removed before the
+move is recorded, and again when a recovered path is recorded.
+
+**No-clobber publication** (File safety). Decided: moves and extracted
+covers publish with a no-replace rename (`renameat2(RENAME_NOREPLACE)` on
+Linux, `renamex_np(RENAME_EXCL)` on macOS). Where the filesystem lacks it,
+as Linux NFS does, Turnip creates a hard link, which fails atomically if
+the destination exists, then removes the old name; a crash between the two
+leaves two names on one file, and the next run removes the old one. Only a
+staged replacement of a catalogued file uses a replacing rename. Each
+album's destinations are checked again when it is applied, after review.
+
+**Conflict review** (reconcile). Decided: Pin file value keeps the pin in
+memory; the album is replanned with it, using the reviewed observations of
+the conflicting tracks as their baseline. A track that changes again
+during the prompts is blocked, not accepted. Pins commit with any new
+analysis in one transaction only when the album is applied, so declining
+or Ctrl-C leaves existing pins as they were.
+
+**Replaced audio** (reconcile). Decided: every fresh read records the
+file's audio identity (decoding when STREAMINFO MD5 is zero), so a
+replaced file stays blocked on later runs, and `status` lists it, until
+the original audio is restored.
+
+**Silent albums** (Metadata conventions, ReplayGain). rsgain 3.8 reports a
+silent track as 0.00 dB with peak 0, and an entirely silent album's gain
+as `inf`. Decided with Kaleb: an entirely silent album is almost certainly
+a bad rip, so measuring it fails with that reason and the album is not
+imported or written. A silent track in an audible album keeps rsgain's
+0 dB.
+
+**Cue sheets** (import). Decided: a cue's `FILE` references are resolved
+from the cue's own desired location and compared with the album's desired
+track paths. Each one that will not match is a proposal note, worded
+differently when it matches the track today and only the rename breaks
+it. Cue contents are never changed.
+
+**Staging and markers behind symlinks** (File safety). Decided: staging is
+opened component by component with `O_NOFOLLOW`, and cleared with
+descriptor-relative deletes, so a symlink at `.turnip`, `staging`, or
+inside it is refused instead of followed. A root marker is neither read
+from nor written to a symlinked `.turnip`.
 
 **Outside edits that agree with desired state** (reconcile). A file whose
 outside edits all equal the desired values is not a conflict; it is
@@ -142,7 +185,8 @@ not apply to as-is albums. The setting is still part of the policy hash.
 
 **Filename hints** (import). Parsing titles and numbers from file names is
 a matching hint, so it waits for MusicBrainz matching in step 4. Until then
-a file with no title or track number blocks its album with a path error.
+an album with no album title or album artist, or a file with no title or
+track number, is blocked with the file named.
 
 **MusicBrainz IDs on as-is albums** (import, as-is). Files beets matched
 carry `MUSICBRAINZ_*` tags. An as-is import keeps them in the tags (they are
@@ -158,6 +202,13 @@ spelling, which resolves to the same directory. Case-sensitive filesystems
 
 **`doctor --scan` scope** (doctor). Step 2 scans the master only. Profile
 roots have no owned outputs until export (step 5).
+
+**Folded names on case-insensitive filesystems** (Path expression
+environment). Each destination component is compared after case and
+Unicode folding with what is already in its directory. macOS's APFS folds
+much of that itself (it treats `Straße` and `Strasse` as one name), so
+there the exact-path check fires first; the folded check matters on
+case-sensitive filesystems such as freya's NFS share.
 
 ## Adopted by the spec
 

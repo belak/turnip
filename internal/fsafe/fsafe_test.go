@@ -135,3 +135,80 @@ func TestCopy(t *testing.T) {
 	assert.Equal(t, int64(7), n)
 	assert.Equal(t, HashBytes([]byte("content")), h1)
 }
+
+func TestStagingRefusesSymlinks(t *testing.T) {
+	outside := t.TempDir()
+	tests := []struct {
+		name string
+		link func(t *testing.T, r Root) string // returns a file that must survive
+	}{
+		{name: "staging links inside the root", link: func(t *testing.T, r Root) string {
+			album := filepath.Join(r.Path, "Artist", "Album")
+			write(t, filepath.Join(album, "01.flac"), "audio")
+			assert.NoError(t, os.MkdirAll(filepath.Join(r.Path, ".turnip"), 0o755))
+			assert.NoError(t, os.Symlink(album, r.StagingDir()))
+			return filepath.Join(album, "01.flac")
+		}},
+		{name: "staging links outside the root", link: func(t *testing.T, r Root) string {
+			write(t, filepath.Join(outside, "keep"), "x")
+			assert.NoError(t, os.MkdirAll(filepath.Join(r.Path, ".turnip"), 0o755))
+			assert.NoError(t, os.Symlink(outside, r.StagingDir()))
+			return filepath.Join(outside, "keep")
+		}},
+		{name: "state directory is a link", link: func(t *testing.T, r Root) string {
+			other := t.TempDir()
+			write(t, filepath.Join(other, "staging", "keep"), "x")
+			assert.NoError(t, os.Symlink(other, filepath.Join(r.Path, ".turnip")))
+			return filepath.Join(other, "staging", "keep")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRoot(t)
+			keep := tt.link(t, r)
+			clearErr := r.ClearStaging()
+			_, err := os.Stat(keep)
+			assert.NoError(t, err, "file behind the link was deleted")
+			assert.Error(t, clearErr)
+			assert.Contains(t, clearErr.Error(), "symlink")
+			_, err = r.Stage()
+			assert.Error(t, err)
+		})
+	}
+}
+
+func TestPublish(t *testing.T) {
+	for name, publish := range map[string]func(string, string) error{"rename": Publish, "link": publishByLink} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
+			write(t, src, "new")
+			write(t, dst, "someone else's")
+			err := publish(src, dst)
+			assert.IsError(t, err, ErrExists)
+			data, _ := os.ReadFile(dst)
+			assert.Equal(t, "someone else's", string(data))
+
+			assert.NoError(t, os.Remove(dst))
+			assert.NoError(t, publish(src, dst))
+			data, _ = os.ReadFile(dst)
+			assert.Equal(t, "new", string(data))
+			_, err = os.Lstat(src)
+			assert.True(t, os.IsNotExist(err))
+		})
+	}
+
+	// A crash between link and remove leaves two names; Linked sees it.
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	write(t, src, "x")
+	assert.NoError(t, os.Link(src, dst))
+	same, extra, err := Linked(src, dst)
+	assert.NoError(t, err)
+	assert.True(t, same && extra)
+	single := filepath.Join(dir, "c")
+	write(t, single, "y")
+	same, extra, err = Linked(single, single)
+	assert.NoError(t, err)
+	assert.True(t, same && !extra)
+}
