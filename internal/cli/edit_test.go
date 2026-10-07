@@ -269,9 +269,11 @@ func TestEditOutsideEditDuringSession(t *testing.T) {
 		pinned bool
 	}{
 		{
-			name:   "apply skips the album",
-			change: func(t *testing.T, e *env, tr string) { e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside") },
-			args:   []string{"--apply"}, code: exitFailure, want: "skipped: outside edits need a decision", title: "Outside",
+			name: "apply skips the album",
+			change: func(t *testing.T, e *env, tr string) {
+				e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside")
+			},
+			args: []string{"--apply"}, code: exitFailure, want: "skipped: outside edits need a decision", title: "Outside",
 		},
 		{
 			name:   "preserved mtime",
@@ -279,19 +281,25 @@ func TestEditOutsideEditDuringSession(t *testing.T) {
 			args:   []string{"--apply"}, code: exitFailure, want: `TITLE: file "Song X"`, title: "Song X",
 		},
 		{
-			name:   "overwrite",
-			change: func(t *testing.T, e *env, tr string) { e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside") },
-			input:  "o\na\n", code: exitOK, want: "conflict  02. Song 2.flac: edited outside Turnip", title: "Song 2", pinned: true,
+			name: "overwrite",
+			change: func(t *testing.T, e *env, tr string) {
+				e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside")
+			},
+			input: "o\na\n", code: exitOK, want: "conflict  02. Song 2.flac: edited outside Turnip", title: "Song 2", pinned: true,
 		},
 		{
-			name:   "pin file value",
-			change: func(t *testing.T, e *env, tr string) { e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside") },
-			input:  "p\na\n", code: exitOK, want: "-> Artist/Album (2000)/02. Outside.flac", title: "Outside", pinned: true,
+			name: "pin file value",
+			change: func(t *testing.T, e *env, tr string) {
+				e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside")
+			},
+			input: "p\na\n", code: exitOK, want: "-> Artist/Album (2000)/02. Outside.flac", title: "Outside", pinned: true,
 		},
 		{
-			name:   "skip album",
-			change: func(t *testing.T, e *env, tr string) { e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside") },
-			input:  "s\na\n", code: exitFailure, want: "skipped Artist/Album (2000)", title: "Outside",
+			name: "skip album",
+			change: func(t *testing.T, e *env, tr string) {
+				e.metaflac(t, tr, "--remove-tag=TITLE", "--set-tag=TITLE=Outside")
+			},
+			input: "s\na\n", code: exitFailure, want: "skipped Artist/Album (2000)", title: "Outside",
 		},
 		{
 			name: "replaced audio",

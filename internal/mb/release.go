@@ -1,0 +1,308 @@
+// Package mb is a small MusicBrainz web service client: release lookups and
+// searches, a rate limiter, and a disposable response cache. It also
+// decodes the release JSON that becomes an album's accepted snapshot.
+package mb
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// VariousArtistsID is the MusicBrainz artist used for multi-artist
+// releases.
+const VariousArtistsID = "89ad4ac3-39f7-470e-963a-56509c546377"
+
+var mbidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// IsMBID reports whether s is a MusicBrainz identifier.
+func IsMBID(s string) bool { return mbidRe.MatchString(s) }
+
+// Release is a MusicBrainz release as returned by a lookup with
+// recordings, or by a search (without tracks).
+type Release struct {
+	ID             string         `json:"id"`
+	Title          string         `json:"title"`
+	Status         string         `json:"status,omitempty"`
+	Date           string         `json:"date,omitempty"`
+	Country        string         `json:"country,omitempty"`
+	Barcode        string         `json:"barcode,omitempty"`
+	Disambiguation string         `json:"disambiguation,omitempty"`
+	ArtistCredit   []Credit       `json:"artist-credit,omitempty"`
+	ReleaseGroup   ReleaseGroup   `json:"release-group"`
+	LabelInfo      []LabelInfo    `json:"label-info,omitempty"`
+	ReleaseEvents  []ReleaseEvent `json:"release-events,omitempty"`
+	Media          []Medium       `json:"media,omitempty"`
+	// TrackCount and Score come with search results.
+	TrackCount int `json:"track-count,omitempty"`
+	Score      int `json:"score,omitempty"`
+}
+
+// Credit is one artist in an artist credit.
+type Credit struct {
+	// Name is the name as credited on the release.
+	Name       string `json:"name"`
+	JoinPhrase string `json:"joinphrase"`
+	Artist     Artist `json:"artist"`
+}
+
+// Artist is a MusicBrainz artist.
+type Artist struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	SortName string `json:"sort-name"`
+}
+
+// ReleaseGroup is the release's group.
+type ReleaseGroup struct {
+	ID               string   `json:"id"`
+	Title            string   `json:"title,omitempty"`
+	FirstReleaseDate string   `json:"first-release-date,omitempty"`
+	PrimaryType      string   `json:"primary-type,omitempty"`
+	SecondaryTypes   []string `json:"secondary-types,omitempty"`
+}
+
+// LabelInfo is a label and catalog number.
+type LabelInfo struct {
+	CatalogNumber string `json:"catalog-number"`
+	Label         *struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"label"`
+}
+
+// ReleaseEvent is a release date in an area.
+type ReleaseEvent struct {
+	Date string `json:"date"`
+	Area *struct {
+		Name  string   `json:"name"`
+		Codes []string `json:"iso-3166-1-codes"`
+	} `json:"area"`
+}
+
+// Medium is one disc or other medium.
+type Medium struct {
+	Position   int     `json:"position"`
+	Format     string  `json:"format"`
+	Title      string  `json:"title,omitempty"`
+	TrackCount int     `json:"track-count"`
+	Tracks     []Track `json:"tracks,omitempty"`
+}
+
+// Track is a release track.
+type Track struct {
+	// ID is the release-track ID.
+	ID           string    `json:"id"`
+	Position     int       `json:"position"`
+	Number       string    `json:"number,omitempty"`
+	Title        string    `json:"title"`
+	Length       *int      `json:"length"`
+	ArtistCredit []Credit  `json:"artist-credit,omitempty"`
+	Recording    Recording `json:"recording"`
+}
+
+// Recording is the recording a track points to.
+type Recording struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title,omitempty"`
+	Length    *int       `json:"length"`
+	Relations []Relation `json:"relations,omitempty"`
+}
+
+// Relation is a relationship to a work or an artist.
+type Relation struct {
+	Type       string  `json:"type"`
+	TargetType string  `json:"target-type"`
+	Work       *Work   `json:"work,omitempty"`
+	Artist     *Artist `json:"artist,omitempty"`
+}
+
+// Work is a musical work.
+type Work struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Relations []Relation `json:"relations,omitempty"`
+}
+
+// Decode reads release JSON.
+func Decode(data []byte) (*Release, error) {
+	var r Release
+	if err := json.Unmarshal(data, &r); err != nil {
+		return nil, fmt.Errorf("decode MusicBrainz release: %w", err)
+	}
+	if r.ID == "" {
+		return nil, fmt.Errorf("decode MusicBrainz release: no id")
+	}
+	return &r, nil
+}
+
+// TrackRef is one release track with its medium position.
+type TrackRef struct {
+	Disc  int
+	Track *Track
+}
+
+// Tracks lists every track in medium and track order.
+func (r *Release) Tracks() []TrackRef {
+	var out []TrackRef
+	for mi := range r.Media {
+		m := &r.Media[mi]
+		for ti := range m.Tracks {
+			out = append(out, TrackRef{Disc: m.Position, Track: &m.Tracks[ti]})
+		}
+	}
+	return out
+}
+
+// TotalTracks is the number of tracks on every medium.
+func (r *Release) TotalTracks() int {
+	if r.TrackCount > 0 && len(r.Media) == 0 {
+		return r.TrackCount
+	}
+	n := 0
+	for _, m := range r.Media {
+		if len(m.Tracks) > 0 {
+			n += len(m.Tracks)
+		} else {
+			n += m.TrackCount
+		}
+	}
+	if n == 0 {
+		return r.TrackCount
+	}
+	return n
+}
+
+// TrackList is the release's track layout: each track's medium, position,
+// and release-track ID. A refresh that changes it needs a rematch.
+func (r *Release) TrackList() []string {
+	var out []string
+	for _, t := range r.Tracks() {
+		out = append(out, fmt.Sprintf("%d.%d %s", t.Disc, t.Track.Position, t.Track.ID))
+	}
+	return out
+}
+
+// LengthMS returns a track's length in milliseconds, from the track or its
+// recording, and false when MusicBrainz has none.
+func (t *Track) LengthMS() (int, bool) {
+	switch {
+	case t.Length != nil && *t.Length > 0:
+		return *t.Length, true
+	case t.Recording.Length != nil && *t.Recording.Length > 0:
+		return *t.Recording.Length, true
+	default:
+		return 0, false
+	}
+}
+
+// Flatten joins an artist credit the way beets did: each artist's own
+// name (not the credited name) followed by its join phrase. It also
+// returns the sort names joined the same way and the artist IDs.
+func Flatten(credits []Credit) (name, sort string, ids []string) {
+	var n, s strings.Builder
+	for _, c := range credits {
+		artist := c.Artist.Name
+		if artist == "" {
+			artist = c.Name
+		}
+		sortName := c.Artist.SortName
+		if sortName == "" {
+			sortName = artist
+		}
+		n.WriteString(artist + c.JoinPhrase)
+		s.WriteString(sortName + c.JoinPhrase)
+		if c.Artist.ID != "" {
+			ids = append(ids, c.Artist.ID)
+		}
+	}
+	return n.String(), s.String(), ids
+}
+
+// IsVariousArtists reports whether a credit is led by Various Artists.
+func IsVariousArtists(credits []Credit) bool {
+	return len(credits) > 0 && credits[0].Artist.ID == VariousArtistsID
+}
+
+// Composers returns the composers of a recording's works, joined with
+// ", " as beets did, and their sort names.
+func (rec *Recording) Composers() (names, sorts string) {
+	var ns, ss []string
+	for _, rel := range rec.Relations {
+		if rel.Type != "performance" || rel.Work == nil {
+			continue
+		}
+		for _, wr := range rel.Work.Relations {
+			if wr.Type != "composer" || wr.Artist == nil {
+				continue
+			}
+			ns = append(ns, wr.Artist.Name)
+			sort := wr.Artist.SortName
+			if sort == "" {
+				sort = wr.Artist.Name
+			}
+			ss = append(ss, sort)
+		}
+	}
+	return strings.Join(ns, ", "), strings.Join(ss, ", ")
+}
+
+// Formats summarizes the media, such as "2×CD" or "CD + DVD".
+func (r *Release) Formats() string {
+	var parts []string
+	counts := map[string]int{}
+	for _, m := range r.Media {
+		f := m.Format
+		if f == "" {
+			f = "(unknown)"
+		}
+		if counts[f] == 0 {
+			parts = append(parts, f)
+		}
+		counts[f]++
+	}
+	for i, f := range parts {
+		if counts[f] > 1 {
+			parts[i] = fmt.Sprintf("%d×%s", counts[f], f)
+		}
+	}
+	return strings.Join(parts, " + ")
+}
+
+// Labels lists "label catno" pairs.
+func (r *Release) Labels() string {
+	var parts []string
+	for _, li := range r.LabelInfo {
+		var p []string
+		if li.Label != nil && li.Label.Name != "" {
+			p = append(p, li.Label.Name)
+		}
+		if li.CatalogNumber != "" {
+			p = append(p, li.CatalogNumber)
+		}
+		if len(p) > 0 {
+			parts = append(parts, strings.Join(p, " "))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// Areas returns the release country and the names and codes of its
+// release-event areas, for country preferences.
+func (r *Release) Areas() []string {
+	var out []string
+	if r.Country != "" {
+		out = append(out, r.Country)
+	}
+	for _, ev := range r.ReleaseEvents {
+		if ev.Area == nil {
+			continue
+		}
+		if ev.Area.Name != "" {
+			out = append(out, ev.Area.Name)
+		}
+		out = append(out, ev.Area.Codes...)
+	}
+	return out
+}

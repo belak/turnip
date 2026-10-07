@@ -29,7 +29,9 @@ func (a *app) showCommand(parent *ff.FlagSet) *ff.Command {
 		Usage:     "turnip show [--check] QUERY",
 		ShortHelp: "show each album's provenance: MusicBrainz, pinned, desired, file",
 		LongHelp: "Prints a table per selected album with each field's MusicBrainz,\n" +
-			"pinned, desired, and file value. File values come from the cached\n" +
+			"pinned, desired, and file value. MusicBrainz values come from the\n" +
+			"accepted snapshot, with when it was accepted and fetched; show never\n" +
+			"contacts MusicBrainz. File values come from the cached\n" +
 			"observation, with its age; --check re-reads the files first. Rows\n" +
 			"marked * differ between desired and file. Pinned values are listed in\n" +
 			"their own column. Uncatalogued folders are inspected with\n" +
@@ -63,7 +65,7 @@ func (a *app) show(ctx context.Context, src string, check bool) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	selected, err := selectAlbums(all, q)
+	selected, err := selectAlbums(s.policy, all, q)
 	if err != nil {
 		return usageErr(err)
 	}
@@ -122,8 +124,19 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 	}
 
 	source := "as-is (no MusicBrainz match)"
-	if al.Row.Matched == 1 {
-		source = "mb:" + al.Row.MbAlbumid
+	var up *meta.Album
+	if al.Release != nil {
+		source = "mb:" + al.Release.ID
+		if r := al.ReleaseRow; r != nil {
+			source += fmt.Sprintf("  accepted %s (fetched %s)", shortTime(r.AcceptedAt), age(r.FetchedAt))
+		}
+		up = pol.Upstream(al)
+	}
+	mbValue := func(f meta.Field, v func(*meta.Album) string) string {
+		if up == nil || !fromMB(f) {
+			return "-"
+		}
+		return dash(v(up))
 	}
 	year := ""
 	if m.Year != 0 {
@@ -175,7 +188,7 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 			continue
 		}
 		differs := mixed || (len(f.Tags) > 0 && !sameValue(f, desired, file))
-		row(differs, f.Name, "-", pinCell(albumPins, f.Name), dash(desired), dash(file))
+		row(differs, f.Name, mbValue(f, func(m *meta.Album) string { return m.Value(f.Name) }), pinCell(albumPins, f.Name), dash(desired), dash(file))
 	}
 
 	current := al.Dir()
@@ -194,6 +207,10 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 	for i, t := range al.Tracks {
 		label := trackLabel(m, m.Tracks[i])
 		pins := trackPins[t.Row.ID]
+		matched := up != nil && up.Tracks[i].MBReleaseTrackID != "" && t.Row.MbReleasetrackid != ""
+		if up != nil && !matched {
+			row(false, "unmatched "+label, "-", "-", "local track, from its import tags", "-")
+		}
 		for _, f := range meta.ScopeFields(meta.TrackScope) {
 			file := strings.Join(meta.TagValues(observed[i], f.Tags), "; ")
 			if f.Type == meta.Analysis {
@@ -207,7 +224,11 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 			if _, pinned := pins[f.Name]; desired == "" && file == "" && !pinned {
 				continue
 			}
-			row(!sameValue(f, desired, file), f.Name+" "+label, "-", pinCell(pins, f.Name), dash(desired), dash(file))
+			mbv := "-"
+			if matched {
+				mbv = mbValue(f, func(m *meta.Album) string { return m.Tracks[i].Value(f.Name) })
+			}
+			row(!sameValue(f, desired, file), f.Name+" "+label, mbv, pinCell(pins, f.Name), dash(desired), dash(file))
 		}
 		embedded := "-"
 		if t.Row.ObservedArt != "" {
@@ -229,6 +250,16 @@ func showAlbum(w io.Writer, pol catalog.Policy, al *catalog.Album) error {
 		}
 	}
 	return tw.Flush()
+}
+
+// fromMB reports whether a field's upstream value comes from MusicBrainz
+// for a matched album; genre and lyrics come from the import snapshot.
+func fromMB(f meta.Field) bool {
+	switch f.Name {
+	case "genre", "lyrics":
+		return false
+	}
+	return f.Type != meta.Analysis && f.Type != meta.Image
 }
 
 func formatOf(path string) string {

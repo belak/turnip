@@ -125,14 +125,11 @@ a marker present with or without a catalog root. Decided: with no marker
 and a catalog root of that kind already recorded, it refuses, since a new
 marker would reinterpret catalog paths against another tree.
 
-**Step 2 interaction** (import). Without MusicBrainz, the review offers
-**Import this album** or **Skip**. Decided with Kaleb in step 3: Edit,
-Different match, and As-is all arrive with step 4, where the review is
-built around MusicBrainz candidates; step 3 builds `edit` on catalogued
-albums only. Every album is as-is, so `import --apply` skips them all
-and exits 1. `reconcile` asks about each conflict field, then asks once to
-apply the whole proposal. Prompts read line answers on stderr/stdin (no
-Huh forms yet); Ctrl-C at a prompt cancels the run.
+**Step 2 interaction** (import). Without MusicBrainz, the review offered
+**Import this album** or **Skip**; step 4 added Edit, Different match, and
+As-is (see below). Prompts read line answers on stderr/stdin (no Huh forms
+yet); Ctrl-C at a prompt cancels the run. `reconcile` asks about each
+conflict field, then asks once to apply the whole proposal.
 
 **Dry-run exit code** (Exit codes). Decided: `--dry-run` exits 1 when the
 proposal has albums that would be blocked or skipped, and 0 otherwise.
@@ -218,6 +215,135 @@ does not matter. `doctor` reports it as information only, and
 stem case-insensitively, so the default `cover_names` dropped the
 capitalized duplicates ported from beets.
 
+## Step 4 (MusicBrainz)
+
+**Artist names** (Field registry). Decided with Kaleb: ALBUMARTIST and
+ARTIST join each credited artist's own MusicBrainz name with the credit's
+join phrases, as beets did by default, not the name as printed on the
+release. Sort names are joined the same way. This keeps the existing
+master's folders.
+
+**Featured artists** (Metadata conventions). Decided with Kaleb: beets'
+ftintitle rule, applied to the MusicBrainz artist string. When a track's
+artist holds the album artist plus a part after feat., ft., featuring,
+with, &, and, vs, or con, ARTIST becomes the album artist and TITLE gains
+`policy.featured_in_title`, unless it already names a featured artist.
+`policy.featured_artists = false` turns it off. Both are part of the
+master-policy hash, so adding the key gates writers once after upgrading
+until a full `reconcile`.
+
+**Compilations** (Field registry). Decided with Kaleb: a matched album is a
+compilation when its release credit is led by the Various Artists artist,
+as beets' `comp` was, plus the existing exact `Various Artists` name rule.
+The release group's Compilation type does not count, so single-artist
+best-ofs keep their file names. Kaleb may revisit this for soundtracks.
+
+**Search ranking and the lookup cache** (import, State). Decided with
+Kaleb:
+
+- A search asks for 25 releases by album title and album artist from the
+  files' tags. Up to 10 results whose track count equals the files' are
+  looked up to compare durations in disc and number order.
+- Candidates rank by track-count difference, then durations (all within 3
+  seconds, then not compared, then not within), then media preference,
+  then country preference, then total duration difference, then
+  MusicBrainz's score. The top one is proposed.
+- A preference entry matches case-insensitively, each `|` alternative on
+  its own: media against the first medium's format, countries against the
+  release country code and its release-event area names, so `Europe`
+  matches.
+- The cache stores each response with its fetch time; how old a response
+  may be is the reader's choice. `[musicbrainz] cache_hours = 24` for
+  import, `refresh_cache_hours = 168` for refresh, neither in the policy
+  hash. `--no-cache` on import and refresh refetches and replaces the
+  cached entries. That refresh reuses the cache departs from the research
+  notes, at Kaleb's request, so a library-wide refresh can be rerun
+  without refetching everything.
+
+**Track mapping** (import). Decided: a file maps by its release-track ID
+when the release has it; else by its recording ID when exactly one free
+release track has that recording; else by disc and track position when
+both the file's and the track's lengths are known and within 3 seconds.
+A file's disc comes from its disc directory, DISCNUMBER, a filename hint,
+or 1. Each release track takes one file. Release tracks no file maps to
+are listed as missing; they do not stop an unattended import, which needs
+every file mapped.
+
+**Unmapped files** (import). Decided: the review asks about each
+unmapped file before the action menu: map it to a free release track,
+import it as a local track, or skip it, defaulting to local. A skipped
+file is not copied, or in place is left uncatalogued.
+
+**Filename hints** (import). Decided: a file lacking TITLE or TRACKNUMBER
+gets the missing ones, and a disc when it has none, from `NN. Title`,
+`NN - Title`, or `D-NN Title`. They are used for mapping. On a local
+track (an as-is album, or an unmatched track of a matched one) they
+become pins in the proposal, shown "from filename", and are committed
+only by the import. Edit can unpin them.
+
+**In-place matching** (In-place import). Decided: an in-place import uses
+`--release` or the tagged release ID and otherwise proposes the album
+as-is without searching; Different match searches. `--release` needs
+exactly one PATH holding exactly one album, or it is a usage error.
+
+**File → MB review** (In-place import). Decided: the fields offered are
+the editable ones except genre and lyrics, which come from the files
+anyway. Album fields compare the most common file value; track fields are
+compared for mapped tracks. An absent file value counts as a difference.
+The questions come before the action menu, and the proposal is printed
+again after them, so the approval covers what was shown. Conflicting
+tagged release IDs list each release as a candidate and propose as-is.
+
+**Already in the library** (import). Decided: a proposal whose release is
+already catalogued is blocked with "already in library as DIR", whether
+the source is a copy or in place. The review still offers Different
+match, As-is, and Skip; a blocked album that is skipped counts as blocked
+(exit 1).
+
+**Copying import** (import). Decided:
+
+- PATH is an album (including CD1/CD2 discs) or holds album directories
+  one level down; audio deeper than that is reported, not imported.
+- The recorded source is the resolved absolute album directory.
+- The destination album directory must not exist or must be empty. An
+  empty one is removed and replaced by the publishing rename, which uses
+  the no-replace rename where available and otherwise a plain directory
+  rename, which never replaces a file or a non-empty directory.
+- After approval every source file is reread (stat, tags, art, audio
+  identity) and the destination is checked again before staging and
+  again before the rename. ReplayGain is measured on the staged copies.
+- Ctrl-C before the rename discards staging and imports nothing.
+
+**In-place recheck** (In-place import). Decided: after approval every file
+is reread and the destinations checked before anything is measured or
+committed, so an album changed during review is refused with nothing
+recorded. The roll-forward ordering after the commit is unchanged.
+
+**Refresh** (refresh). Decided:
+
+- An album is unchanged when no unpinned field of its metadata before pins
+  changes and no pin newly agrees with upstream. Its old snapshot stays
+  accepted even if other parts of the response changed.
+- An unpin is offered only when upstream newly matches the pin, so
+  declining it is not asked again on every refresh.
+- The track list is each track's medium, position, and release-track ID.
+  A changed list, or a lookup answering with another release ID (a merge),
+  is "release changed; needs rematch". `status` reports it from the newest
+  cached response, without fetching.
+- `status` counts pins whose value equals the accepted upstream value.
+
+**Matched metadata** (Field registry). Decided: `discs` for a matched album
+is the release's medium count, or the highest disc number if larger. A
+track whose release track the snapshot lacks is built from its import
+tags.
+
+**Schema** (State). Decided: `releases` holds each matched album's accepted
+release JSON with fetch and acceptance times; `import_sources` the source
+of each copying import; `tracks.mb_releasetrackid` the release track each
+track maps to (empty for a local track), with the recording ID taken from
+the snapshot; and `mb_cache` the raw responses with their fetch time. All
+but the cache go with their album when it is forgotten.
+
 ## Open
 
 **External versus embedded art, JPEG versus PNG** (Art). Kaleb is not sure
@@ -241,16 +367,10 @@ beets' `aunique` already wrote are recorded at in-place import.
 featured artists into the title needs MusicBrainz artist credits, so it does
 not apply to as-is albums. The setting is still part of the policy hash.
 
-**Filename hints** (import). Parsing titles and numbers from file names is
-a matching hint, so it waits for MusicBrainz matching in step 4. Until then
-an album with no album title or album artist, or a file with no title or
-track number, is blocked with the file named.
-
-**MusicBrainz IDs on as-is albums** (import, as-is). Files beets matched
-carry `MUSICBRAINZ_*` tags. An as-is import keeps them in the tags (they are
-on the allowlist) but the album is not "matched". Linking it later means
-`forget` and re-import with `--release`, per the v1 scope, unless step 4
-adds a way to match a catalogued as-is album.
+**MusicBrainz IDs on as-is albums** (import, as-is). An album imported
+as-is keeps any `MUSICBRAINZ_*` tags but is not matched. Step 4 adds no
+way to match a catalogued as-is album: linking it means `forget`, then an
+in-place `import`, per the v1 scope.
 
 **Case-only directory renames** (File safety). On a case-insensitive
 filesystem, moving files into a directory whose name differs only in case

@@ -20,6 +20,12 @@ const (
 	// EditorClosed follows the editor exiting during turnip edit, where
 	// tests make outside edits during an editor session.
 	EditorClosed = "editor-closed"
+	// ImportStaged follows building a copying import's album in staging,
+	// before it is published.
+	ImportStaged = "import-staged"
+	// ImportPublished follows the directory rename that publishes a
+	// copying import, before its catalog commit.
+	ImportPublished = "import-published"
 	// ImportCommitted follows the import's catalog commit, before any
 	// master file is written.
 	ImportCommitted = "import-committed"

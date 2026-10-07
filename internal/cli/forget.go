@@ -25,8 +25,9 @@ func (a *app) forgetCommand(parent *ff.FlagSet) *ff.Command {
 		Name:      "forget",
 		Usage:     "turnip forget [--dry-run | --apply] QUERY",
 		ShortHelp: "untrack albums; their files stay",
-		LongHelp: "Removes the selected albums from the catalog: import snapshots, pins,\n" +
-			"analysis, and applied state. Files are never touched. The albums'\n" +
+		LongHelp: "Removes the selected albums from the catalog: accepted MusicBrainz\n" +
+			"snapshots, import snapshots, pins, analysis, import source records,\n" +
+			"and applied state. Files are never touched. The albums'\n" +
 			"directories are listed as uncatalogued by status, for manual deletion\n" +
 			"or an in-place import. forget runs while the config gate is blocked,\n" +
 			"so an album with lost files can be dropped and reconcile can finish.\n\n" + query.Help,
@@ -60,7 +61,7 @@ func (a *app) forget(ctx context.Context, md mode, src string) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	selected, err := selectAlbums(all, q)
+	selected, err := selectAlbums(s.policy, all, q)
 	if err != nil {
 		return usageErr(err)
 	}
@@ -70,14 +71,17 @@ func (a *app) forget(ctx context.Context, md mode, src string) error {
 	}
 
 	for _, al := range selected {
-		m, _ := catalog.Meta(al)
+		m, _ := s.policy.Meta(al)
 		year := ""
 		if m.Year != 0 {
 			year = fmt.Sprintf(" (%d)", m.Year)
 		}
 		source := "as-is"
-		if al.Row.Matched == 1 {
-			source = "mb:" + al.Row.MbAlbumid
+		if al.Release != nil {
+			source = "mb:" + al.Release.ID
+		}
+		if al.Source != "" {
+			source += ", imported from " + al.Source
 		}
 		fmt.Fprintf(a.stdout, "== %s\n   %s%s, %s, %s\n", dash(al.Dir()), dash(m.Album), year, dash(m.AlbumArtist), source)
 		fmt.Fprintf(a.stdout, "  forget    %d track(s), %d other file(s), %d pin(s); the files stay in place\n\n",

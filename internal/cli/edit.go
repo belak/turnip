@@ -84,7 +84,7 @@ func (a *app) edit(ctx context.Context, md mode, src string) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	selected, err := selectAlbums(all, q)
+	selected, err := selectAlbums(s.policy, all, q)
 	if err != nil {
 		return usageErr(err)
 	}
@@ -101,7 +101,7 @@ func (a *app) edit(ctx context.Context, md mode, src string) error {
 	file := filepath.Join(dir, "edit.toml")
 
 	r := &editRun{app: a, s: s, md: md, all: all}
-	doc := editdoc.Generate(selected)
+	doc := editdoc.Generate(s.policy, selected)
 	text := doc.Text
 	for {
 		saved, err := a.runEditor(ctx, file, text)

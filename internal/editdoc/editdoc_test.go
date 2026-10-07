@@ -36,7 +36,7 @@ func testAlbum() *catalog.Album {
 }
 
 func TestGenerate(t *testing.T) {
-	d := Generate([]*catalog.Album{testAlbum()})
+	d := Generate(catalog.Policy{}, []*catalog.Album{testAlbum()})
 	for _, want := range []string{
 		"# turnip edit: change a value to pin it.",
 		"[[album]]\n# Leader/Record (2001)\nid = \"a7\"  # read-only\npinned = [\"albumartist\"]\n",
@@ -205,7 +205,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			d := Generate([]*catalog.Album{testAlbum()})
+			d := Generate(catalog.Policy{}, []*catalog.Album{testAlbum()})
 			text := d.Text
 			for _, e := range tt.edits {
 				assert.True(t, strings.Contains(text, e[0]), "document lacks %q", e[0])

@@ -48,11 +48,17 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(Run(context.Background(), os.Args[1:], IO{
 			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
-			TTY: os.Getenv("TURNIP_TEST_TTY") == "1",
+			TTY:         os.Getenv("TURNIP_TEST_TTY") == "1",
+			MusicBrainz: &MusicBrainz{URL: os.Getenv("TURNIP_TEST_MB_URL")},
 		}))
 	}
 	os.Exit(m.Run())
 }
+
+// mbService is the MusicBrainz service every test run talks to. By
+// default nothing listens there, so no test reaches the real service;
+// tests that need releases start a fake one with newMBServer.
+var mbService = &MusicBrainz{URL: "http://127.0.0.1:1"}
 
 // cmd runs turnip with the env's config, in process.
 func (e *env) cmd(t *testing.T, args ...string) (int, string, string) {
@@ -65,7 +71,7 @@ func (e *env) answer(t *testing.T, input string, args ...string) (int, string, s
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
-		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true})
+		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
 }
 
@@ -75,7 +81,7 @@ func (e *env) crashAt(t *testing.T, point, input string, args ...string) string 
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
 	cmd.Env = append(os.Environ(), "TURNIP_TEST_MAIN=1", "TURNIP_TEST_CRASH="+point, "TURNIP_TEST_TTY=1",
-		"XDG_DATA_HOME="+filepath.Join(e.dir, "data"))
+		"XDG_DATA_HOME="+filepath.Join(e.dir, "data"), "TURNIP_TEST_MB_URL="+mbService.URL)
 	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
 	exit, ok := err.(*exec.ExitError)
@@ -106,11 +112,23 @@ type albumOpts struct {
 	tone  int
 	// sidecars adds rip.log and an .lrc paired with the first track.
 	sidecars bool
+	// names replaces the file names; drop lists tags to leave out.
+	names []string
+	drop  []string
+	// trackExtra adds tags to track i (from 1), after extra.
+	trackExtra func(i int) []string
 }
 
 // album writes a generated album under the master at rel and returns the
 // track paths, relative to the master.
 func (e *env) album(t *testing.T, rel string, o albumOpts) []string {
+	t.Helper()
+	return e.albumAt(t, e.master, rel, o)
+}
+
+// albumAt writes a generated album under base at rel and returns the
+// track paths, relative to base.
+func (e *env) albumAt(t *testing.T, base, rel string, o albumOpts) []string {
 	t.Helper()
 	if o.artist == "" {
 		o.artist = "Artist"
@@ -144,25 +162,39 @@ func (e *env) album(t *testing.T, rel string, o albumOpts) []string {
 			kv = append(kv, "ALBUM ARTIST", o.artist, "DISC", strconv.Itoa(disc), "TRACK", strconv.Itoa(number),
 				"YEAR", o.date, "REPLAYGAIN_TRACK_GAIN", "-7.00 dB")
 		}
-		for j := 0; j+1 < len(o.extra); j += 2 {
-			if k := slices.Index(kv, o.extra[j]); k >= 0 && k%2 == 0 {
-				kv[k+1] = o.extra[j+1]
+		extra := o.extra
+		if o.trackExtra != nil {
+			extra = append(slices.Clone(extra), o.trackExtra(i)...)
+		}
+		for j := 0; j+1 < len(extra); j += 2 {
+			if k := slices.Index(kv, extra[j]); k >= 0 && k%2 == 0 {
+				kv[k+1] = extra[j+1]
 				continue
 			}
-			kv = append(kv, o.extra[j], o.extra[j+1])
+			kv = append(kv, extra[j], extra[j+1])
 		}
+		var kept []string
+		for j := 0; j+1 < len(kv); j += 2 {
+			if !slices.Contains(o.drop, kv[j]) {
+				kept = append(kept, kv[j], kv[j+1])
+			}
+		}
+		kv = kept
 		name := fmt.Sprintf("%02d. %s.flac", number, title)
 		if o.discs > 1 {
 			name = fmt.Sprintf("%02d %s.flac", number, title)
 		}
 		path := filepath.Join(dir, name)
-		fixture.FLAC{Tags: fixture.Tags(kv...), CoverWidth: o.cover, Tone: o.tone + 37*i}.Write(t, filepath.Join(e.master, path))
+		if o.names != nil {
+			path = filepath.Join(dir, o.names[i-1])
+		}
+		fixture.FLAC{Tags: fixture.Tags(kv...), CoverWidth: o.cover, Tone: o.tone + 37*i}.Write(t, filepath.Join(base, path))
 		out = append(out, path)
 	}
 	if o.sidecars {
-		fixture.WriteFile(t, filepath.Join(e.master, rel, "rip.log"), []byte("log"))
+		fixture.WriteFile(t, filepath.Join(base, rel, "rip.log"), []byte("log"))
 		lrc := strings.TrimSuffix(out[0], ".flac") + ".lrc"
-		fixture.WriteFile(t, filepath.Join(e.master, lrc), []byte("[00:00]la"))
+		fixture.WriteFile(t, filepath.Join(base, lrc), []byte("[00:00]la"))
 	}
 	return out
 }
@@ -229,7 +261,7 @@ func keys(m map[string]string) []string {
 func runCtx(t *testing.T, ctx context.Context, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(ctx, args, IO{Stdout: &stdout, Stderr: &stderr})
+	code := Run(ctx, args, IO{Stdout: &stdout, Stderr: &stderr, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
 }
 
@@ -250,7 +282,7 @@ func answerCtx(t *testing.T, ctx context.Context, e *env, input string, args ...
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Run(ctx, append([]string{"--config", e.config}, args...),
-		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true})
+		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
 }
 
@@ -285,7 +317,7 @@ func (e *env) answerWith(t *testing.T, r io.Reader, args ...string) (int, string
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
-		IO{Stdin: r, Stdout: &stdout, Stderr: &stderr, TTY: true})
+		IO{Stdin: r, Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
 }
 
@@ -306,10 +338,16 @@ func setHook(t *testing.T, point string, f func()) {
 // puts its mtime back, so only a reread can see it.
 func (e *env) sameSizeEdit(t *testing.T, rel, title string) {
 	t.Helper()
-	path := filepath.Join(e.master, rel)
+	sameSizeEditAt(t, filepath.Join(e.master, rel), title)
+}
+
+// sameSizeEditAt is sameSizeEdit on any path.
+func sameSizeEditAt(t *testing.T, path, title string) {
+	t.Helper()
 	info, err := os.Stat(path)
 	assert.NoError(t, err)
-	e.metaflac(t, rel, "--remove-tag=TITLE", "--set-tag=TITLE="+title)
+	out, err := exec.Command("metaflac", "--remove-tag=TITLE", "--set-tag=TITLE="+title, path).CombinedOutput()
+	assert.NoError(t, err, string(out))
 	assert.NoError(t, os.Chtimes(path, info.ModTime(), info.ModTime()))
 	after, err := os.Stat(path)
 	assert.NoError(t, err)

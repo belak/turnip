@@ -36,7 +36,7 @@ func TestWritersNeedRootAndMode(t *testing.T) {
 	e.initRoot(t)
 	code, _, stderr = e.cmd(t, "import", "--dry-run", e.dir)
 	assert.Equal(t, exitUsage, code)
-	assert.Contains(t, stderr, "outside the master root")
+	assert.Contains(t, stderr, "contains the master root")
 }
 
 func TestImportDryRunChangesNothing(t *testing.T) {

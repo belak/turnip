@@ -22,7 +22,7 @@ import (
 
 const header = `# turnip edit: change a value to pin it. Remove a name from ` + "`pinned`" + ` to
 # return to the upstream value (MusicBrainz, or the import tags of an as-is
-# album). Add a name to ` + "`pinned`" + ` to pin its current value. Set a value
+# album or unmatched track). Add a name to ` + "`pinned`" + ` to pin its current value. Set a value
 # to "" to pin it empty (tag removed). Deleting a line changes nothing.
 # Lines starting with # are ignored.
 `
@@ -95,15 +95,13 @@ func TrackID(t *catalog.Track) string { return "t" + strconv.FormatInt(t.Row.ID,
 // Generate writes the document for albums: every editable field with its
 // desired value, the pinned names, and each pinned field's upstream value
 // as a comment.
-func Generate(albums []*catalog.Album) *Doc {
+func Generate(pol catalog.Policy, albums []*catalog.Album) *Doc {
 	d := &Doc{albums: map[string]*block{}}
 	var b strings.Builder
 	b.WriteString(header)
 	for _, a := range albums {
-		desired, _ := catalog.Meta(a)
-		bare := *a
-		bare.Pins = nil
-		upstream, _ := catalog.Meta(&bare)
+		desired, _ := pol.Meta(a)
+		upstream := pol.Upstream(a)
 
 		ab := &block{
 			album: a, label: "album " + AlbumID(a), scope: meta.AlbumScope,

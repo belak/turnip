@@ -135,6 +135,9 @@ func TestInterruptImport(t *testing.T) {
 	code, stdout, stderr := answerCtx(t, ctx, e, "i\n", "import", e.master)
 	assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	assert.Contains(t, stderr, "interrupted; run turnip reconcile to finish it")
+	assert.Contains(t, stderr, "interrupted; remaining albums were not imported")
+	assert.Contains(t, stdout, "1 album(s) proposed: 0 imported")
+	assert.Contains(t, stdout, "file operations")
 
 	_, status, _ := e.cmd(t, "status")
 	assert.Contains(t, status, "catalog: 1 album(s)")

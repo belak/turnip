@@ -28,6 +28,7 @@ type Config struct {
 	Schema   int                `toml:"schema"`
 	Library  Library            `toml:"library"`
 	Match    Match              `toml:"match"`
+	MB       MusicBrainz        `toml:"musicbrainz"`
 	Policy   Policy             `toml:"policy"`
 	Analysis Analysis           `toml:"analysis"`
 	Paths    Paths              `toml:"paths"`
@@ -47,8 +48,19 @@ type Match struct {
 	Countries []string `toml:"countries"`
 }
 
+// MusicBrainz controls how long lookup-cache responses are reused.
+type MusicBrainz struct {
+	// CacheHours is how old a cached lookup or search may be for import.
+	CacheHours int `toml:"cache_hours"`
+	// RefreshCacheHours is how old a cached release may be for refresh.
+	RefreshCacheHours int `toml:"refresh_cache_hours"`
+}
+
 // Policy holds house metadata rules.
 type Policy struct {
+	// FeaturedArtists moves featured artists from ARTIST into the title,
+	// as beets' ftintitle did, formatted by FeaturedInTitle.
+	FeaturedArtists bool   `toml:"featured_artists"`
 	FeaturedInTitle string `toml:"featured_in_title"`
 }
 
@@ -259,6 +271,12 @@ func (c *Config) validate() error {
 		}
 	}
 
+	if c.MB.CacheHours < 1 {
+		add("musicbrainz.cache_hours: must be at least 1")
+	}
+	if c.MB.RefreshCacheHours < 1 {
+		add("musicbrainz.refresh_cache_hours: must be at least 1")
+	}
 	if !strings.Contains(c.Policy.FeaturedInTitle, "{}") {
 		add("policy.featured_in_title: must contain {}")
 	}

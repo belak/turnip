@@ -27,7 +27,11 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
   master-policy hash
 - `internal/apply` - plans and executes master file changes under the file
   safety rules, recording each operation as it completes
-- `internal/importer` - in-place import discovery, proposals, and commit
+- `internal/importer` - import discovery, match choices and proposals,
+  in-place commit, and copying import through staging (`copy.go`)
+- `internal/mb` - MusicBrainz client, rate limiter, cache interface, and
+  release JSON
+- `internal/match` - track mapping, filename hints, candidate ranking
 - `internal/editdoc` - the `edit` TOML document and its pin changes
 - `internal/fsafe` - containment, symlink refusal, staging, verified copies
 - `internal/roots` - root markers and the root gate
@@ -50,7 +54,10 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
   ncruces/go-sqlite3, sqlc, `github.com/belak/x/migrate`, and
   `go.senan.xyz/taglib`.
 - Test audio is generated in tests with `flac`, never copied from the real
-  library. MusicBrainz tests use recorded responses. The one checked-in
+  library. MusicBrainz tests use responses in the service's JSON format:
+  `internal/mb/testdata/release.json`, and a local fake server in
+  `internal/cli/mbfake_test.go`. Every CLI test points at a fake or dead
+  URL, so none reaches the real service. The one checked-in
   image, `internal/art/testdata/progressive.jpg`, is a synthetic gradient
   made with `cjpeg -progressive`, since Go cannot encode progressive JPEG.
 - The real library (`/mnt/amarant/media/Music Lossless` on freya) is off

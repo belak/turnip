@@ -69,7 +69,7 @@ func (a *app) reconcile(ctx context.Context, md mode, src string) error {
 	if err != nil {
 		return failureErr(err)
 	}
-	selected, err := selectAlbums(all, q)
+	selected, err := selectAlbums(s.policy, all, q)
 	if err != nil {
 		return usageErr(err)
 	}
@@ -150,13 +150,13 @@ func (a *app) reconcile(ctx context.Context, md mode, src string) error {
 }
 
 // selectAlbums filters the catalog by a query over desired metadata.
-func selectAlbums(all []*catalog.Album, q *query.Query) ([]*catalog.Album, error) {
+func selectAlbums(pol catalog.Policy, all []*catalog.Album, q *query.Query) ([]*catalog.Album, error) {
 	if q == nil {
 		return all, nil
 	}
 	var out []*catalog.Album
 	for _, a := range all {
-		env := queryEnv(a)
+		env := queryEnv(pol, a)
 		ok, err := q.Match(env)
 		if err != nil {
 			return nil, err
@@ -168,8 +168,8 @@ func selectAlbums(all []*catalog.Album, q *query.Query) ([]*catalog.Album, error
 	return out, nil
 }
 
-func queryEnv(a *catalog.Album) query.Album {
-	m, _ := catalog.Meta(a)
+func queryEnv(pol catalog.Policy, a *catalog.Album) query.Album {
+	m, _ := pol.Meta(a)
 	return query.Env(m, query.Facts{
 		Matched:    a.Row.Matched == 1,
 		Added:      a.Row.AddedAt,

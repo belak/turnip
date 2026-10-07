@@ -12,6 +12,7 @@ import (
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/db/dbq"
+	"github.com/belak/turnip/internal/mb"
 )
 
 func (a *app) statusCommand(parent *ff.FlagSet) *ff.Command {
@@ -141,7 +142,8 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 		return failureErr(err)
 	}
 	var tracks, outOfDate, outAlbums, conflicts, conflictAlbums, missing, missingAlbums, analysis, asIs, replaced int
-	var noArt []string
+	var unmatched, agreeing int
+	var noArt, rematchDirs []string
 	var conflictSeen, missingSeen cachedState
 	for _, al := range albums {
 		tracks += len(al.Tracks)
@@ -164,9 +166,21 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 			missingAlbums++
 			missingSeen.saw(st.observed)
 		}
-		if al.Row.Matched == 0 {
+		if al.Release == nil {
 			asIs++
+		} else {
+			for _, t := range al.Tracks {
+				if t.Row.MbReleasetrackid == "" {
+					unmatched++
+				}
+			}
+			if rematch, err := needsRematch(ctx, s, al); err != nil {
+				return failureErr(err)
+			} else if rematch {
+				rematchDirs = append(rematchDirs, al.Dir())
+			}
 		}
+		agreeing += len(agreeingPins(s.policy, al))
 		if al.Cover() == nil {
 			noArt = append(noArt, al.Dir())
 		}
@@ -190,6 +204,15 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 	if asIs > 0 {
 		fmt.Fprintf(out, "as-is: %d album(s) without a MusicBrainz match\n", asIs)
 	}
+	if unmatched > 0 {
+		fmt.Fprintf(out, "unmatched: %d track(s) in matched albums imported as local tracks; see turnip show 'any(tracks, .mb_releasetrackid == \"\")'\n", unmatched)
+	}
+	for _, dir := range rematchDirs {
+		fmt.Fprintf(out, "needs rematch: %s: its release's track list changed upstream; forget it, then import it again with --release\n", dir)
+	}
+	if agreeing > 0 {
+		fmt.Fprintf(out, "pins: %d pin(s) match the upstream value; unpin them with turnip edit\n", agreeing)
+	}
 	if len(noArt) > 0 {
 		fmt.Fprintf(out, "art: %d album(s) without cover art; list them: turnip status --art\n", len(noArt))
 	}
@@ -202,6 +225,47 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 		}
 	}
 	return nil
+}
+
+// needsRematch reports whether the newest cached lookup of an album's
+// release has a different track list from the accepted snapshot, as a
+// refresh found. It reads only the cache.
+func needsRematch(ctx context.Context, s *session, al *catalog.Album) (bool, error) {
+	body, _, ok, err := db.MBCache{Q: s.db.Q}.Get(ctx, mb.ReleaseKey(al.Release.ID))
+	if err != nil || !ok {
+		return false, err
+	}
+	cached, err := mb.Decode(body)
+	if err != nil {
+		return false, nil
+	}
+	return cached.ID != al.Release.ID || !slices.Equal(cached.TrackList(), al.Release.TrackList()), nil
+}
+
+// agreeingPins lists an album's pins whose value equals the upstream
+// value: the accepted snapshot, or the import tags of as-is albums and
+// unmatched tracks.
+func agreeingPins(pol catalog.Policy, al *catalog.Album) []dbq.Pin {
+	up := pol.Upstream(al)
+	index := map[int64]int{}
+	for i, t := range al.Tracks {
+		index[t.Row.ID] = i
+	}
+	var out []dbq.Pin
+	for _, p := range al.Pins {
+		v := up.Value(p.Field)
+		if p.TrackID.Valid {
+			i, ok := index[p.TrackID.Int64]
+			if !ok {
+				continue
+			}
+			v = up.Tracks[i].Value(p.Field)
+		}
+		if v == p.Value {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (a *app) statusScan(ctx context.Context, s *session) error {

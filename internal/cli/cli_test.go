@@ -39,7 +39,7 @@ func (e *env) writeConfig(t *testing.T, extra string) {
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), args, IO{Stdout: &stdout, Stderr: &stderr})
+	code := Run(context.Background(), args, IO{Stdout: &stdout, Stderr: &stderr, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
 }
 

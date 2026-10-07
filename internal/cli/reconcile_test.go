@@ -348,7 +348,7 @@ func TestInterruptAtPrompt(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
 	var stdout, stderr bytes.Buffer
-	code := Run(ctx, []string{"--config", e.config, "reconcile"}, IO{Stdin: stdin, Stdout: &stdout, Stderr: &stderr, TTY: true})
+	code := Run(ctx, []string{"--config", e.config, "reconcile"}, IO{Stdin: stdin, Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
 	assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout.String(), stderr.String())
 	assert.Contains(t, stderr.String(), "interrupted")
 	assert.Equal(t, []string{"Edited"}, e.readTags(t, tracks[0])["TITLE"])

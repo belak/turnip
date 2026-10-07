@@ -11,7 +11,16 @@ master = ""
 media = ["CD", "Digital Media|File", "Vinyl"]
 countries = ["US", "GB|UK", "Europe"]
 
+# How old a cached MusicBrainz response may be: for import (lookups and
+# searches) and for refresh. --no-cache refetches regardless.
+[musicbrainz]
+cache_hours = 24
+refresh_cache_hours = 168
+
+# featured_artists moves a featured credit from ARTIST into the title, as
+# beets' ftintitle did.
 [policy]
+featured_artists = true
 featured_in_title = "(feat. {})"
 
 [analysis]

@@ -1,18 +1,22 @@
-// Package importer implements in-place import: it discovers uncatalogued
-// album directories under the master root, proposes them as-is (no
-// MusicBrainz match yet), and catalogs approved albums before making their
-// files match desired state.
+// Package importer implements import: it discovers album directories,
+// matches them to MusicBrainz releases, proposes them, and catalogs
+// approved albums. An in-place import takes in directories already under
+// the master root and then makes their files match desired state; a
+// copying import builds the album in staging and publishes it with one
+// directory rename (see copy.go).
 package importer
 
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/belak/turnip/internal/apply"
 	"github.com/belak/turnip/internal/art"
@@ -24,6 +28,8 @@ import (
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/match"
+	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rsgain"
@@ -42,62 +48,88 @@ const (
 	DispOther   = "not a sidecar"
 )
 
+// ErrChanged refuses an album whose files changed since they were
+// reviewed.
+var ErrChanged = errors.New("changed since the proposal; rerun to review it")
+
 // Candidate is one discovered album directory and its proposal.
 type Candidate struct {
-	// Dir is the album directory relative to the master root.
-	Dir   string
-	Read  *inspect.Album
-	Plan  *apply.Plan
+	// Dir is the album directory: relative to the master root for an
+	// in-place import, absolute for a copying import.
+	Dir string
+	// Source is the absolute source directory of a copying import, or ""
+	// for an in-place import.
+	Source string
+	Read   *inspect.Album
+	// Locals are the files as the matcher sees them, aligned with
+	// Read.Files.
+	Locals []match.Local
+	// Plan is an in-place proposal; Copy a copying one.
+	Plan *apply.Plan
+	Copy *CopyPlan
+	// Album is the album as it would be catalogued under the current
+	// choice.
 	Album *catalog.Album
 	// CoverSource names where the cover comes from: an image file, the
 	// embedded art, or "" for none.
 	CoverSource string
 	// Left lists files left in place and not catalogued, with why.
-	Left   []string
-	Nested []string
+	Left []string
 	// Blockers that come from discovery rather than planning.
 	Blockers []string
-	// identities holds each track's audio identity, aligned with tracks.
-	identities []string
-	sidecars   []sidecar
+
+	// Choice is the current proposal; Candidates the releases found for
+	// it, ranked.
+	Choice     *Choice
+	Candidates []*match.Candidate
+	Searched   bool
+	// Ambiguous lists conflicting release IDs in the tags.
+	Ambiguous []string
+	// MatchNotes are lookup and search problems.
+	MatchNotes []string
+	// Review holds blockers found when the choice was planned, such as a
+	// release already in the library.
+	Review []string
+
+	base     *catalog.Album
+	sidecars []sidecar
+	claim    string
 }
 
 type sidecar struct {
 	name  string // relative to the album directory
 	kind  string
-	track int // paired track index, or -1
+	track int // paired file index, or -1
 	hash  string
 	size  int64
 	mtime int64
 }
 
-// Blocked reports whether the album cannot be imported.
-func (c *Candidate) Blocked() bool {
-	return len(c.Blockers) > 0 || (c.Plan != nil && len(c.Plan.Blockers) > 0)
-}
+// Blocked reports whether the album cannot be imported as proposed.
+func (c *Candidate) Blocked() bool { return len(c.AllBlockers()) > 0 }
 
 // AllBlockers lists every reason the album cannot be imported.
 func (c *Candidate) AllBlockers() []string {
 	out := slices.Clone(c.Blockers)
+	out = append(out, c.Review...)
 	if c.Plan != nil {
 		out = append(out, c.Plan.Blockers...)
+	}
+	if c.Copy != nil {
+		out = append(out, c.Copy.Blockers...)
 	}
 	return out
 }
 
-// Importer discovers and imports albums in place.
+// Importer discovers, matches, and imports albums.
 type Importer struct {
 	Root     fsafe.Root
 	Policy   catalog.Policy
 	Sidecars config.Sidecars
 	// Catalog is every album already catalogued.
 	Catalog []*catalog.Album
-}
-
-// Walk scans an absolute path inside the master root for album
-// directories. It does not read tags.
-func (im *Importer) Walk(path string) *scan.Result {
-	return scan.Walk(path)
+	MB      *mb.Client
+	Prefs   match.Prefs
 }
 
 // Known returns the catalogued track paths.
@@ -123,11 +155,10 @@ func (im *Importer) Dirs() map[string]string {
 	return out
 }
 
-// Candidate reads one scanned album directory and plans it. It returns nil
-// when every track is already catalogued. others maps folded desired
-// directories already claimed, by the catalog or earlier candidates in the
-// run, to who claims them; the candidate's own directory is added.
-func (im *Importer) Candidate(ctx context.Context, sa scan.Album, known map[string]bool, others map[string]string) *Candidate {
+// Candidate reads one scanned album directory under the master root. It
+// returns nil when every track is already catalogued. Call Match and then
+// Replan to propose it.
+func (im *Importer) Candidate(ctx context.Context, sa scan.Album, known map[string]bool) *Candidate {
 	rel, ok := im.Root.Rel(sa.Dir)
 	if !ok {
 		rel = "."
@@ -147,45 +178,41 @@ func (im *Importer) Candidate(ctx context.Context, sa scan.Album, known map[stri
 		}}
 	}
 
-	c := im.candidate(ctx, sa, rel)
-	if c.Plan != nil && c.Plan.Dir != "" {
-		key := paths.Fold(c.Plan.Dir)
-		apply.CheckCollisions([]*apply.Plan{c.Plan}, others)
-		if _, taken := others[key]; !taken {
-			others[key] = rel
-		}
-	}
-	return c
-}
-
-func (im *Importer) candidate(ctx context.Context, sa scan.Album, rel string) *Candidate {
 	c := &Candidate{Dir: rel}
 	if rel == "." {
 		c.Blockers = append(c.Blockers, "audio directly in the master root is not an album directory")
 		return c
 	}
+	im.read(ctx, c, sa, func(path string) string {
+		r, _ := im.Root.Rel(path)
+		return r
+	})
+	return c
+}
+
+// read reads an album's files into the candidate's base album. rel maps
+// a file to the path its track row records.
+func (im *Importer) read(ctx context.Context, c *Candidate, sa scan.Album, rel func(string) string) {
 	c.Read = inspect.Read(sa)
 	for _, err := range c.Read.Errs {
 		c.Blockers = append(c.Blockers, err.Error())
 	}
 	if len(c.Read.Files) == 0 {
-		return c
+		return
 	}
 
 	a := &catalog.Album{Row: dbq.Album{ID: -1}}
 	for i, f := range c.Read.Files {
-		trackRel, _ := im.Root.Rel(f.Path)
 		info, err := os.Stat(f.Path)
 		if err != nil {
 			c.Blockers = append(c.Blockers, err.Error())
-			return c
+			return
 		}
 		id, err := flac.AudioIdentity(ctx, f.Path)
 		if err != nil {
 			c.Blockers = append(c.Blockers, err.Error())
-			return c
+			return
 		}
-		c.identities = append(c.identities, id)
 		artHash := ""
 		if f.Front != nil {
 			artHash = fsafe.HashBytes(f.Front)
@@ -193,35 +220,220 @@ func (im *Importer) candidate(ctx context.Context, sa scan.Album, rel string) *C
 		encoded := catalog.EncodeTags(f.Tags)
 		a.Tracks = append(a.Tracks, &catalog.Track{
 			Row: dbq.Track{
-				ID: int64(-1 - i), Position: int64(i + 1), Path: trackRel, AudioMd5: id,
+				ID: TrackID(i), Position: int64(i + 1), Path: rel(f.Path), AudioMd5: id,
 				AppliedTags: encoded, AppliedArt: artHash,
 				ObservedSize: info.Size(), ObservedMtime: info.ModTime().UnixNano(),
 				ObservedTags: encoded, ObservedArt: artHash, ObservedAudio: id,
 			},
-			Import: snapshot(c.Read, i),
+			Import: meta.TrackTags{Tags: f.Tags, Disc: c.Read.Discs[i]},
+		})
+		c.Locals = append(c.Locals, match.Local{
+			Name: filepath.Base(f.Path), Tags: f.Tags, DirDisc: c.Read.Discs[i], Length: f.Audio.Length,
+			Hint: match.ParseHint(f.Path, f.Tags, c.Read.Discs[i]),
 		})
 	}
+	c.base = a
+	im.classify(c, sa, a)
+}
+
+// Replan computes the proposal for the candidate's current choice. others
+// maps folded desired directories claimed by the catalog or by other
+// candidates to who claims them; the candidate's own claim is updated.
+func (im *Importer) Replan(ctx context.Context, c *Candidate, others map[string]string) {
+	if c.base == nil {
+		return
+	}
+	if c.Choice == nil {
+		c.AsIs()
+	}
+	a := im.effective(c)
 	c.Album = a
+	c.Review = nil
+	if c.Choice.Matched() {
+		for _, other := range im.Catalog {
+			if other.Release != nil && other.Release.ID == c.Choice.Release.ID {
+				c.Review = append(c.Review, fmt.Sprintf("release %s is already in library as %s; replacing a rip is not supported", c.Choice.Release.ID, other.Dir()))
+			}
+		}
+	}
+	if c.claim != "" && others[c.claim] == c.Dir {
+		delete(others, c.claim)
+	}
+	c.claim = ""
+
+	if c.Source != "" {
+		im.planCopy(ctx, c, others)
+		return
+	}
 
 	// An existing beets aunique suffix becomes the edition suffix.
+	a.Edition = ""
 	plain := im.Policy.Desired(a)
-	if plain.Paths.Dir != "" && filepath.Base(plain.Paths.Dir) != filepath.Base(rel) {
-		if cand := editionSuffixRe.FindString(filepath.Base(rel)); cand != "" {
+	if plain.Paths.Dir != "" && filepath.Base(plain.Paths.Dir) != filepath.Base(c.Dir) {
+		if cand := editionSuffixRe.FindString(filepath.Base(c.Dir)); cand != "" {
 			a.Edition = cand
-			if withSuffix := im.Policy.Desired(a); filepath.Base(withSuffix.Paths.Dir) != filepath.Base(rel) {
+			if withSuffix := im.Policy.Desired(a); filepath.Base(withSuffix.Paths.Dir) != filepath.Base(c.Dir) {
 				a.Edition = ""
 			}
 		}
 	}
-
-	im.classify(c, sa, a)
 	c.Plan = (&apply.Planner{Root: im.Root, Policy: im.Policy}).Plan(ctx, a, nil)
-	return c
+	if c.Plan.Dir != "" {
+		key := paths.Fold(c.Plan.Dir)
+		apply.CheckCollisions([]*apply.Plan{c.Plan}, others)
+		if _, taken := others[key]; !taken {
+			others[key] = c.Dir
+			c.claim = key
+		}
+	}
 }
 
-// snapshot returns a track's import snapshot from a read album.
-func snapshot(r *inspect.Album, i int) meta.TrackTags {
-	return meta.TrackTags{Tags: r.Files[i].Tags, Disc: r.Discs[i]}
+// effective returns the album as the current choice would catalogue it:
+// skipped files left out, mapped tracks linked to their release tracks,
+// filename hints of local tracks and review pins applied.
+func (im *Importer) effective(c *Candidate) *catalog.Album {
+	ch := c.Choice
+	a := &catalog.Album{Row: dbq.Album{ID: -1}, PendingCover: c.base.PendingCover}
+	if ch.Matched() {
+		a.Release = ch.Release
+		a.Row.Matched, a.Row.MbAlbumid = 1, ch.Release.ID
+	}
+	kept := map[int64]bool{}
+	for i, t := range c.base.Tracks {
+		if ch.Disp[i] == SkipFile {
+			continue
+		}
+		tt := *t
+		tt.Row.MbReleasetrackid = ""
+		if ch.Disp[i] == Mapped {
+			tt.Row.MbReleasetrackid = ch.Map.Tracks[i]
+		}
+		a.Tracks = append(a.Tracks, &tt)
+		kept[t.Row.ID] = true
+	}
+	for _, as := range c.base.Assets {
+		if as.TrackID.Valid && !kept[as.TrackID.Int64] {
+			continue
+		}
+		a.Assets = append(a.Assets, as)
+	}
+
+	pinned := map[string]bool{}
+	for _, p := range ch.Pins {
+		if p.TrackID.Valid && !kept[p.TrackID.Int64] {
+			continue
+		}
+		a.Pins = append(a.Pins, p)
+		pinned[pinKey(p.TrackID, p.Field)] = true
+	}
+	for i, l := range c.Locals {
+		if ch.Disp[i] == Mapped || ch.Disp[i] == SkipFile || l.Hint.Empty() {
+			continue
+		}
+		hint := func(field, value string) {
+			id := sql.NullInt64{Int64: TrackID(i), Valid: true}
+			if value == "" || pinned[pinKey(id, field)] || ch.Unpinned[pinKey(id, field)] {
+				return
+			}
+			a.Pins = append(a.Pins, dbq.Pin{AlbumID: -1, TrackID: id, Field: field, Value: value})
+		}
+		hint("title", l.Hint.Title)
+		if l.Hint.Number > 0 {
+			hint("number", fmt.Sprint(l.Hint.Number))
+		}
+		if l.Hint.Disc > 0 {
+			hint("disc", fmt.Sprint(l.Hint.Disc))
+		}
+	}
+	return a
+}
+
+// IsHint reports whether a pin of the current proposal comes from a
+// filename hint.
+func (c *Candidate) IsHint(p dbq.Pin) bool {
+	if !p.TrackID.Valid || slices.ContainsFunc(c.Choice.Pins, func(o dbq.Pin) bool { return o.Field == p.Field && o.TrackID == p.TrackID }) {
+		return false
+	}
+	return true
+}
+
+// Diffs lists the editable fields where the files differ from policy
+// applied to the chosen release, for an in-place review. Genre and lyrics
+// come from the files anyway, and identifiers, derived fields, and gain
+// are never offered.
+func (im *Importer) Diffs(c *Candidate) []Diff {
+	if c.Album == nil || !c.Choice.Matched() {
+		return nil
+	}
+	bare := *c.Album
+	bare.Pins = nil
+	up := im.Policy.Upstream(&bare)
+	var snaps []meta.TrackTags
+	var files []int
+	for i, t := range c.base.Tracks {
+		if c.Choice.Disp[i] != SkipFile {
+			snaps = append(snaps, t.Import)
+			files = append(files, i)
+		}
+	}
+	fromFiles := meta.FromTags(snaps)
+
+	var out []Diff
+	for _, f := range meta.ScopeFields(meta.AlbumScope) {
+		if !offered(f) {
+			continue
+		}
+		file, mbv := fromFiles.Value(f.Name), up.Value(f.Name)
+		if !sameValue(f, file, mbv) {
+			out = append(out, Diff{Track: -1, Field: f, File: file, MB: mbv})
+		}
+	}
+	for j, i := range files {
+		if c.Choice.Disp[i] != Mapped {
+			continue
+		}
+		ft := meta.TrackFromTags(snaps[j])
+		for _, f := range meta.ScopeFields(meta.TrackScope) {
+			if !offered(f) {
+				continue
+			}
+			file, mbv := ft.Value(f.Name), up.Tracks[j].Value(f.Name)
+			if !sameValue(f, file, mbv) {
+				out = append(out, Diff{Track: i, Field: f, File: file, MB: mbv})
+			}
+		}
+	}
+	return out
+}
+
+func offered(f meta.Field) bool {
+	return f.Editable && !f.Derived && f.Name != "genre" && f.Name != "lyrics"
+}
+
+// Unattended says why --apply cannot import the candidate as proposed, or
+// "" when it can: only a release matched by an explicit or tagged ID with
+// every file mapped, and for an in-place import no file → MB difference.
+func (im *Importer) Unattended(c *Candidate) string {
+	ch := c.Choice
+	switch {
+	case len(c.Ambiguous) > 0:
+		return fmt.Sprintf("the files name %d different releases", len(c.Ambiguous))
+	case !ch.Matched():
+		return "no MusicBrainz release ID match; as-is albums need review"
+	case ch.Source != SourceExplicit && ch.Source != SourceTags:
+		return "a search result needs review"
+	}
+	for _, d := range ch.Disp {
+		if d != Mapped {
+			return "not every file maps to a release track"
+		}
+	}
+	if c.Source == "" {
+		if n := len(im.Diffs(c)); n > 0 {
+			return fmt.Sprintf("%d field(s) differ between the files and MusicBrainz", n)
+		}
+	}
+	return ""
 }
 
 // classify picks the cover and sorts the other files into sidecars and
@@ -252,13 +464,17 @@ func (im *Importer) classify(c *Candidate, sa scan.Album, a *catalog.Album) {
 		}
 	} else if front := firstFront(c.Read); front != nil {
 		if content, format, err := im.Policy.Art.Master(front); err == nil {
-			rel := catalog.CoverPath(c.Dir, format)
-			a.PendingCover = &catalog.PendingCover{Path: rel, Data: content}
 			c.CoverSource = "embedded art"
-			if abs, err := im.Root.Abs(rel); err != nil {
-				c.Blockers = append(c.Blockers, err.Error())
-			} else if exists, _ := fsafe.Exists(abs); exists {
-				c.Blockers = append(c.Blockers, "cannot extract the embedded cover: "+rel+" exists")
+			if c.Source != "" {
+				a.PendingCover = &catalog.PendingCover{Path: art.CoverStem + art.Ext(format), Data: content}
+			} else {
+				rel := catalog.CoverPath(c.Dir, format)
+				a.PendingCover = &catalog.PendingCover{Path: rel, Data: content}
+				if abs, err := im.Root.Abs(rel); err != nil {
+					c.Blockers = append(c.Blockers, err.Error())
+				} else if exists, _ := fsafe.Exists(abs); exists {
+					c.Blockers = append(c.Blockers, "cannot extract the embedded cover: "+rel+" exists")
+				}
 			}
 		}
 	}
@@ -352,15 +568,24 @@ func (im *Importer) disposition(name string) string {
 	}
 }
 
-// Import catalogs an approved candidate, then makes its files match
-// desired state. Analysis is measured first so it commits with the
-// catalog. Cancelling ctx after the commit leaves the album catalogued and
-// partly out of date, for reconcile to finish.
+// Import catalogs an approved in-place candidate, then makes its files
+// match desired state. Every file is reread first, and an album that
+// changed since review is refused. Analysis is measured before the commit
+// so it commits with the catalog and the accepted snapshot. Cancelling
+// ctx after the commit leaves the album catalogued and partly out of
+// date, for reconcile to finish.
 func (im *Importer) Import(ctx context.Context, d *db.DB, ex *apply.Executor, c *Candidate) error {
 	if c.Blocked() {
 		return fmt.Errorf("%s is blocked", c.Dir)
 	}
+	if c.Source != "" {
+		return im.importCopy(ctx, d, c)
+	}
 	work := context.WithoutCancel(ctx)
+
+	if err := im.recheck(c); err != nil {
+		return err
+	}
 
 	var results []rsgain.Result
 	if im.Policy.ReplayGain {
@@ -377,17 +602,16 @@ func (im *Importer) Import(ctx context.Context, d *db.DB, ex *apply.Executor, c 
 		return apply.ErrInterrupted
 	}
 
-	coverPath, coverHash := "", ""
-	var coverSize, coverMtime int64
+	var cover *assetRecord
 	if pc := c.Album.PendingCover; pc != nil {
-		var err error
-		if coverSize, coverMtime, err = im.writeCover(pc); err != nil {
+		size, mtime, err := im.writeCover(pc)
+		if err != nil {
 			return err
 		}
-		coverPath, coverHash = pc.Path, fsafe.HashBytes(pc.Data)
+		cover = &assetRecord{path: pc.Path, hash: fsafe.HashBytes(pc.Data), size: size, mtime: mtime}
 	}
 
-	id, err := im.commit(work, d, c, results, coverPath, coverHash, coverSize, coverMtime)
+	id, err := im.commit(work, d, c, results, cover, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -406,6 +630,38 @@ func (im *Importer) Import(ctx context.Context, d *db.DB, ex *apply.Executor, c 
 		return fmt.Errorf("%s changed after review; run turnip reconcile to finish it", c.Dir)
 	}
 	return ex.Apply(ctx, plan)
+}
+
+// recheck rereads every file of an in-place candidate and its
+// destinations, refusing an album that changed since it was reviewed.
+func (im *Importer) recheck(c *Candidate) error {
+	for _, t := range c.Album.Tracks {
+		obs, err := apply.ReadTrack(im.Root, t, t.Row.Path)
+		if err != nil {
+			return fmt.Errorf("%s: %w", t.Row.Path, err)
+		}
+		reviewed, err := catalog.DecodeTags(t.Row.ObservedTags)
+		if err != nil {
+			return err
+		}
+		if obs.Missing || obs.AudioMismatch || obs.Size != t.Row.ObservedSize || obs.Mtime != t.Row.ObservedMtime ||
+			obs.Art != t.Row.ObservedArt || !catalog.SameTags(obs.Tags, reviewed) {
+			return fmt.Errorf("%s: %w", t.Row.Path, ErrChanged)
+		}
+	}
+	for _, as := range c.Album.Assets {
+		obs, err := apply.ObserveAsset(im.Root, dbq.Asset{}, as.Path, false)
+		if err != nil {
+			return err
+		}
+		if obs.Missing || obs.Hash != as.Hash {
+			return fmt.Errorf("%s: %w", as.Path, ErrChanged)
+		}
+	}
+	if blockers := apply.Destinations(im.Root, c.Plan); len(blockers) > 0 {
+		return fmt.Errorf("destination changed since the proposal: %s", blockers[0])
+	}
+	return nil
 }
 
 // writeCover publishes an extracted cover through staging. It never
@@ -441,38 +697,58 @@ func (im *Importer) writeCover(pc *catalog.PendingCover) (int64, int64, error) {
 	return info.Size(), info.ModTime().UnixNano(), nil
 }
 
-func (im *Importer) commit(ctx context.Context, d *db.DB, c *Candidate, results []rsgain.Result,
-	coverPath, coverHash string, coverSize, coverMtime int64,
+// assetRecord is a file an import created, as recorded.
+type assetRecord struct {
+	path, hash, embed string
+	size, mtime       int64
+}
+
+// commit records the candidate's album in one transaction: tracks, import
+// tags, analysis, assets, pins, edition suffix, the accepted release
+// snapshot, and for a copying import its source. tracks, when set,
+// replaces each track's row and assets the album's assets (a copying
+// import's written state).
+func (im *Importer) commit(ctx context.Context, d *db.DB, c *Candidate, results []rsgain.Result, cover *assetRecord,
+	written []dbq.Track, assets []dbq.Asset,
 ) (int64, error) {
+	a := c.Album
+	if assets == nil {
+		assets = a.Assets
+	}
 	now := catalog.Now()
 	var albumID int64
 	err := d.Tx(ctx, func(q *dbq.Queries) error {
 		var err error
-		albumID, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{AddedAt: now})
+		albumID, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{MbAlbumid: a.Row.MbAlbumid, Matched: a.Row.Matched, AddedAt: now})
 		if err != nil {
 			return fmt.Errorf("record album: %w", err)
 		}
-		ids := make([]int64, len(c.Album.Tracks))
-		for i, t := range c.Album.Tracks {
+		ids := map[int64]int64{}
+		for i, t := range a.Tracks {
 			r := t.Row
-			ids[i], err = q.InsertTrack(ctx, dbq.InsertTrackParams{
+			if written != nil {
+				r = written[i]
+			}
+			id, err := q.InsertTrack(ctx, dbq.InsertTrackParams{
 				AlbumID: albumID, Position: r.Position, Path: r.Path, AudioMd5: r.AudioMd5,
 				AppliedTags: r.AppliedTags, AppliedArt: r.AppliedArt,
 				ObservedSize: r.ObservedSize, ObservedMtime: r.ObservedMtime,
 				ObservedTags: r.ObservedTags, ObservedArt: r.ObservedArt, ObservedAudio: r.ObservedAudio, ObservedAt: now,
+				MbReleasetrackid: t.Row.MbReleasetrackid,
 			})
 			if err != nil {
 				return fmt.Errorf("record %s: %w", r.Path, err)
 			}
+			ids[t.Row.ID] = id
 			if err := q.InsertImportTags(ctx, dbq.InsertImportTagsParams{
-				TrackID: ids[i], Tags: catalog.EncodeTags(t.Import.Tags), DirDisc: int64(t.Import.Disc), ReadAt: now,
+				TrackID: id, Tags: catalog.EncodeTags(t.Import.Tags), DirDisc: int64(t.Import.Disc), ReadAt: now,
 			}); err != nil {
 				return fmt.Errorf("record import tags: %w", err)
 			}
 			if results != nil {
 				res := results[i]
 				if err := q.SetAnalysis(ctx, dbq.SetAnalysisParams{
-					TrackID: ids[i], SettingsKey: rsgain.SettingsKey,
+					TrackID: id, SettingsKey: rsgain.SettingsKey,
 					TrackGain: res.TrackGain, TrackPeak: res.TrackPeak,
 					AlbumGain: res.AlbumGain, AlbumPeak: res.AlbumPeak, MeasuredAt: now,
 				}); err != nil {
@@ -480,29 +756,54 @@ func (im *Importer) commit(ctx context.Context, d *db.DB, c *Candidate, results 
 				}
 			}
 		}
-		for _, s := range c.sidecars {
+		for _, as := range assets {
 			params := dbq.InsertAssetParams{
-				AlbumID: albumID, Kind: s.kind, Name: s.name, Path: filepath.Join(c.Dir, s.name),
-				Hash: s.hash, ObservedSize: s.size, ObservedMtime: s.mtime, ObservedAt: now,
+				AlbumID: albumID, Kind: as.Kind, Name: as.Name, Path: as.Path,
+				Hash: as.Hash, EmbedHash: as.EmbedHash, ObservedSize: as.ObservedSize, ObservedMtime: as.ObservedMtime, ObservedAt: now,
 			}
-			if s.track >= 0 {
-				params.TrackID = sql.NullInt64{Int64: ids[s.track], Valid: true}
+			if as.TrackID.Valid {
+				params.TrackID = sql.NullInt64{Int64: ids[as.TrackID.Int64], Valid: true}
 			}
 			if _, err := q.InsertAsset(ctx, params); err != nil {
-				return fmt.Errorf("record %s: %w", s.name, err)
+				return fmt.Errorf("record %s: %w", as.Name, err)
 			}
 		}
-		if coverPath != "" {
+		if cover != nil {
 			if _, err := q.InsertAsset(ctx, dbq.InsertAssetParams{
-				AlbumID: albumID, Kind: catalog.Cover, Name: filepath.Base(coverPath), Path: coverPath,
-				Hash: coverHash, ObservedSize: coverSize, ObservedMtime: coverMtime, ObservedAt: now,
+				AlbumID: albumID, Kind: catalog.Cover, Name: filepath.Base(cover.path), Path: cover.path,
+				Hash: cover.hash, EmbedHash: cover.embed, ObservedSize: cover.size, ObservedMtime: cover.mtime, ObservedAt: now,
 			}); err != nil {
 				return fmt.Errorf("record cover: %w", err)
 			}
 		}
-		if c.Album.Edition != "" {
-			if err := q.SetEditionSuffix(ctx, dbq.SetEditionSuffixParams{AlbumID: albumID, Suffix: c.Album.Edition}); err != nil {
+		var pins []dbq.Pin
+		for _, p := range a.Pins {
+			p.AlbumID = albumID
+			if p.TrackID.Valid {
+				p.TrackID.Int64 = ids[p.TrackID.Int64]
+			}
+			pins = append(pins, p)
+		}
+		if err := apply.CommitPins(ctx, q, pins, nil); err != nil {
+			return err
+		}
+		if a.Edition != "" {
+			if err := q.SetEditionSuffix(ctx, dbq.SetEditionSuffixParams{AlbumID: albumID, Suffix: a.Edition}); err != nil {
 				return fmt.Errorf("record edition suffix: %w", err)
+			}
+		}
+		if a.Release != nil {
+			resp := c.Choice.Resp
+			if err := q.SetRelease(ctx, dbq.SetReleaseParams{
+				AlbumID: albumID, Mbid: a.Release.ID, Data: string(resp.Body),
+				FetchedAt: resp.FetchedAt.UTC().Format(time.RFC3339Nano), AcceptedAt: now,
+			}); err != nil {
+				return fmt.Errorf("record release snapshot: %w", err)
+			}
+		}
+		if c.Source != "" {
+			if err := q.InsertImportSource(ctx, dbq.InsertImportSourceParams{AlbumID: albumID, Path: c.Source, ImportedAt: now}); err != nil {
+				return fmt.Errorf("record import source: %w", err)
 			}
 		}
 		return nil

@@ -76,7 +76,7 @@ func TestQueryTiming(t *testing.T) {
 	start = time.Now()
 	matched := 0
 	for _, a := range all {
-		m, _ := Meta(a)
+		m, _ := pol.Meta(a)
 		ok, err := q.Match(query.Env(m, query.Facts{Path: a.Dir(), TrackPaths: a.TrackPaths()}))
 		assert.NoError(t, err)
 		if ok {

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
@@ -55,6 +56,8 @@ type app struct {
 	// editorIn and editorOut are the terminal $EDITOR runs on.
 	editorIn  io.Reader
 	editorOut io.Writer
+	// mbService overrides the MusicBrainz service, for tests.
+	mbService *MusicBrainz
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
@@ -68,6 +71,15 @@ type IO struct {
 	// nil gives it none.
 	EditorIn  io.Reader
 	EditorOut io.Writer
+	// MusicBrainz, when set, replaces the public MusicBrainz service.
+	MusicBrainz *MusicBrainz
+}
+
+// MusicBrainz is a MusicBrainz web service and the spacing between its
+// requests. Tests point Turnip at a local server with recorded responses.
+type MusicBrainz struct {
+	URL      string
+	Interval time.Duration
 }
 
 // Main runs turnip with args (without the program name) on the process's
@@ -103,7 +115,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
 		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY,
-		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut,
+		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
 
 	rootFlags := ff.NewFlagSet("turnip")
@@ -117,6 +129,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		Subcommands: []*ff.Command{
 			a.importCommand(rootFlags),
 			a.editCommand(rootFlags),
+			a.refreshCommand(rootFlags),
 			a.reconcileCommand(rootFlags),
 			a.forgetCommand(rootFlags),
 			a.showCommand(rootFlags),

@@ -97,8 +97,13 @@ func TestPolicyHash(t *testing.T) {
 	same := config.Default()
 	same.Library.Master = "/elsewhere"
 	same.Profiles = map[string]config.Profile{"mp3": {Root: "/mp3", EncoderArgs: []string{"-V2"}}}
-	assert.Equal(t, h, PolicyHash(same), "roots and profiles do not count")
+	same.MB.CacheHours, same.MB.RefreshCacheHours = 1, 1
+	same.Match.Media = []string{"Vinyl"}
+	assert.Equal(t, h, PolicyHash(same), "roots, profiles, matching, and caching do not count")
 	changed := config.Default()
 	changed.Art.EmbedMax = 600
 	assert.NotEqual(t, h, PolicyHash(changed))
+	featured := config.Default()
+	featured.Policy.FeaturedArtists = false
+	assert.NotEqual(t, h, PolicyHash(featured))
 }

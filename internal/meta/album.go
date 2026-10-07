@@ -25,6 +25,10 @@ type Album struct {
 	MBAlbumArtistID  []string
 	MBReleaseGroupID string
 
+	// Media is the medium count of the matched release, 0 when unmatched.
+	// discs is at least this.
+	Media int
+
 	// Derived; see Derive.
 	Year  int
 	Discs int
@@ -80,33 +84,43 @@ func FromTags(files []TrackTags) *Album {
 	}
 
 	for _, f := range files {
-		get := func(name string) string {
-			return first(f.Tags, byName[name].Tags)
-		}
-		t := &Track{
-			Title:            get("title"),
-			Artist:           get("artist"),
-			Composer:         get("composer"),
-			ComposerSort:     get("composer_sort"),
-			Disc:             ParseInt(get("disc")),
-			Number:           ParseInt(get("number")),
-			Lyrics:           get("lyrics"),
-			MBTrackID:        get("mb_trackid"),
-			MBReleaseTrackID: get("mb_releasetrackid"),
-			MBArtistID:       values(f.Tags, byName["mb_artistid"].Tags),
-		}
-		if f.Disc != 0 {
-			t.Disc = f.Disc
-		}
-		a.Tracks = append(a.Tracks, t)
+		a.Tracks = append(a.Tracks, TrackFromTags(f))
 	}
 
 	a.Derive()
 	return a
 }
 
+// TrackFromTags builds a track from one file's import snapshot.
+func TrackFromTags(f TrackTags) *Track {
+	get := func(name string) string {
+		return first(f.Tags, byName[name].Tags)
+	}
+	t := &Track{
+		Title:            get("title"),
+		Artist:           get("artist"),
+		Composer:         get("composer"),
+		ComposerSort:     get("composer_sort"),
+		Disc:             ParseInt(get("disc")),
+		Number:           ParseInt(get("number")),
+		Lyrics:           get("lyrics"),
+		MBTrackID:        get("mb_trackid"),
+		MBReleaseTrackID: get("mb_releasetrackid"),
+		MBArtistID:       values(f.Tags, byName["mb_artistid"].Tags),
+	}
+	if f.Disc != 0 {
+		t.Disc = f.Disc
+	}
+	return t
+}
+
+// Genre returns the most common genre across import snapshots.
+func Genre(files []TrackTags) string {
+	return mostCommon(files, byName["genre"].Tags)
+}
+
 // Derive recomputes the derived fields from the others: year from date,
-// discs as the highest disc number, disc_tracks as the number of tracks on
+// discs as the highest disc number (at least the release's medium count), disc_tracks as the number of tracks on
 // each disc, and compilation for Various Artists albums.
 func (a *Album) Derive() {
 	a.Year = yearOf(a.Date)
@@ -114,7 +128,7 @@ func (a *Album) Derive() {
 		a.Compilation = true
 	}
 
-	a.Discs = 0
+	a.Discs = a.Media
 	perDisc := map[int]int{}
 	for _, t := range a.Tracks {
 		a.Discs = max(a.Discs, t.Disc)

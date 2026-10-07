@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
@@ -133,7 +134,8 @@ func (e *Executor) Recheck(ctx context.Context, p *Plan) error {
 }
 
 // commitIntent measures the album if it needs analysis, then commits the
-// plan's new pins and the measurements together, before any file write.
+// plan's accepted release snapshot, pin changes, and measurements
+// together, before any file write.
 func (e *Executor) commitIntent(ctx context.Context, p *Plan) error {
 	var results []rsgain.Result
 	if p.Measure {
@@ -146,12 +148,20 @@ func (e *Executor) commitIntent(ctx context.Context, p *Plan) error {
 			return err
 		}
 	}
-	if results == nil && len(p.Pins) == 0 && len(p.Unpins) == 0 {
+	if results == nil && len(p.Pins) == 0 && len(p.Unpins) == 0 && p.Release == nil {
 		return nil
 	}
 
 	now := catalog.Now()
 	err := e.DB.Tx(ctx, func(q *dbq.Queries) error {
+		if r := p.Release; r != nil {
+			if err := q.SetRelease(ctx, dbq.SetReleaseParams{
+				AlbumID: p.Album.Row.ID, Mbid: r.MBID, Data: string(r.Data),
+				FetchedAt: r.FetchedAt.UTC().Format(time.RFC3339Nano), AcceptedAt: now,
+			}); err != nil {
+				return fmt.Errorf("record release snapshot: %w", err)
+			}
+		}
 		if err := CommitPins(ctx, q, p.Pins, p.Unpins); err != nil {
 			return err
 		}

@@ -99,6 +99,8 @@ func TestParseErrors(t *testing.T) {
 		{"bad glob", "schema = 1\n[library]\nmaster = \"/m\"\n[sidecars]\ncopy = ['[']\n", "sidecars.copy"},
 		{"bad quality", "schema = 1\n[library]\nmaster = \"/m\"\n[art]\njpeg_quality = 101\n", "art.jpeg_quality"},
 		{"feat format", "schema = 1\n[library]\nmaster = \"/m\"\n[policy]\nfeatured_in_title = \"feat\"\n", "featured_in_title"},
+		{"cache hours", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\ncache_hours = 0\n", "musicbrainz.cache_hours"},
+		{"refresh hours", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\nrefresh_cache_hours = -1\n", "musicbrainz.refresh_cache_hours"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

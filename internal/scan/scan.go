@@ -45,6 +45,9 @@ type Result struct {
 	// (some CD1/Disc 2-style subdirectories with audio, plus others). They
 	// are reported, not guessed at.
 	Unsupported []string
+	// Deep lists directories holding audio more than one level below a
+	// copying import's PATH, which WalkOne does not look into.
+	Deep []string
 	// Errs are directories that could not be read.
 	Errs []error
 }
@@ -70,7 +73,47 @@ func (r *Result) walk(dir string) {
 		r.Errs = append(r.Errs, err)
 		return
 	}
+	if r.album(dir, audio, other, subdirs) {
+		return
+	}
+	for _, sub := range subdirs {
+		r.walk(filepath.Join(dir, sub))
+	}
+}
 
+// WalkOne finds album directories for a copying import: root itself, or
+// each directory directly inside it. Audio deeper than that is reported
+// in Deep, not imported.
+func WalkOne(root string) *Result {
+	var r Result
+	audio, other, subdirs, err := list(root)
+	if err != nil {
+		r.Errs = append(r.Errs, err)
+		return &r
+	}
+	if r.album(root, audio, other, subdirs) {
+		return &r
+	}
+	for _, sub := range subdirs {
+		dir := filepath.Join(root, sub)
+		audio, other, subsub, err := list(dir)
+		if err != nil {
+			r.Errs = append(r.Errs, err)
+			continue
+		}
+		if r.album(dir, audio, other, subsub) {
+			continue
+		}
+		for _, s := range subsub {
+			r.deep(filepath.Join(dir, s))
+		}
+	}
+	return &r
+}
+
+// album records dir as an album, a multi-disc album, or an unsupported
+// layout, and reports whether it did.
+func (r *Result) album(dir string, audio, other, subdirs []string) bool {
 	if len(audio) > 0 {
 		album := Album{Dir: dir, Other: other}
 		for _, name := range audio {
@@ -80,20 +123,32 @@ func (r *Result) walk(dir string) {
 		for _, sub := range subdirs {
 			r.nested(filepath.Join(dir, sub))
 		}
-		return
+		return true
 	}
-
 	if album, ok := r.multiDisc(dir, other, subdirs); ok {
 		r.Albums = append(r.Albums, album)
-		return
+		return true
 	}
 	if r.partlyDiscs(dir, subdirs) {
 		r.Unsupported = append(r.Unsupported, dir)
+		return true
+	}
+	return false
+}
+
+// deep records the first directory with audio on each branch below dir.
+func (r *Result) deep(dir string) {
+	audio, _, subdirs, err := list(dir)
+	if err != nil {
+		r.Errs = append(r.Errs, err)
 		return
 	}
-
+	if len(audio) > 0 {
+		r.Deep = append(r.Deep, dir)
+		return
+	}
 	for _, sub := range subdirs {
-		r.walk(filepath.Join(dir, sub))
+		r.deep(filepath.Join(dir, sub))
 	}
 }
 

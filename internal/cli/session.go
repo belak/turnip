@@ -12,6 +12,7 @@ import (
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/lock"
+	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/roots"
 )
@@ -134,7 +135,10 @@ func (a *app) openConfig() (*session, error) {
 		cfg:     cfg,
 		cfgPath: path,
 		master:  master,
-		policy:  catalog.Policy{Renderer: r, Art: art.FromConfig(cfg.Art), ReplayGain: cfg.Analysis.ReplayGain},
+		policy: catalog.Policy{
+			Renderer: r, Art: art.FromConfig(cfg.Art), ReplayGain: cfg.Analysis.ReplayGain,
+			Featured: meta.Featured{Move: cfg.Policy.FeaturedArtists, Format: cfg.Policy.FeaturedInTitle},
+		},
 	}, nil
 }
 

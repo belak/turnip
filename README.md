@@ -14,27 +14,40 @@ limited.
 
 ## Status
 
-Build steps 1 to 3 are done. Turnip keeps a catalog in
-`$XDG_DATA_HOME/turnip/turnip.db`, can take in the existing master, keep
-it in line with the config, and pin corrections made in an editor. There
-is no MusicBrainz support yet, so every album is imported as-is from its
-own tags.
+Build steps 1 to 4 are done. Turnip keeps a catalog in
+`$XDG_DATA_HOME/turnip/turnip.db`, matches albums to MusicBrainz, copies
+new rips into the master or takes in the existing master in place, keeps
+it in line with the config, pins corrections made in an editor, and
+refreshes matched albums from MusicBrainz. The MP3 export is next.
 
 ```sh
 turnip doctor --init-root /path/to/master   # mark the master root once
 turnip import --dry-run /path/to/master     # preview the in-place import
 turnip import /path/to/master               # review and import each album
 turnip reconcile                            # arm the config gate
+turnip import ~/rips/kind-of-blue           # match, review, copy in
 turnip edit 'album == "Kind of Blue"'       # pin corrections in $EDITOR
+turnip refresh                              # pick up MusicBrainz edits
 turnip status                               # what to run next
 ```
 
-- `import PATH...` finds uncatalogued album directories inside the master
-  and proposes each one: tag changes (stripping tags outside the registry),
-  renames, ReplayGain measurement with rsgain, the cover, and every
-  sidecar. An approved album is catalogued and its files are rewritten in
-  place. Without MusicBrainz every album needs review, so `--apply` skips
-  them.
+- `import [--release MBID] PATH...` matches each album to a MusicBrainz
+  release: `--release`, then the release ID in its tags, then (for a new
+  rip) a ranked search. The review lists the candidates, every file's
+  disposition (mapped, local track, skipped, sidecar, left behind), and
+  the tag and path changes, then offers Import this album / Edit /
+  Different match / As-is / Skip. Under the master root an album is
+  imported in place, and each field where the files differ from
+  MusicBrainz asks whether to keep the file's value as a pin. Elsewhere
+  the album is built in `<master>/.turnip/staging/`, verified, and
+  published with one rename; the source is never changed, and importing
+  it again is skipped. `--apply` imports only albums matched by a release
+  ID with every file mapped and, in place, nothing that differs.
+- `refresh [QUERY]` fetches matched albums' releases one by one at the
+  MusicBrainz rate limit and shows what changed upstream, offering to
+  unpin pins upstream now agrees with. Apply accepts the new release and
+  writes the files; Skip keeps the old one. A release whose track list
+  changed needs a rematch: `forget`, then import again.
 - `reconcile [QUERY]` makes master files match desired state after a config
   change or an interrupted run. Outside edits are conflicts: pin the file's
   value, overwrite it, or skip the album.
@@ -48,8 +61,9 @@ turnip status                               # what to run next
   their files where they are. `status` then lists their directories as
   uncatalogued. It also runs while the config gate is blocked, so an album
   whose files are lost can be dropped and `reconcile` can finish.
-- `show QUERY [--check]` prints each album's pinned, desired, and file
-  values. `status` summarizes the catalog from cached state.
+- `show QUERY [--check]` prints each album's MusicBrainz, pinned, desired,
+  and file values. `status` summarizes the catalog from cached state.
+  Neither contacts MusicBrainz.
 - `doctor` checks helpers, roots and their markers, NFS options, the lock,
   and the database; `--scan [PATH]` records uncatalogued, missing, and
   changed files; `--init-root ROOT` creates or enrolls a root marker.
@@ -78,6 +92,12 @@ master = "/mnt/amarant/media/Music Lossless"
 Any key the file sets replaces the default. A list replaces the whole
 default list, so setting `[[paths.replace]]` means writing out every
 replace rule you want.
+
+MusicBrainz responses are cached in the database: import reuses them for
+`musicbrainz.cache_hours` (24) and refresh for
+`musicbrainz.refresh_cache_hours` (168); `--no-cache` refetches.
+`policy.featured_artists` (on by default) moves featured artists into the
+title, as beets' ftintitle did.
 
 ## Development
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/db/dbq"
+	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rsgain"
@@ -38,6 +39,12 @@ type Album struct {
 	Assets  []dbq.Asset
 	Pins    []dbq.Pin
 	Edition string
+	// Release is the accepted MusicBrainz snapshot of a matched album, and
+	// ReleaseRow its stored row; both nil for an as-is album.
+	Release    *mb.Release
+	ReleaseRow *dbq.Release
+	// Source is the source directory of a copying import, if any.
+	Source string
 	// PendingCover is a cover an import will create, for planning an album
 	// that is not catalogued yet.
 	PendingCover *PendingCover
@@ -129,7 +136,39 @@ func Load(ctx context.Context, q *dbq.Queries) ([]*Album, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list edition suffixes: %w", err)
 	}
-	return assemble(albums, tracks, assets, imports, pins, analysis, suffixes)
+	out, err := assemble(albums, tracks, assets, imports, pins, analysis, suffixes)
+	if err != nil {
+		return nil, err
+	}
+	releases, err := q.ListReleases(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list releases: %w", err)
+	}
+	sources, err := q.ListImportSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list import sources: %w", err)
+	}
+	byID := map[int64]*Album{}
+	for _, a := range out {
+		byID[a.Row.ID] = a
+	}
+	for _, row := range releases {
+		a := byID[row.AlbumID]
+		if a == nil {
+			continue
+		}
+		r, err := mb.Decode([]byte(row.Data))
+		if err != nil {
+			return nil, fmt.Errorf("album %d snapshot: %w", row.AlbumID, err)
+		}
+		a.Release, a.ReleaseRow = r, &row
+	}
+	for _, row := range sources {
+		if a := byID[row.AlbumID]; a != nil {
+			a.Source = row.Path
+		}
+	}
+	return out, nil
 }
 
 // LoadAlbum reads one album by ID.
@@ -231,6 +270,7 @@ type Policy struct {
 	Renderer   *paths.Renderer
 	Art        art.Policy
 	ReplayGain bool
+	Featured   meta.Featured
 }
 
 // Desired is an album's desired state.
@@ -248,15 +288,27 @@ type Desired struct {
 	PinErrs []error
 }
 
-// Meta computes an album's desired metadata: house policy over the import
-// snapshot, then pins, then derived fields. Pins that no longer apply are
-// returned as errors.
-func Meta(a *Album) (*meta.Album, []error) {
+// Upstream computes an album's metadata before pins: house policy over the
+// accepted MusicBrainz snapshot, or over the import snapshot for an as-is
+// album and for unmatched tracks.
+func (p Policy) Upstream(a *Album) *meta.Album {
 	snaps := make([]meta.TrackTags, len(a.Tracks))
+	ids := make([]string, len(a.Tracks))
 	for i, t := range a.Tracks {
 		snaps[i] = t.Import
+		ids[i] = t.Row.MbReleasetrackid
 	}
-	m := meta.FromTags(snaps)
+	if a.Release != nil {
+		return meta.FromRelease(a.Release, snaps, ids, p.Featured)
+	}
+	return meta.FromTags(snaps)
+}
+
+// Meta computes an album's desired metadata: house policy over the
+// accepted snapshot, then pins, then derived fields. Pins that no longer
+// apply are returned as errors.
+func (p Policy) Meta(a *Album) (*meta.Album, []error) {
+	m := p.Upstream(a)
 	trackIndex := map[int64]int{}
 	for i, t := range a.Tracks {
 		trackIndex[t.Row.ID] = i
@@ -280,7 +332,7 @@ func Meta(a *Album) (*meta.Album, []error) {
 // Desired computes an album's desired metadata, paths, and tags. The
 // embedded cover is not included; it depends on the cover file.
 func (p Policy) Desired(a *Album) *Desired {
-	m, pinErrs := Meta(a)
+	m, pinErrs := p.Meta(a)
 	d := &Desired{Meta: m, PinErrs: pinErrs}
 
 	d.Paths = p.Renderer.Album(m, a.Edition, MasterExt)
@@ -330,7 +382,7 @@ func (a *Album) AssetPath(asset dbq.Asset, dir string, trackPaths []string) stri
 	switch asset.Kind {
 	case Paired:
 		for i, t := range a.Tracks {
-			if t.Row.ID == asset.TrackID.Int64 && trackPaths[i] != "" {
+			if t.Row.ID == asset.TrackID.Int64 && i < len(trackPaths) && trackPaths[i] != "" {
 				p := trackPaths[i]
 				return strings.TrimSuffix(p, filepath.Ext(p)) + strings.ToLower(filepath.Ext(asset.Name))
 			}

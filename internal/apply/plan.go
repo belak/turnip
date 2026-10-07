@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
@@ -54,10 +55,20 @@ type Plan struct {
 	// Unpins are pins to remove, by album, track, and field, committed
 	// with Pins.
 	Unpins []dbq.Pin
+	// Release, when set, is a fetched MusicBrainz release that becomes
+	// the album's accepted snapshot, committed with Pins.
+	Release *ReleaseUpdate
 	// Blockers skip the album; each names the reason.
 	Blockers []string
 	// Notes are informational lines for the proposal.
 	Notes []string
+}
+
+// ReleaseUpdate is a release snapshot to accept.
+type ReleaseUpdate struct {
+	MBID      string
+	Data      []byte
+	FetchedAt time.Time
 }
 
 // TrackPlan is one track's work.
@@ -207,25 +218,34 @@ func (pl *Planner) Plan(ctx context.Context, a *catalog.Album, approved map[int6
 }
 
 // checkRequired blocks an album missing a required field: album,
-// albumartist, or a track's title or number. Filename hints that could
-// fill them come with MusicBrainz matching.
+// albumartist, or a track's title or number.
 func checkRequired(p *Plan) {
-	m := p.Desired.Meta
+	names := make([]string, len(p.Album.Tracks))
+	for i, t := range p.Album.Tracks {
+		names[i] = t.Row.Path
+	}
+	p.Blockers = append(p.Blockers, Required(p.Desired.Meta, names)...)
+}
+
+// Required lists the required fields an album's desired metadata lacks,
+// naming each track by names[i].
+func Required(m *meta.Album, names []string) []string {
+	var out []string
 	if m.Album == "" {
-		p.block("no album title (ALBUM); tag it before importing")
+		out = append(out, "no album title (ALBUM); tag it before importing")
 	}
 	if m.AlbumArtist == "" {
-		p.block("no album artist (ALBUMARTIST); tag it before importing")
+		out = append(out, "no album artist (ALBUMARTIST); tag it before importing")
 	}
 	for i, t := range m.Tracks {
-		path := p.Album.Tracks[i].Row.Path
 		if t.Title == "" {
-			p.block("%s: no title (TITLE)", path)
+			out = append(out, fmt.Sprintf("%s: no title (TITLE)", names[i]))
 		}
 		if t.Number == 0 {
-			p.block("%s: no track number (TRACKNUMBER)", path)
+			out = append(out, fmt.Sprintf("%s: no track number (TRACKNUMBER)", names[i]))
 		}
 	}
+	return out
 }
 
 func (pl *Planner) planCover(p *Plan) {
@@ -444,17 +464,27 @@ func (pl *Planner) checkCues(p *Plan) {
 			continue
 		}
 		for _, ref := range CueFiles(data) {
-			ref = filepath.Clean(strings.ReplaceAll(ref, `\`, "/"))
-			if desired[filepath.Join(filepath.Dir(a.To), ref)] {
-				continue
+			if note := CueNote(a.Name, ref, a.From, a.To, desired, current); note != "" {
+				p.Notes = append(p.Notes, note)
 			}
-			why := "does not match any track"
-			if current[filepath.Join(filepath.Dir(a.From), ref)] {
-				why = "will no longer match its track after the renames"
-			}
-			p.Notes = append(p.Notes, fmt.Sprintf("cue %s: FILE %q %s (cue sheets are not rewritten)", a.Name, ref, why))
 		}
 	}
+}
+
+// CueNote reports a cue FILE reference that will not match a track: ref
+// is resolved from the cue's desired location to and checked against the
+// desired track paths, and against the current ones from its location
+// from to word the note.
+func CueNote(name, ref, from, to string, desired, current map[string]bool) string {
+	ref = filepath.Clean(strings.ReplaceAll(ref, `\`, "/"))
+	if desired[filepath.Join(filepath.Dir(to), ref)] {
+		return ""
+	}
+	why := "does not match any track"
+	if current[filepath.Join(filepath.Dir(from), ref)] {
+		why = "will no longer match its track after the renames"
+	}
+	return fmt.Sprintf("cue %s: FILE %q %s (cue sheets are not rewritten)", name, ref, why)
 }
 
 // CueFiles returns the FILE references of a cue sheet, in order.
