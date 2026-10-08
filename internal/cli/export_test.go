@@ -699,15 +699,18 @@ func TestExportScan(t *testing.T) {
 
 	// A scan of the profile alone replaces only its findings; an
 	// incomplete one records nothing as missing.
-	locked := filepath.Join(e.mp3, "Locked")
-	assert.NoError(t, os.Mkdir(locked, 0o000))
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
-	code, stdout, _ = e.cmd(t, "doctor", "--scan", e.mp3)
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stdout, "incomplete")
-	assert.NotContains(t, stdout, "missing: mp3")
-	_, status, _ = e.cmd(t, "status")
-	assert.NotContains(t, status, "missing: mp3")
+	// Root reads anything, so CI containers running as root skip this part.
+	if os.Geteuid() != 0 {
+		locked := filepath.Join(e.mp3, "Locked")
+		assert.NoError(t, os.Mkdir(locked, 0o000))
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		code, stdout, _ = e.cmd(t, "doctor", "--scan", e.mp3)
+		assert.Equal(t, exitFailure, code)
+		assert.Contains(t, stdout, "incomplete")
+		assert.NotContains(t, stdout, "missing: mp3")
+		_, status, _ = e.cmd(t, "status")
+		assert.NotContains(t, status, "missing: mp3")
+	}
 
 	out := e.export(t, exitOK, "--apply")
 	assert.Contains(t, out, "missing; recreating")

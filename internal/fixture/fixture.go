@@ -85,7 +85,7 @@ func (f FLAC) Write(t *testing.T, path string) {
 	args := []string{
 		"--silent", "--force", "--force-raw-format", "--endian=little", "--sign=signed",
 		"--channels=" + strconv.Itoa(channels), "--bps=" + strconv.Itoa(depth), "--sample-rate=" + strconv.Itoa(rate),
-		"-o", path,
+		"--no-utf8-convert", "-o", path,
 	}
 	for _, kv := range f.Tags {
 		args = append(args, "-T", kv[0]+"="+kv[1])
