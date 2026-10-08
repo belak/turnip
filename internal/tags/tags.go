@@ -147,3 +147,39 @@ func Write(path string, tags map[string][]string, front []byte, frontIndex int) 
 	}
 	return nil
 }
+
+// ReadAudio reads only a file's stream format.
+func ReadAudio(path string) (Audio, error) {
+	props, err := taglib.ReadProperties(path)
+	if err != nil {
+		return Audio{}, fmt.Errorf("read properties from %s: %w", path, err)
+	}
+	return Audio{
+		Format: props.Format, Length: props.Length, SampleRate: int(props.SampleRate),
+		BitDepth: int(props.BitDepth), Channels: int(props.Channels),
+	}, nil
+}
+
+// WriteOutput replaces every tag and picture in a derived output file:
+// tags become exactly tags, and the only picture is front (a JPEG) as the
+// front cover, or none when front is nil.
+func WriteOutput(path string, tags map[string][]string, front []byte) error {
+	if err := taglib.WriteTags(path, tags, taglib.Clear); err != nil {
+		return fmt.Errorf("write tags to %s: %w", path, err)
+	}
+	props, err := taglib.ReadProperties(path)
+	if err != nil {
+		return fmt.Errorf("read properties from %s: %w", path, err)
+	}
+	for i := len(props.Images) - 1; i >= 0; i-- {
+		if err := taglib.WriteImageOptions(path, nil, i, "", "", ""); err != nil {
+			return fmt.Errorf("remove picture from %s: %w", path, err)
+		}
+	}
+	if front != nil {
+		if err := taglib.WriteImageOptions(path, front, 0, FrontCoverType, "", "image/jpeg"); err != nil {
+			return fmt.Errorf("write cover to %s: %w", path, err)
+		}
+	}
+	return nil
+}

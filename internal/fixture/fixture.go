@@ -20,9 +20,12 @@ import (
 type FLAC struct {
 	// Tags are Vorbis comments, written in order. A key may repeat.
 	Tags [][2]string
-	// SampleRate defaults to 44100 and BitDepth to 16.
+	// SampleRate defaults to 44100, BitDepth to 16, and Channels to 2.
 	SampleRate int
 	BitDepth   int
+	Channels   int
+	// Frames is the length in sample frames, default 0.4 seconds.
+	Frames int
 	// CoverWidth, when non-zero, embeds a square front-cover JPEG.
 	CoverWidth int
 	// Pictures are embedded after the cover, in order.
@@ -66,6 +69,14 @@ func (f FLAC) Write(t *testing.T, path string) {
 	if depth == 0 {
 		depth = 16
 	}
+	channels := f.Channels
+	if channels == 0 {
+		channels = 2
+	}
+	frames := f.Frames
+	if frames == 0 {
+		frames = rate * 4 / 10
+	}
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
@@ -73,7 +84,7 @@ func (f FLAC) Write(t *testing.T, path string) {
 
 	args := []string{
 		"--silent", "--force", "--force-raw-format", "--endian=little", "--sign=signed",
-		"--channels=2", "--bps=" + strconv.Itoa(depth), "--sample-rate=" + strconv.Itoa(rate),
+		"--channels=" + strconv.Itoa(channels), "--bps=" + strconv.Itoa(depth), "--sample-rate=" + strconv.Itoa(rate),
 		"-o", path,
 	}
 	for _, kv := range f.Tags {
@@ -98,7 +109,7 @@ func (f FLAC) Write(t *testing.T, path string) {
 		tone = 440
 	}
 	cmd := exec.Command("flac", args...)
-	pcm := sine(rate, depth, tone)
+	pcm := sine(rate, depth, channels, frames, tone)
 	if f.Silent {
 		pcm = make([]byte, len(pcm))
 	}
@@ -172,18 +183,17 @@ func gradient(width, height int) image.Image {
 	return img
 }
 
-// sine returns 0.4 seconds of interleaved little-endian stereo PCM, long
-// enough for rsgain to measure.
-func sine(rate, depth, tone int) []byte {
-	frames := rate * 4 / 10
+// sine returns frames sample frames of interleaved little-endian PCM. The
+// default 0.4 seconds is long enough for rsgain to measure.
+func sine(rate, depth, channels, frames, tone int) []byte {
 	amp := float64(int(1)<<(depth-1)-1) / 4
 	bytesPer := depth / 8
-	buf := make([]byte, 0, frames*2*bytesPer)
+	buf := make([]byte, 0, frames*channels*bytesPer)
 	var sample [4]byte
 	for i := range frames {
 		v := int32(amp * math.Sin(2*math.Pi*float64(tone)*float64(i)/float64(rate)))
 		binary.LittleEndian.PutUint32(sample[:], uint32(v))
-		for range 2 {
+		for range channels {
 			buf = append(buf, sample[:bytesPer]...)
 		}
 	}

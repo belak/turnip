@@ -15,6 +15,10 @@ type env struct {
 	dir    string
 	master string
 	config string
+	// mp3, when set, is the root of an mp3 profile written into every
+	// config, with profileExtra in its table.
+	mp3          string
+	profileExtra string
 }
 
 // newEnv makes a master root and a config pointing at it, with the
@@ -33,6 +37,9 @@ func newEnv(t *testing.T) *env {
 func (e *env) writeConfig(t *testing.T, extra string) {
 	t.Helper()
 	doc := "schema = 1\n[library]\nmaster = \"" + e.master + "\"\n" + extra
+	if e.mp3 != "" {
+		doc += "\n[profiles.mp3]\nroot = \"" + e.mp3 + "\"\n" + e.profileExtra
+	}
 	assert.NoError(t, os.WriteFile(e.config, []byte(doc), 0o644))
 }
 

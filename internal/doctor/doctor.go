@@ -10,32 +10,22 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
-	"time"
 
 	_ "github.com/ncruces/go-sqlite3/driver" // registers the sqlite3 driver
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/db/dbq"
+	"github.com/belak/turnip/internal/helper"
 	"github.com/belak/turnip/internal/lock"
 	"github.com/belak/turnip/internal/roots"
 )
 
 // Helpers are the executables Turnip runs, in check order.
 var Helpers = []string{"flac", "lame", "rsgain"}
-
-// helperTimeout bounds each helper's --version run.
-const helperTimeout = 10 * time.Second
-
-var (
-	ansi        = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	versionLike = regexp.MustCompile(`\d+(\.\d+)+`)
-)
 
 // Status is a check outcome.
 type Status uint8
@@ -69,27 +59,17 @@ type Check struct {
 // Helper finds a helper on PATH and reads its version.
 func Helper(ctx context.Context, name string) Check {
 	c := Check{Kind: "helper", Name: name}
-	path, err := exec.LookPath(name)
-	if err != nil {
+	path, version, err := helper.Version(ctx, name)
+	switch {
+	case path == "":
 		c.Status = Fail
 		c.Detail = "not found on PATH"
-		return c
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, helperTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "--version").CombinedOutput()
-	if err != nil {
+	case err != nil:
 		c.Status = Fail
-		c.Detail = fmt.Sprintf("%s --version: %v", path, err)
-		return c
+		c.Detail = err.Error()
+	default:
+		c.Detail = fmt.Sprintf("%s %s", version, path)
 	}
-
-	version := versionLike.FindString(ansi.ReplaceAllString(string(out), ""))
-	if version == "" {
-		version = "unknown version"
-	}
-	c.Detail = fmt.Sprintf("%s %s", version, path)
 	return c
 }
 

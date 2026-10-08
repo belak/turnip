@@ -27,6 +27,12 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
   master-policy hash
 - `internal/apply` - plans and executes master file changes under the file
   safety rules, recording each operation as it completes
+- `internal/export` - plans and executes a profile's outputs: encode,
+  retag, move, cover.jpg, output ReplayGain, ownership transfer, prune
+- `internal/encode` - the fixed probe, format gate, decode, encode stages,
+  encode keys, WAV reading, and the decoded-duration check
+- `internal/mp3` - the MPEG frame hash that proves a retag kept the audio
+- `internal/helper` - helper lookup and versions
 - `internal/importer` - import discovery, match choices and proposals,
   in-place commit, and copying import through staging (`copy.go`)
 - `internal/mb` - MusicBrainz client, rate limiter, cache interface, and
@@ -60,8 +66,8 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`.
 - No cgo, no ORM, no Cobra. The stack is ff/v4, go-toml/v2, expr-lang/expr,
   ncruces/go-sqlite3, sqlc, `github.com/belak/x/migrate`, and
   `go.senan.xyz/taglib`.
-- Test audio is generated in tests with `flac`, never copied from the real
-  library. MusicBrainz tests use responses in the service's JSON format:
+- Test audio is generated in tests with `flac` (and MP3s with `lame`),
+  never copied from the real library. MusicBrainz tests use responses in the service's JSON format:
   `internal/mb/testdata/release.json`, and a local fake server in
   `internal/cli/mbfake_test.go`. Every CLI test points at a fake or dead
   URL, so none reaches the real service. The one checked-in

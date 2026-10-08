@@ -117,6 +117,9 @@ type albumOpts struct {
 	drop  []string
 	// trackExtra adds tags to track i (from 1), after extra.
 	trackExtra func(i int) []string
+	// format sets track i's sample rate and bit depth, default 44.1 kHz
+	// and 16-bit.
+	format func(i int) (rate, depth int)
 }
 
 // album writes a generated album under the master at rel and returns the
@@ -188,7 +191,11 @@ func (e *env) albumAt(t *testing.T, base, rel string, o albumOpts) []string {
 		if o.names != nil {
 			path = filepath.Join(dir, o.names[i-1])
 		}
-		fixture.FLAC{Tags: fixture.Tags(kv...), CoverWidth: o.cover, Tone: o.tone + 37*i}.Write(t, filepath.Join(base, path))
+		f := fixture.FLAC{Tags: fixture.Tags(kv...), CoverWidth: o.cover, Tone: o.tone + 37*i}
+		if o.format != nil {
+			f.SampleRate, f.BitDepth = o.format(i)
+		}
+		f.Write(t, filepath.Join(base, path))
 		out = append(out, path)
 	}
 	if o.sidecars {

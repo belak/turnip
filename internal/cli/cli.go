@@ -131,6 +131,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 			a.editCommand(rootFlags),
 			a.refreshCommand(rootFlags),
 			a.reconcileCommand(rootFlags),
+			a.exportCommand(rootFlags),
 			a.forgetCommand(rootFlags),
 			a.showCommand(rootFlags),
 			a.statusCommand(rootFlags),

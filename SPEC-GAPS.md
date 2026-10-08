@@ -169,8 +169,8 @@ uncatalogued directories from the last `doctor --scan`. Decided with
 Kaleb: `forget` drops scan findings for the forgotten files and records
 an uncatalogued finding for each album directory, so `status` lists them
 at once; the next scan replaces them. After an interrupted move leaves
-an album's tracks in two directories, each gets a finding. There is no `outputs` table until
-step 5, which must keep ownership rows when an album is forgotten.
+an album's tracks in two directories, each gets a finding. Its MP3 outputs keep their ownership rows (see
+step 5).
 
 **Edit document details** (edit). Choices that follow from the spec but
 are not spelled out there:
@@ -344,6 +344,105 @@ track maps to (empty for a local track), with the recording ID taken from
 the snapshot; and `mb_cache` the raw responses with their fetch time. All
 but the cache go with their album when it is forgotten.
 
+## Step 5 (export)
+
+**Encode duration tolerance** (File safety, Test matrix). The trial on
+generated fixtures (16- and 24-bit, 44.1 and 48 kHz, lengths of one
+sample, around MP3 frame boundaries, and several seconds) found that
+`lame --decode` returns exactly the source's sample count, because it
+trims the encoder delay and padding recorded in the LAME header.
+Decided with Kaleb: the encode check requires the exact count. **Still
+open:** the spec also asks for real CD rips, which needs access to the
+real library or approved material; until then the tolerance rests on
+generated audio only.
+
+**MP3 tags** (Field registry). The fidelity trial found every registry
+tag, including multi-valued MusicBrainz IDs, multi-line lyrics, totals,
+and ReplayGain, survives TagLib's ID3v2.4 writer and reads back exactly.
+TagLib also writes an ID3v1 copy; the frame hash excludes it. An output's
+only picture is the front cover.
+
+**Claimed paths** (File safety, export). Decided with Kaleb: when a live
+track or album has no output of its own and its desired path holds a
+forgotten item's output, the row moves to it before anything else, so it
+is retagged, moved, or kept rather than pruned and encoded again. When the
+live item already owns another output, the album is blocked naming the
+path, and the forgotten output is neither pruned nor taken over.
+
+**Forgotten outputs in a destination directory** (File safety). Decided
+with Kaleb: they do not block an album moving into the directory when the
+same run may prune them (interactive approval or `--apply --prune`);
+prunes run before albums. Under `--apply` without `--prune`, they block
+it. A directory the album already lives in is not checked, as for the
+master.
+
+**Master cover changed outside Turnip** (export, Art). Decided with
+Kaleb: export uses only catalog state, so an album whose master cover is
+missing or no longer has the recorded content is skipped with "run turnip
+reconcile", which adopts it. The check rehashes the cover only when its
+stat changed, even when the outputs are otherwise current.
+
+**Missing helpers** (Gates). Export plans first, then skips with a reason
+(exit 1) only the albums whose work needs a missing helper: `flac` and
+`lame` for encodes, `rsgain` for measuring. Retags, moves, and prunes need
+none. A missing helper's version is left out of the encode-key comparison,
+since that encode could not run anyway.
+
+**Operation choice** (export). A changed output whose MPEG frames still
+hash as recorded, and whose encode key is current, is retagged; otherwise
+it is encoded again. Both are
+reported as modified outside Turnip. An output that needs new content and
+a new path is replaced in place, then moved, as master files are. New
+outputs are published after the moves, so one never waits on a path
+another is leaving.
+
+**Pending outputs** (Interruption). Every content write marks its row
+pending, with the hash it will publish, just before the rename, and
+applied after. A rerun that finds the expected content records it; one
+that finds the old content redoes the write. The row also keeps the hash
+of the owned content being replaced, empty for a new output, so a
+different file at a new output's path, which Turnip never wrote, blocks
+the album instead of being replaced. A pending row of a forgotten item
+whose file is not Turnip's, checked when planning and again right before
+deleting, is dropped and the file left, unowned.
+
+**Output ReplayGain** (export, Analysis). Stored per track and profile
+with an album key naming the album's tracks and their encode keys. It is
+measured when a track has no measurement with the current settings and
+album key, or any track is encoded in the run. Encodes are staged first,
+then measured together with the album's existing outputs, then the
+results commit before any output is written.
+
+**Cover output** (Art). `cover.jpg` is the master cover through the
+embedded-art transform at the profile's `art_max` and `[art]
+jpeg_quality`. Its art key is the master cover's hash and those settings;
+the image is only computed when that key changes or the image is needed
+for writing. `status --art` lists albums without master art, which also
+have none in exports.
+
+**Formats** (encode stages). Each track's sample rate, depth, and
+channels are cached in the catalog when imported, and probed and cached
+by export for tracks catalogued earlier, even in preview. Export also
+checks that the decoded audio's MD5 equals the catalog's audio identity
+before encoding.
+
+**Status and scans** (status, doctor). `status` plans each profile from
+the catalog alone, running no helper: outputs out of date (an
+approximation when the cover output is out of date, and blind to helper
+upgrades, which export catches), pending rows, albums the format gate
+skips or that are blocked, and prunes. `doctor --scan` also walks every initialized
+profile root, or the root holding PATH: files no output owns are
+uncatalogued, applied outputs missing or with changed content are
+reported, and a changed stat over unchanged content is refreshed. Each
+scan replaces the findings of the roots it walked; a profile root the
+catalog knows that fails its root check makes the scan incomplete. A PATH
+inside a root's `.turnip/` is refused.
+
+**Schema** (State). `outputs` holds one row per owned file and profile,
+with its item set to NULL when the item is forgotten, `output_analysis`
+the gain measured on outputs, `tracks` the cached audio format, and
+`scan_findings` the root of each finding.
+
 ## Open
 
 **External versus embedded art, JPEG versus PNG** (Art). Kaleb is not sure
@@ -378,15 +477,26 @@ keeps the existing directory's case; the catalog records the desired
 spelling, which resolves to the same directory. Case-sensitive filesystems
 (freya's NFS share) are unaffected.
 
-**`doctor --scan` scope** (doctor). Step 2 scans the master only. Profile
-roots have no owned outputs until export (step 5).
-
 **Folded names on case-insensitive filesystems** (Path expression
 environment). Each destination component is compared after case and
 Unicode folding with what is already in its directory. macOS's APFS folds
 much of that itself (it treats `Straße` and `Strasse` as one name), so
 there the exact-path check fires first; the folded check matters on
 case-sensitive filesystems such as freya's NFS share.
+
+**Catalog backup inside the master** (State, potential follow-up). The
+catalog lives only on freya's local disk, so losing it loses pins and
+accepted snapshots, and the spec relies on a manual `VACUUM INTO` backup.
+Making the tree authoritative instead (a catalog under
+`<master>/.turnip/`, with the local database as a cache) was considered
+and set aside: SQLite's locking and WAL mode are unreliable over NFS, state
+that spans the master and profile trees would need commits across two
+files, and two copies bring back the drift problems the single store
+avoids. A smaller option for the research notes: after each writing
+command that completes, snapshot the live database with `VACUUM INTO
+'<master>/.turnip/catalog-backup.db'`, so the NAS backup covers it and
+recovery is copying it back. The live database stays authoritative, and
+the master's `.turnip/` is already skipped by every walk.
 
 ## Adopted by the spec
 

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/peterbourgon/ff/v4"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/db/dbq"
+	"github.com/belak/turnip/internal/export"
 	"github.com/belak/turnip/internal/mb"
 )
 
@@ -214,7 +217,10 @@ func (a *app) status(ctx context.Context, listArt bool) error {
 		fmt.Fprintf(out, "pins: %d pin(s) match the upstream value; unpin them with turnip edit\n", agreeing)
 	}
 	if len(noArt) > 0 {
-		fmt.Fprintf(out, "art: %d album(s) without cover art; list them: turnip status --art\n", len(noArt))
+		fmt.Fprintf(out, "art: %d album(s) without cover art, in the master or exports; list them: turnip status --art\n", len(noArt))
+	}
+	if err := a.statusProfiles(ctx, s, roots, albums); err != nil {
+		return err
 	}
 	if err := a.statusScan(ctx, s); err != nil {
 		return err
@@ -268,6 +274,81 @@ func agreeingPins(pol catalog.Policy, al *catalog.Album) []dbq.Pin {
 	return out
 }
 
+// statusProfiles summarizes each profile from cached state: outputs out
+// of date or pending, albums the format gate skips or that are blocked,
+// and outputs of forgotten albums to prune.
+func (a *app) statusProfiles(ctx context.Context, s *session, known []dbq.Root, albums []*catalog.Album) error {
+	out := a.stdout
+	for _, name := range slices.Sorted(maps.Keys(s.cfg.Profiles)) {
+		kind := config.ProfileKind(name)
+		if !slices.ContainsFunc(known, func(r dbq.Root) bool { return r.Kind == kind }) {
+			fmt.Fprintf(out, "profile %s: root not initialized; run: turnip doctor --init-root %q\n", name, s.cfg.Profiles[name].Root)
+			continue
+		}
+		pl, err := s.profilePlanner(ctx, name, true)
+		if err != nil {
+			return err
+		}
+		outputs, err := s.db.Q.ListOutputs(ctx, name)
+		if err != nil {
+			return failureErr(err)
+		}
+		analysis, err := s.db.Q.ListOutputAnalysis(ctx, name)
+		if err != nil {
+			return failureErr(err)
+		}
+		plan := pl.Plan(albums, outputs, analysis)
+		var stale, staleAlbums, unsupported, blocked, pending int
+		for _, o := range outputs {
+			if o.State == export.Pending {
+				pending++
+			}
+		}
+		for _, p := range plan.Albums {
+			switch {
+			case p.Skip != "":
+				unsupported++
+				continue
+			case p.Blocked():
+				blocked++
+				continue
+			}
+			n := 0
+			for _, t := range p.Tracks {
+				if t.Encode || t.Retag || t.Move() {
+					n++
+				}
+			}
+			if c := p.Cover; c != nil && (c.Write || c.Move()) {
+				n++
+			}
+			if n > 0 || p.Measure {
+				stale += n
+				staleAlbums++
+			}
+		}
+		if staleAlbums > 0 {
+			fmt.Fprintf(out, "profile %s: %d output(s) out of date in %d album(s), %d pending; run: turnip export %s\n",
+				name, stale, staleAlbums, pending, name)
+		}
+		if unsupported > 0 {
+			fmt.Fprintf(out, "profile %s: %d album(s) skipped by the format gate (audio the encoder does not take); see turnip export --dry-run %s\n",
+				name, unsupported, name)
+		}
+		if blocked > 0 {
+			fmt.Fprintf(out, "profile %s: %d album(s) blocked; see turnip export --dry-run %s\n", name, blocked, name)
+		}
+		if n := len(plan.Prunes); n > 0 {
+			fmt.Fprintf(out, "profile %s: %d output(s) of forgotten albums to prune; run: turnip export %s (interactively, or with --apply --prune)\n",
+				name, n, name)
+		}
+		if staleAlbums == 0 && unsupported == 0 && blocked == 0 && len(plan.Prunes) == 0 {
+			fmt.Fprintf(out, "profile %s: up to date\n", name)
+		}
+	}
+	return nil
+}
+
 func (a *app) statusScan(ctx context.Context, s *session) error {
 	at, ok, err := db.Setting(ctx, s.db.Q, db.SettingScanAt)
 	if err != nil {
@@ -285,9 +366,13 @@ func (a *app) statusScan(ctx context.Context, s *session) error {
 	if !ok {
 		fmt.Fprintln(a.stdout, "scan: never run; run: turnip doctor --scan")
 	}
-	counts := map[string]int{}
+	counts, profile := map[string]int{}, map[string]int{}
 	for _, f := range findings {
-		counts[f.Kind]++
+		if f.Root == config.MasterKind {
+			counts[f.Kind]++
+		} else {
+			profile[f.Kind]++
+		}
 	}
 	if ok {
 		state := "complete"
@@ -305,8 +390,18 @@ func (a *app) statusScan(ctx context.Context, s *session) error {
 	if n := counts["changed"]; n > 0 {
 		fmt.Fprintf(a.stdout, "  %d file(s) changed outside Turnip; run: turnip reconcile\n", n)
 	}
+	if n := profile["uncatalogued"]; n > 0 {
+		fmt.Fprintf(a.stdout, "  %d file(s) in profile roots that Turnip does not own; it never deletes them\n", n)
+	}
+	if n := profile["missing"] + profile["changed"]; n > 0 {
+		fmt.Fprintf(a.stdout, "  %d owned output(s) missing or changed; run: turnip export PROFILE\n", n)
+	}
 	for _, f := range findings {
-		fmt.Fprintf(a.stdout, "  %s: %s%s\n", f.Kind, f.Path, suffix(f.Detail))
+		where := ""
+		if f.Root != config.MasterKind {
+			where = strings.TrimPrefix(f.Root, "profile:") + ": "
+		}
+		fmt.Fprintf(a.stdout, "  %s: %s%s%s\n", f.Kind, where, f.Path, suffix(f.Detail))
 	}
 	return nil
 }

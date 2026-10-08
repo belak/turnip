@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/peterbourgon/ff/v4"
@@ -14,13 +17,14 @@ import (
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/doctor"
+	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/lock"
 	"github.com/belak/turnip/internal/roots"
 )
 
 func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("doctor").SetParent(parent)
-	scanFlag := flags.Bool(0, "scan", "walk the master (or PATH inside it) and record what changed")
+	scanFlag := flags.Bool(0, "scan", "walk the roots (or PATH inside one) and record what changed")
 	initRoot := flags.String(0, "init-root", "", "create or enroll the root marker of the configured root at `ROOT`")
 	return &ff.Command{
 		Name:      "doctor",
@@ -31,10 +35,11 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 			"has a marker the catalog knows; NFS attribute-cache options; who holds\n" +
 			"the writer lock; and the database's integrity and schema. Failed\n" +
 			"root checks are reported rather than refusing to run.\n\n" +
-			"--scan walks the master root, or PATH inside it, refreshes cached\n" +
-			"observations, and records uncatalogued, missing, and changed files\n" +
-			"for status. It never imports, retags, or deletes. An incomplete scan\n" +
-			"records nothing as missing.\n\n" +
+			"--scan walks the master and each initialized profile root, or PATH\n" +
+			"inside one, refreshes cached observations, and records uncatalogued\n" +
+			"(in a profile, not owned by Turnip), missing, and changed files for\n" +
+			"status. It never imports, retags, encodes, or deletes. An incomplete\n" +
+			"scan records nothing as missing.\n\n" +
 			"--init-root writes <ROOT>/.turnip/root.toml with a new root ID, or\n" +
 			"enrolls an existing marker into a catalog that has no root of that\n" +
 			"kind. ROOT must be a configured root. It refuses a second root of the\n" +
@@ -180,6 +185,13 @@ func resolveDir(path string) (string, error) {
 	return real, nil
 }
 
+// scanTarget is one root a scan walks.
+type scanTarget struct {
+	kind, name string
+	root       fsafe.Root
+	scope      string
+}
+
 func (a *app) doctorScan(ctx context.Context, path string) error {
 	s, err := a.openConfig()
 	if err != nil {
@@ -192,38 +204,91 @@ func (a *app) doctorScan(ctx context.Context, path string) error {
 	defer func() { _ = l.Release() }()
 	defer d.Close()
 
-	if err := roots.Check(ctx, d.Q, config.MasterKind, s.master.Path); err != nil {
-		return failureErr(fmt.Errorf("not scanning: %w", err))
-	}
-	scope := s.master.Path
-	if path != "" {
-		if scope, err = resolveDir(path); err != nil {
+	targets := []scanTarget{{kind: config.MasterKind, root: s.master, scope: s.master.Path}}
+	for _, name := range slices.Sorted(maps.Keys(s.cfg.Profiles)) {
+		root, err := fsafe.NewRoot(s.cfg.Profiles[name].Root)
+		if err != nil {
 			return usageErr(err)
 		}
-		if _, inside := s.master.Rel(scope); !inside && scope != s.master.Path {
-			return usageErr(fmt.Errorf("%s is outside the master root", path))
+		targets = append(targets, scanTarget{kind: config.ProfileKind(name), name: name, root: root, scope: root.Path})
+	}
+	if path != "" {
+		scope, err := resolveDir(path)
+		if err != nil {
+			return usageErr(err)
 		}
+		var picked []scanTarget
+		for _, t := range targets {
+			rel, inside := t.root.Rel(scope)
+			if inside && (rel == roots.StateDir || strings.HasPrefix(rel, roots.StateDir+string(filepath.Separator))) {
+				return usageErr(fmt.Errorf("%s is inside %s, which scans skip", path, roots.StateDir))
+			}
+			if inside || scope == t.root.Path {
+				t.scope = scope
+				picked = append(picked, t)
+			}
+		}
+		if len(picked) == 0 {
+			return usageErr(fmt.Errorf("%s is outside the master and profile roots", path))
+		}
+		targets = picked
 	}
 
-	res, err := doctor.Scan(ctx, d, s.master, scope)
+	known, err := d.Q.ListRoots(ctx)
 	if err != nil {
 		return failureErr(err)
 	}
-	for _, e := range res.Errs {
-		a.warn("%v", e)
-	}
+	results := map[string]*doctor.ScanResult{}
+	total := 0
 	counts := map[string]int{}
-	for _, f := range res.Findings {
-		counts[f.Kind]++
-		fmt.Fprintf(a.stdout, "%s: %s%s\n", f.Kind, f.Path, suffix(f.Detail))
+	complete := true
+	for _, t := range targets {
+		if err := roots.Check(ctx, d.Q, t.kind, t.root.Path); err != nil {
+			if t.kind == config.MasterKind || path != "" {
+				return failureErr(fmt.Errorf("not scanning: %w", err))
+			}
+			a.warn("not scanning profile %s: %v", t.name, err)
+			// A profile the catalog knows was left out, so the scan is
+			// incomplete; one never initialized holds no outputs.
+			if slices.ContainsFunc(known, func(r dbq.Root) bool { return r.Kind == t.kind }) {
+				complete = false
+			}
+			continue
+		}
+		var res *doctor.ScanResult
+		if t.kind == config.MasterKind {
+			res, err = doctor.Scan(ctx, d, t.root, t.scope)
+		} else {
+			res, err = doctor.ScanProfile(ctx, d, t.name, t.root, t.scope)
+		}
+		if err != nil {
+			return failureErr(err)
+		}
+		results[t.kind] = res
+		for _, e := range res.Errs {
+			a.warn("%v", e)
+		}
+		prefix := ""
+		if t.kind != config.MasterKind {
+			prefix = t.name + ": "
+		}
+		for _, f := range res.Findings {
+			counts[f.Kind]++
+			fmt.Fprintf(a.stdout, "%s: %s%s%s\n", f.Kind, prefix, f.Path, suffix(f.Detail))
+		}
+		total += res.Files
+		complete = complete && res.Complete
+	}
+	if err := doctor.Record(ctx, d, results, complete); err != nil {
+		return failureErr(err)
 	}
 	state := "complete"
-	if !res.Complete {
+	if !complete {
 		state = "incomplete; nothing recorded as missing"
 	}
 	fmt.Fprintf(a.stdout, "scanned %d catalogued file(s) (%s): %d uncatalogued, %d missing, %d changed\n",
-		res.Files, state, counts["uncatalogued"], counts["missing"], counts["changed"])
-	if !res.Complete {
+		total, state, counts["uncatalogued"], counts["missing"], counts["changed"])
+	if !complete {
 		return failureErr(errPartial)
 	}
 	return nil

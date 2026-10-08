@@ -13,6 +13,7 @@ import (
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/catalog"
+	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/query"
 )
@@ -132,7 +133,7 @@ func forgetAlbums(ctx context.Context, s *session, albums []*catalog.Album) erro
 				files[as.Path] = true
 			}
 			for _, f := range findings {
-				if files[f.Path] {
+				if f.Root == config.MasterKind && files[f.Path] {
 					if err := q.DeleteScanFinding(ctx, f.ID); err != nil {
 						return fmt.Errorf("drop scan finding: %w", err)
 					}
@@ -143,7 +144,7 @@ func forgetAlbums(ctx context.Context, s *session, albums []*catalog.Album) erro
 			}
 			for _, dir := range slices.Sorted(maps.Keys(dirs)) {
 				if err := q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{
-					Kind: "uncatalogued", Path: dir, Detail: "forgotten; " + strconv.Itoa(dirs[dir]) + " audio file(s)",
+					Root: config.MasterKind, Kind: "uncatalogued", Path: dir, Detail: "forgotten; " + strconv.Itoa(dirs[dir]) + " audio file(s)",
 				}); err != nil {
 					return fmt.Errorf("record %s as uncatalogued: %w", dir, err)
 				}

@@ -2,14 +2,20 @@ package doctor
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/belak/turnip/internal/apply"
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/fsafe"
+	"github.com/belak/turnip/internal/roots"
 	"github.com/belak/turnip/internal/scan"
 )
 
@@ -33,8 +39,8 @@ type ScanResult struct {
 // Scan walks scope (an absolute directory inside the master root),
 // refreshes the observations of catalogued files there, and records
 // uncatalogued album directories, missing files, and files changed outside
-// Turnip. It never imports, retags, or deletes. It replaces the findings
-// of the previous scan.
+// Turnip. It never imports, retags, or deletes. Record stores the
+// findings.
 func Scan(ctx context.Context, d *db.DB, root fsafe.Root, scope string) (*ScanResult, error) {
 	albums, err := catalog.Load(ctx, d.Q)
 	if err != nil {
@@ -147,24 +153,138 @@ func Scan(ctx context.Context, d *db.DB, root fsafe.Root, scope string) (*ScanRe
 		res.Findings = append(res.Findings, missing...)
 	}
 
-	// Record what was found even when interrupted.
+	return res, nil
+}
+
+// Record replaces each scanned root's findings with its result's, and
+// records the scan's time and whether it was complete: every root it was
+// meant to cover was scanned in full. It runs even after an interrupted
+// scan, so what was found is kept.
+func Record(ctx context.Context, d *db.DB, results map[string]*ScanResult, complete bool) error {
 	ctx = context.WithoutCancel(ctx)
-	err = d.Tx(ctx, func(q *dbq.Queries) error {
-		if err := q.DeleteScanFindings(ctx); err != nil {
-			return err
-		}
-		for _, f := range res.Findings {
-			if err := q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Kind: f.Kind, Path: f.Path, Detail: f.Detail}); err != nil {
+	err := d.Tx(ctx, func(q *dbq.Queries) error {
+		for root, res := range results {
+			complete = complete && res.Complete
+			if err := q.DeleteRootScanFindings(ctx, root); err != nil {
 				return err
+			}
+			for _, f := range res.Findings {
+				if err := q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Root: root, Kind: f.Kind, Path: f.Path, Detail: f.Detail}); err != nil {
+					return err
+				}
 			}
 		}
 		if err := q.SetSetting(ctx, dbq.SetSettingParams{Key: db.SettingScanAt, Value: catalog.Now()}); err != nil {
 			return err
 		}
-		return q.SetSetting(ctx, dbq.SetSettingParams{Key: db.SettingScanComplete, Value: strconv.FormatBool(res.Complete)})
+		return q.SetSetting(ctx, dbq.SetSettingParams{Key: db.SettingScanComplete, Value: strconv.FormatBool(complete)})
 	})
 	if err != nil {
-		return nil, fmt.Errorf("record scan: %w", err)
+		return fmt.Errorf("record scan: %w", err)
+	}
+	return nil
+}
+
+// ScanProfile walks scope (an absolute directory inside a profile root)
+// and checks the profile's owned outputs there: files no output owns are
+// uncatalogued, owned outputs missing or changed are reported, and an
+// unchanged output whose stat changed has its stat refreshed. Pending
+// outputs are interrupted work, not missing files. It never encodes or
+// deletes.
+func ScanProfile(ctx context.Context, d *db.DB, profile string, root fsafe.Root, scope string) (*ScanResult, error) {
+	outputs, err := d.Q.ListOutputs(ctx, profile)
+	if err != nil {
+		return nil, err
+	}
+	res := &ScanResult{Complete: true}
+	scopeRel, _ := root.Rel(scope)
+	inScope := func(rel string) bool {
+		return scopeRel == "" || rel == scopeRel || strings.HasPrefix(rel, scopeRel+"/")
+	}
+	owned := map[string]bool{}
+	for _, o := range outputs {
+		owned[o.Path] = true
+	}
+	_ = filepath.WalkDir(scope, func(path string, e fs.DirEntry, err error) error {
+		if err != nil {
+			res.Complete = false
+			res.Errs = append(res.Errs, err)
+			if e != nil && e.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if ctx.Err() != nil {
+			res.Complete = false
+			return filepath.SkipAll
+		}
+		rel, ok := root.Rel(path)
+		if !ok {
+			return nil
+		}
+		if e.IsDir() {
+			if rel == roots.StateDir {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !owned[rel] {
+			res.Findings = append(res.Findings, Finding{Kind: "uncatalogued", Path: rel, Detail: "not owned by Turnip"})
+		}
+		return nil
+	})
+
+	var missing []Finding
+	for _, o := range outputs {
+		if !inScope(o.Path) || o.State != "applied" {
+			continue
+		}
+		if ctx.Err() != nil {
+			res.Complete = false
+			break
+		}
+		res.Files++
+		abs, err := root.Abs(o.Path)
+		if err != nil {
+			res.Findings = append(res.Findings, Finding{Kind: "changed", Path: o.Path, Detail: err.Error()})
+			continue
+		}
+		info, err := os.Lstat(abs)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			missing = append(missing, Finding{Kind: "missing", Path: o.Path})
+			continue
+		case err != nil:
+			res.Complete = false
+			res.Errs = append(res.Errs, err)
+			continue
+		case !info.Mode().IsRegular():
+			res.Findings = append(res.Findings, Finding{Kind: "changed", Path: o.Path, Detail: "not a regular file"})
+			continue
+		case info.Size() == o.Size && info.ModTime().UnixNano() == o.Mtime:
+			continue
+		}
+		h, _, err := fsafe.Hash(abs)
+		if err != nil {
+			res.Complete = false
+			res.Errs = append(res.Errs, err)
+			continue
+		}
+		if h != o.Hash {
+			res.Findings = append(res.Findings, Finding{Kind: "changed", Path: o.Path, Detail: "content"})
+			continue
+		}
+		if err := d.Q.UpdateOutputVerified(ctx, dbq.UpdateOutputVerifiedParams{
+			Path: o.Path, Mtime: info.ModTime().UnixNano(), ObservedAt: catalog.Now(), ID: o.ID,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if ctx.Err() != nil {
+		res.Complete = false
+	}
+	if res.Complete {
+		res.Findings = append(res.Findings, missing...)
 	}
 	return res, nil
 }

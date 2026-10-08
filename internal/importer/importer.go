@@ -224,6 +224,7 @@ func (im *Importer) read(ctx context.Context, c *Candidate, sa scan.Album, rel f
 				AppliedTags: encoded, AppliedArt: artHash,
 				ObservedSize: info.Size(), ObservedMtime: info.ModTime().UnixNano(),
 				ObservedTags: encoded, ObservedArt: artHash, ObservedAudio: id,
+				SampleRate: int64(f.Audio.SampleRate), BitDepth: int64(f.Audio.BitDepth), Channels: int64(f.Audio.Channels),
 			},
 			Import: meta.TrackTags{Tags: f.Tags, Disc: c.Read.Discs[i]},
 		})
@@ -735,6 +736,7 @@ func (im *Importer) commit(ctx context.Context, d *db.DB, c *Candidate, results 
 				ObservedSize: r.ObservedSize, ObservedMtime: r.ObservedMtime,
 				ObservedTags: r.ObservedTags, ObservedArt: r.ObservedArt, ObservedAudio: r.ObservedAudio, ObservedAt: now,
 				MbReleasetrackid: t.Row.MbReleasetrackid,
+				SampleRate:       r.SampleRate, BitDepth: r.BitDepth, Channels: r.Channels,
 			})
 			if err != nil {
 				return fmt.Errorf("record %s: %w", r.Path, err)
