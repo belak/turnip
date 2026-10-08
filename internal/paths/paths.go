@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	anyascii "github.com/anyascii/go"
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
 	"golang.org/x/text/cases"
@@ -76,11 +77,12 @@ type replacement struct {
 type Renderer struct {
 	components []*vm.Program
 	replace    []replacement
+	ascii      bool
 }
 
 // New compiles the path configuration. Errors name the offending key.
 func New(cfg config.Paths) (*Renderer, error) {
-	var r Renderer
+	r := Renderer{ascii: cfg.ASCII}
 	var errs []error
 	for i, src := range cfg.Album {
 		prog, err := expr.Compile(src, expr.Env(Env{}), expr.AsKind(reflect.String), padFunc)
@@ -160,10 +162,13 @@ func (r *Renderer) Track(a *meta.Album, t *meta.Track, editionSuffix, ext string
 	return rel, nil
 }
 
-// Sanitize post-processes one rendered component: the replace rules in
-// order, then separator removal and Unicode NFC. It does not check
-// lengths or reject "." and "..".
+// Sanitize post-processes one rendered component: transliteration to ASCII
+// when paths.ascii is set, the replace rules in order, then separator
+// removal and Unicode NFC. It does not check lengths or reject "." and "..".
 func (r *Renderer) Sanitize(comp string) string {
+	if r.ascii {
+		comp = anyascii.Transliterate(comp)
+	}
 	for _, rule := range r.replace {
 		comp = rule.re.ReplaceAllLiteralString(comp, rule.with)
 	}

@@ -72,6 +72,7 @@ type Analysis struct {
 // Paths holds the path expressions and their post-processing rules.
 type Paths struct {
 	Album   []string  `toml:"album"`
+	ASCII   bool      `toml:"ascii"`
 	Replace []Replace `toml:"replace"`
 }
 

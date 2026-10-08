@@ -109,6 +109,11 @@ Any key the file sets replaces the default. A list replaces the whole
 default list, so setting `[[paths.replace]]` means writing out every
 replace rule you want.
 
+`paths.ascii = true` transliterates every path component to ASCII (`é`
+becomes `e`, `你好` becomes `Ni Hao`) in the master and every profile.
+Tags keep the real text. Names that fold to the same ASCII are collisions
+to resolve by hand.
+
 MusicBrainz responses are cached in the database: import reuses them for
 `musicbrainz.cache_hours` (24) and refresh for
 `musicbrainz.refresh_cache_hours` (168); `--no-cache` refetches.

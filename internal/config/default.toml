@@ -37,6 +37,11 @@ album = [
      (compilation ? " (" + artist + ")" : "")''',
 ]
 
+# ascii transliterates each path component to ASCII before the replacements
+# run (é becomes e, 你好 becomes Ni Hao). Tags keep the real text. It applies
+# to the master and every profile.
+ascii = false
+
 # Ordered replacements, applied to each path component. These are the beets
 # replace rules in order, followed by the beets built-ins they merged with.
 [[paths.replace]]

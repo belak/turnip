@@ -174,6 +174,23 @@ func TestBareRenderer(t *testing.T) {
 	}
 }
 
+func TestASCII(t *testing.T) {
+	cfg := config.Default().Paths
+	cfg.ASCII = true
+	r, err := New(cfg)
+	assert.NoError(t, err)
+
+	a := album("Sigur Rós", "Ágætis byrjun", "1999", "1.1 Svefn-g-englar", "1.2 Straße ½ // 椎名林檎")
+	got, err := r.Track(a, a.Tracks[1], "", ".flac")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join("Sigur Ros", "Agaetis byrjun (1999)", "02. Strasse 1_2.flac"), got)
+
+	// Without the option the real text stays.
+	got, err = defaultRenderer(t).Track(a, a.Tracks[1], "", ".flac")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join("Sigur Rós", "Ágætis byrjun (1999)", "02. Straße ½.flac"), got)
+}
+
 func TestCompileErrors(t *testing.T) {
 	tests := []struct {
 		name string
