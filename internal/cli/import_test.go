@@ -52,7 +52,11 @@ func TestImportDryRunChangesNothing(t *testing.T) {
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	for _, want := range []string{
 		"== Artist/Album (2000)",
-		"retag     01. Song 1.flac: -ALBUM ARTIST -COMMENT -DISC +DISCTOTAL -TRACK +TRACKTOTAL -YEAR",
+		`retag     -ALBUM ARTIST "Artist"  (all 2 track(s))`,
+		`retag     -COMMENT "ripped"  (all 2 track(s))`,
+		`retag     -TRACK "1"  (01. Song 1.flac)`,
+		`retag     -TRACK "2"  (02. Song 2.flac)`,
+		`retag     +DISCTOTAL "1"  (all 2 track(s))`,
 		"measure   ReplayGain for 2 track(s)",
 		"cover     Artist/Album (2000)/Folder.jpg -> Artist/Album (2000)/cover.jpg",
 		"cover     from Folder.jpg",

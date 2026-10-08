@@ -732,13 +732,13 @@ func printCopy(w io.Writer, c *importer.Candidate, extra []string) {
 	for _, line := range extra {
 		fmt.Fprintf(w, "  %s\n", line)
 	}
+	var changes []trackChanges
 	for _, t := range p.Tracks {
 		rel, _ := filepath.Rel(c.Source, t.Src)
 		fmt.Fprintf(w, "  copy      %s\n            -> %s\n", rel, dash(t.To))
-		if len(t.Changes) > 0 {
-			fmt.Fprintf(w, "            tags: %s\n", changeList(t.Changes, p.Measure))
-		}
+		changes = append(changes, trackChanges{Name: rel, Changes: t.Changes})
 	}
+	printTagChanges(w, "tags", changes, len(p.Tracks), p.Measure)
 	if p.Measure {
 		fmt.Fprintf(w, "  measure   ReplayGain for %d track(s), on the copies\n", len(p.Tracks))
 	}

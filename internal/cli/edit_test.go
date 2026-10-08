@@ -49,7 +49,7 @@ func TestEditModes(t *testing.T) {
 	code, stdout, stderr = e.answer(t, "", "edit", "--dry-run", allAlbums)
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	assert.Contains(t, stdout, `pin       01. Song 1.flac title: "Song 1" -> "Edited"`)
-	assert.Contains(t, stdout, "retag     01. Song 1.flac: ~TITLE")
+	assert.Contains(t, stdout, `retag     ~TITLE "Song 1" -> "Edited"  (01. Song 1.flac)`)
 	assert.Contains(t, stdout, "-> "+editedPath)
 	assert.NotContains(t, stderr, "Apply these edits?")
 	assert.Equal(t, before, e.snapshot(t))
