@@ -149,8 +149,8 @@ func TestQueries(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, []dbq.EditionSuffix{{AlbumID: albumID, Suffix: " [2014]"}}, suffixes)
 
-	assert.NoError(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Kind: "missing", Path: "p", Detail: "d"}))
-	assert.Error(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Kind: "bogus", Path: "p"}))
+	assert.NoError(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Root: "master", Kind: "missing", Path: "p", Detail: "d"}))
+	assert.Error(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Root: "master", Kind: "bogus", Path: "p"}))
 	findings, err := q.ListScanFindings(ctx)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(findings))
@@ -160,14 +160,43 @@ func TestQueries(t *testing.T) {
 	_, err = d.ExecContext(ctx, "UPDATE tracks SET position = 'x' WHERE id = ?", trackID)
 	assert.Error(t, err)
 
-	// Deleting an album cascades to everything that hangs off it.
+	// Outputs are owned per profile and path; an album has one cover and a
+	// track one audio output per profile.
+	album := sql.NullInt64{Int64: albumID, Valid: true}
+	outID, err := q.InsertOutput(ctx, dbq.InsertOutputParams{
+		Profile: "mp3", Kind: "audio", TrackID: track, Path: "A/B/01.mp3", EncodeKey: "{}", Tags: "{}", Hash: "h", Size: 3,
+	})
+	assert.NoError(t, err)
+	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "audio", TrackID: track, Path: "A/B/02.mp3", Tags: "{}"})
+	assert.Error(t, err, "second output for a track")
+	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", Path: "A/B/01.mp3", Tags: "{}"})
+	assert.Error(t, err, "duplicate path")
+	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", TrackID: track, Path: "A/B/c.jpg", Tags: "{}"})
+	assert.Error(t, err, "cover with a track")
+	coverOut, err := q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", AlbumID: album, Path: "A/B/cover.jpg", Tags: "{}"})
+	assert.NoError(t, err)
+	assert.NoError(t, q.UpdateOutputPending(ctx, dbq.UpdateOutputPendingParams{Path: "A/B/01.mp3", Hash: "h2", PrevHash: "h", ID: outID}))
+	assert.NoError(t, q.UpdateOutputVerified(ctx, dbq.UpdateOutputVerifiedParams{Path: "A/B/01.mp3", Mtime: 9, ObservedAt: "now", ID: outID}))
+	assert.NoError(t, q.SetOutputAnalysis(ctx, dbq.SetOutputAnalysisParams{TrackID: trackID, Profile: "mp3", SettingsKey: "k", AlbumKey: "a"}))
+	assert.NoError(t, q.SetTrackFormat(ctx, dbq.SetTrackFormatParams{SampleRate: 44100, BitDepth: 16, Channels: 2, ID: trackID}))
+
+	// Deleting an album cascades to everything that hangs off it, except
+	// output ownership, which survives without an item.
 	_, err = d.ExecContext(ctx, "DELETE FROM albums WHERE id = ?", albumID)
 	assert.NoError(t, err)
-	for _, table := range []string{"tracks", "assets", "import_tags", "pins", "analysis", "edition_suffixes"} {
+	for _, table := range []string{"tracks", "assets", "import_tags", "pins", "analysis", "edition_suffixes", "output_analysis"} {
 		var n int
 		assert.NoError(t, d.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&n))
 		assert.Equal(t, 0, n, table)
 	}
+	outputs, err := q.ListOutputs(ctx, "mp3")
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(outputs))
+	for _, o := range outputs {
+		assert.False(t, o.TrackID.Valid || o.AlbumID.Valid, o.Path)
+	}
+	assert.Equal(t, "applied", outputs[0].State)
+	assert.NoError(t, q.DeleteOutput(ctx, coverOut))
 }
 
 func TestTxRollback(t *testing.T) {
@@ -186,7 +215,7 @@ func TestTxRollback(t *testing.T) {
 
 // TestMigrationPreservesCatalog applies the step 2 and 3 schema, records
 // an album, then migrates to the current schema: nothing recorded is lost,
-// and the album stays as-is.
+// the album stays as-is, and its tracks' formats are unknown.
 func TestMigrationPreservesCatalog(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "turnip.db")
@@ -222,6 +251,7 @@ func TestMigrationPreservesCatalog(t *testing.T) {
 	assert.Equal(t, 1, len(tracks))
 	assert.Equal(t, "md5", tracks[0].AudioMd5)
 	assert.Equal(t, "", tracks[0].MbReleasetrackid)
+	assert.Equal(t, int64(0), tracks[0].SampleRate)
 	tags, err := d.Q.ListImportTags(ctx)
 	assert.NoError(t, err)
 	assert.Equal(t, `{"COMMENT":["x"]}`, tags[0].Tags)

@@ -66,6 +66,37 @@ type MbCache struct {
 	FetchedAt string
 }
 
+type Output struct {
+	ID         int64
+	Profile    string
+	Kind       string
+	TrackID    sql.NullInt64
+	AlbumID    sql.NullInt64
+	Path       string
+	State      string
+	EncodeKey  string
+	Tags       string
+	Art        string
+	Hash       string
+	FrameHash  string
+	Size       int64
+	Mtime      int64
+	PrevHash   string
+	ObservedAt string
+}
+
+type OutputAnalysis struct {
+	TrackID     int64
+	Profile     string
+	SettingsKey string
+	AlbumKey    string
+	TrackGain   float64
+	TrackPeak   float64
+	AlbumGain   float64
+	AlbumPeak   float64
+	MeasuredAt  string
+}
+
 type Pin struct {
 	ID      int64
 	AlbumID int64
@@ -93,6 +124,7 @@ type ScanFinding struct {
 	Kind   string
 	Path   string
 	Detail string
+	Root   string
 }
 
 type Setting struct {
@@ -116,4 +148,7 @@ type Track struct {
 	Missing          int64
 	ObservedAudio    string
 	MbReleasetrackid string
+	SampleRate       int64
+	BitDepth         int64
+	Channels         int64
 }

@@ -28,8 +28,8 @@ SELECT * FROM albums ORDER BY id;
 INSERT INTO tracks (
     album_id, position, path, audio_md5, applied_tags, applied_art,
     observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at,
-    mb_releasetrackid
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    mb_releasetrackid, sample_rate, bit_depth, channels
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListTracks :many
@@ -145,11 +145,14 @@ SELECT * FROM edition_suffixes ORDER BY album_id;
 -- name: DeleteScanFindings :exec
 DELETE FROM scan_findings;
 
+-- name: DeleteRootScanFindings :exec
+DELETE FROM scan_findings WHERE root = ?;
+
 -- name: InsertScanFinding :exec
-INSERT INTO scan_findings (kind, path, detail) VALUES (?, ?, ?);
+INSERT INTO scan_findings (root, kind, path, detail) VALUES (?, ?, ?, ?);
 
 -- name: ListScanFindings :many
-SELECT * FROM scan_findings ORDER BY kind, path;
+SELECT * FROM scan_findings ORDER BY root, kind, path;
 
 -- name: UpdateTrackPath :exec
 UPDATE tracks SET path = ? WHERE id = ?;
@@ -199,3 +202,47 @@ SELECT * FROM mb_cache WHERE key = ?;
 -- name: PutMBCache :exec
 INSERT INTO mb_cache (key, body, fetched_at) VALUES (?, ?, ?)
 ON CONFLICT (key) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at;
+
+-- name: SetTrackFormat :exec
+UPDATE tracks SET sample_rate = ?, bit_depth = ?, channels = ? WHERE id = ?;
+
+-- name: ListOutputs :many
+SELECT * FROM outputs WHERE profile = ? ORDER BY path;
+
+-- name: InsertOutput :one
+INSERT INTO outputs (
+    profile, kind, track_id, album_id, path, state, encode_key, tags, art,
+    hash, frame_hash, size, mtime, observed_at
+) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, 0, ?)
+RETURNING id;
+
+-- name: UpdateOutputPending :exec
+UPDATE outputs SET
+    state = 'pending', path = ?, encode_key = ?, tags = ?, art = ?,
+    hash = ?, frame_hash = ?, size = ?, mtime = 0, prev_hash = ?, observed_at = ?
+WHERE id = ?;
+
+-- name: UpdateOutputVerified :exec
+UPDATE outputs SET path = ?, state = 'applied', mtime = ?, prev_hash = '', observed_at = ? WHERE id = ?;
+
+-- name: TransferOutput :exec
+UPDATE outputs SET track_id = ?, album_id = ? WHERE id = ?;
+
+-- name: DeleteOutput :exec
+DELETE FROM outputs WHERE id = ?;
+
+-- name: ListOutputAnalysis :many
+SELECT * FROM output_analysis WHERE profile = ? ORDER BY track_id;
+
+-- name: SetOutputAnalysis :exec
+INSERT INTO output_analysis (
+    track_id, profile, settings_key, album_key, track_gain, track_peak, album_gain, album_peak, measured_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (track_id, profile) DO UPDATE SET
+    settings_key = excluded.settings_key,
+    album_key = excluded.album_key,
+    track_gain = excluded.track_gain,
+    track_peak = excluded.track_peak,
+    album_gain = excluded.album_gain,
+    album_peak = excluded.album_peak,
+    measured_at = excluded.measured_at;

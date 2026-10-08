@@ -42,6 +42,24 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteOutput = `-- name: DeleteOutput :exec
+DELETE FROM outputs WHERE id = ?
+`
+
+func (q *Queries) DeleteOutput(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOutput, id)
+	return err
+}
+
+const deleteRootScanFindings = `-- name: DeleteRootScanFindings :exec
+DELETE FROM scan_findings WHERE root = ?
+`
+
+func (q *Queries) DeleteRootScanFindings(ctx context.Context, root string) error {
+	_, err := q.db.ExecContext(ctx, deleteRootScanFindings, root)
+	return err
+}
+
 const deleteScanFinding = `-- name: DeleteScanFinding :exec
 DELETE FROM scan_findings WHERE id = ?
 `
@@ -213,6 +231,49 @@ func (q *Queries) InsertImportTags(ctx context.Context, arg InsertImportTagsPara
 	return err
 }
 
+const insertOutput = `-- name: InsertOutput :one
+INSERT INTO outputs (
+    profile, kind, track_id, album_id, path, state, encode_key, tags, art,
+    hash, frame_hash, size, mtime, observed_at
+) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, 0, ?)
+RETURNING id
+`
+
+type InsertOutputParams struct {
+	Profile    string
+	Kind       string
+	TrackID    sql.NullInt64
+	AlbumID    sql.NullInt64
+	Path       string
+	EncodeKey  string
+	Tags       string
+	Art        string
+	Hash       string
+	FrameHash  string
+	Size       int64
+	ObservedAt string
+}
+
+func (q *Queries) InsertOutput(ctx context.Context, arg InsertOutputParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertOutput,
+		arg.Profile,
+		arg.Kind,
+		arg.TrackID,
+		arg.AlbumID,
+		arg.Path,
+		arg.EncodeKey,
+		arg.Tags,
+		arg.Art,
+		arg.Hash,
+		arg.FrameHash,
+		arg.Size,
+		arg.ObservedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertRoot = `-- name: InsertRoot :exec
 INSERT INTO roots (id, kind, path) VALUES (?, ?, ?)
 `
@@ -229,17 +290,23 @@ func (q *Queries) InsertRoot(ctx context.Context, arg InsertRootParams) error {
 }
 
 const insertScanFinding = `-- name: InsertScanFinding :exec
-INSERT INTO scan_findings (kind, path, detail) VALUES (?, ?, ?)
+INSERT INTO scan_findings (root, kind, path, detail) VALUES (?, ?, ?, ?)
 `
 
 type InsertScanFindingParams struct {
+	Root   string
 	Kind   string
 	Path   string
 	Detail string
 }
 
 func (q *Queries) InsertScanFinding(ctx context.Context, arg InsertScanFindingParams) error {
-	_, err := q.db.ExecContext(ctx, insertScanFinding, arg.Kind, arg.Path, arg.Detail)
+	_, err := q.db.ExecContext(ctx, insertScanFinding,
+		arg.Root,
+		arg.Kind,
+		arg.Path,
+		arg.Detail,
+	)
 	return err
 }
 
@@ -247,8 +314,8 @@ const insertTrack = `-- name: InsertTrack :one
 INSERT INTO tracks (
     album_id, position, path, audio_md5, applied_tags, applied_art,
     observed_size, observed_mtime, observed_tags, observed_art, observed_audio, observed_at,
-    mb_releasetrackid
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    mb_releasetrackid, sample_rate, bit_depth, channels
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -266,6 +333,9 @@ type InsertTrackParams struct {
 	ObservedAudio    string
 	ObservedAt       string
 	MbReleasetrackid string
+	SampleRate       int64
+	BitDepth         int64
+	Channels         int64
 }
 
 func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) (int64, error) {
@@ -283,6 +353,9 @@ func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) (int64
 		arg.ObservedAudio,
 		arg.ObservedAt,
 		arg.MbReleasetrackid,
+		arg.SampleRate,
+		arg.BitDepth,
+		arg.Channels,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -436,7 +509,7 @@ func (q *Queries) ListAlbumPins(ctx context.Context, albumID int64) ([]Pin, erro
 }
 
 const listAlbumTracks = `-- name: ListAlbumTracks :many
-SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio, mb_releasetrackid FROM tracks WHERE album_id = ? ORDER BY position
+SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio, mb_releasetrackid, sample_rate, bit_depth, channels FROM tracks WHERE album_id = ? ORDER BY position
 `
 
 func (q *Queries) ListAlbumTracks(ctx context.Context, albumID int64) ([]Track, error) {
@@ -464,6 +537,9 @@ func (q *Queries) ListAlbumTracks(ctx context.Context, albumID int64) ([]Track, 
 			&i.Missing,
 			&i.ObservedAudio,
 			&i.MbReleasetrackid,
+			&i.SampleRate,
+			&i.BitDepth,
+			&i.Channels,
 		); err != nil {
 			return nil, err
 		}
@@ -681,6 +757,87 @@ func (q *Queries) ListImportTags(ctx context.Context) ([]ImportTag, error) {
 	return items, nil
 }
 
+const listOutputAnalysis = `-- name: ListOutputAnalysis :many
+SELECT track_id, profile, settings_key, album_key, track_gain, track_peak, album_gain, album_peak, measured_at FROM output_analysis WHERE profile = ? ORDER BY track_id
+`
+
+func (q *Queries) ListOutputAnalysis(ctx context.Context, profile string) ([]OutputAnalysis, error) {
+	rows, err := q.db.QueryContext(ctx, listOutputAnalysis, profile)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OutputAnalysis{}
+	for rows.Next() {
+		var i OutputAnalysis
+		if err := rows.Scan(
+			&i.TrackID,
+			&i.Profile,
+			&i.SettingsKey,
+			&i.AlbumKey,
+			&i.TrackGain,
+			&i.TrackPeak,
+			&i.AlbumGain,
+			&i.AlbumPeak,
+			&i.MeasuredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutputs = `-- name: ListOutputs :many
+SELECT id, profile, kind, track_id, album_id, path, state, encode_key, tags, art, hash, frame_hash, size, mtime, prev_hash, observed_at FROM outputs WHERE profile = ? ORDER BY path
+`
+
+func (q *Queries) ListOutputs(ctx context.Context, profile string) ([]Output, error) {
+	rows, err := q.db.QueryContext(ctx, listOutputs, profile)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Output{}
+	for rows.Next() {
+		var i Output
+		if err := rows.Scan(
+			&i.ID,
+			&i.Profile,
+			&i.Kind,
+			&i.TrackID,
+			&i.AlbumID,
+			&i.Path,
+			&i.State,
+			&i.EncodeKey,
+			&i.Tags,
+			&i.Art,
+			&i.Hash,
+			&i.FrameHash,
+			&i.Size,
+			&i.Mtime,
+			&i.PrevHash,
+			&i.ObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPins = `-- name: ListPins :many
 SELECT id, album_id, track_id, field, value FROM pins ORDER BY album_id, track_id, field
 `
@@ -775,7 +932,7 @@ func (q *Queries) ListRoots(ctx context.Context) ([]Root, error) {
 }
 
 const listScanFindings = `-- name: ListScanFindings :many
-SELECT id, kind, path, detail FROM scan_findings ORDER BY kind, path
+SELECT id, kind, path, detail, root FROM scan_findings ORDER BY root, kind, path
 `
 
 func (q *Queries) ListScanFindings(ctx context.Context) ([]ScanFinding, error) {
@@ -792,6 +949,7 @@ func (q *Queries) ListScanFindings(ctx context.Context) ([]ScanFinding, error) {
 			&i.Kind,
 			&i.Path,
 			&i.Detail,
+			&i.Root,
 		); err != nil {
 			return nil, err
 		}
@@ -807,7 +965,7 @@ func (q *Queries) ListScanFindings(ctx context.Context) ([]ScanFinding, error) {
 }
 
 const listTracks = `-- name: ListTracks :many
-SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio, mb_releasetrackid FROM tracks ORDER BY album_id, position
+SELECT id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size, observed_mtime, observed_tags, observed_art, observed_at, missing, observed_audio, mb_releasetrackid, sample_rate, bit_depth, channels FROM tracks ORDER BY album_id, position
 `
 
 func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
@@ -835,6 +993,9 @@ func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
 			&i.Missing,
 			&i.ObservedAudio,
 			&i.MbReleasetrackid,
+			&i.SampleRate,
+			&i.BitDepth,
+			&i.Channels,
 		); err != nil {
 			return nil, err
 		}
@@ -962,6 +1123,47 @@ func (q *Queries) SetEditionSuffix(ctx context.Context, arg SetEditionSuffixPara
 	return err
 }
 
+const setOutputAnalysis = `-- name: SetOutputAnalysis :exec
+INSERT INTO output_analysis (
+    track_id, profile, settings_key, album_key, track_gain, track_peak, album_gain, album_peak, measured_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (track_id, profile) DO UPDATE SET
+    settings_key = excluded.settings_key,
+    album_key = excluded.album_key,
+    track_gain = excluded.track_gain,
+    track_peak = excluded.track_peak,
+    album_gain = excluded.album_gain,
+    album_peak = excluded.album_peak,
+    measured_at = excluded.measured_at
+`
+
+type SetOutputAnalysisParams struct {
+	TrackID     int64
+	Profile     string
+	SettingsKey string
+	AlbumKey    string
+	TrackGain   float64
+	TrackPeak   float64
+	AlbumGain   float64
+	AlbumPeak   float64
+	MeasuredAt  string
+}
+
+func (q *Queries) SetOutputAnalysis(ctx context.Context, arg SetOutputAnalysisParams) error {
+	_, err := q.db.ExecContext(ctx, setOutputAnalysis,
+		arg.TrackID,
+		arg.Profile,
+		arg.SettingsKey,
+		arg.AlbumKey,
+		arg.TrackGain,
+		arg.TrackPeak,
+		arg.AlbumGain,
+		arg.AlbumPeak,
+		arg.MeasuredAt,
+	)
+	return err
+}
+
 const setRelease = `-- name: SetRelease :exec
 INSERT INTO releases (album_id, mbid, data, fetched_at, accepted_at) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (album_id) DO UPDATE SET
@@ -1000,6 +1202,27 @@ type SetSettingParams struct {
 
 func (q *Queries) SetSetting(ctx context.Context, arg SetSettingParams) error {
 	_, err := q.db.ExecContext(ctx, setSetting, arg.Key, arg.Value)
+	return err
+}
+
+const setTrackFormat = `-- name: SetTrackFormat :exec
+UPDATE tracks SET sample_rate = ?, bit_depth = ?, channels = ? WHERE id = ?
+`
+
+type SetTrackFormatParams struct {
+	SampleRate int64
+	BitDepth   int64
+	Channels   int64
+	ID         int64
+}
+
+func (q *Queries) SetTrackFormat(ctx context.Context, arg SetTrackFormatParams) error {
+	_, err := q.db.ExecContext(ctx, setTrackFormat,
+		arg.SampleRate,
+		arg.BitDepth,
+		arg.Channels,
+		arg.ID,
+	)
 	return err
 }
 
@@ -1051,6 +1274,21 @@ type SetTrackReleaseTrackParams struct {
 
 func (q *Queries) SetTrackReleaseTrack(ctx context.Context, arg SetTrackReleaseTrackParams) error {
 	_, err := q.db.ExecContext(ctx, setTrackReleaseTrack, arg.MbReleasetrackid, arg.ID)
+	return err
+}
+
+const transferOutput = `-- name: TransferOutput :exec
+UPDATE outputs SET track_id = ?, album_id = ? WHERE id = ?
+`
+
+type TransferOutputParams struct {
+	TrackID sql.NullInt64
+	AlbumID sql.NullInt64
+	ID      int64
+}
+
+func (q *Queries) TransferOutput(ctx context.Context, arg TransferOutputParams) error {
+	_, err := q.db.ExecContext(ctx, transferOutput, arg.TrackID, arg.AlbumID, arg.ID)
 	return err
 }
 
@@ -1116,6 +1354,63 @@ type UpdateAssetPathParams struct {
 
 func (q *Queries) UpdateAssetPath(ctx context.Context, arg UpdateAssetPathParams) error {
 	_, err := q.db.ExecContext(ctx, updateAssetPath, arg.Path, arg.ID)
+	return err
+}
+
+const updateOutputPending = `-- name: UpdateOutputPending :exec
+UPDATE outputs SET
+    state = 'pending', path = ?, encode_key = ?, tags = ?, art = ?,
+    hash = ?, frame_hash = ?, size = ?, mtime = 0, prev_hash = ?, observed_at = ?
+WHERE id = ?
+`
+
+type UpdateOutputPendingParams struct {
+	Path       string
+	EncodeKey  string
+	Tags       string
+	Art        string
+	Hash       string
+	FrameHash  string
+	Size       int64
+	PrevHash   string
+	ObservedAt string
+	ID         int64
+}
+
+func (q *Queries) UpdateOutputPending(ctx context.Context, arg UpdateOutputPendingParams) error {
+	_, err := q.db.ExecContext(ctx, updateOutputPending,
+		arg.Path,
+		arg.EncodeKey,
+		arg.Tags,
+		arg.Art,
+		arg.Hash,
+		arg.FrameHash,
+		arg.Size,
+		arg.PrevHash,
+		arg.ObservedAt,
+		arg.ID,
+	)
+	return err
+}
+
+const updateOutputVerified = `-- name: UpdateOutputVerified :exec
+UPDATE outputs SET path = ?, state = 'applied', mtime = ?, prev_hash = '', observed_at = ? WHERE id = ?
+`
+
+type UpdateOutputVerifiedParams struct {
+	Path       string
+	Mtime      int64
+	ObservedAt string
+	ID         int64
+}
+
+func (q *Queries) UpdateOutputVerified(ctx context.Context, arg UpdateOutputVerifiedParams) error {
+	_, err := q.db.ExecContext(ctx, updateOutputVerified,
+		arg.Path,
+		arg.Mtime,
+		arg.ObservedAt,
+		arg.ID,
+	)
 	return err
 }
 
