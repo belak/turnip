@@ -36,6 +36,9 @@ the redesign commits; port from it rather than starting over.
   ReplayGain, renames, missing albums, recovery from interrupted moves
 - `internal/review` - the change screen: grouping, word diff, code-point
   notes, colors; golden output in `testdata/screen.golden`
+- `internal/mirror` - plans and applies `mirror NAME`: encode or copy,
+  retag, move, cover.jpg, ReplayGain on the mirror's files, and deletes of
+  everything else in the root
 - `internal/encode` - the fixed probe, format gate, decode, encode stages,
   encode keys, WAV reading, and the decoded-duration check
 - `internal/mp3` - the MPEG frame hash that proves a retag kept the audio

@@ -11,15 +11,17 @@ vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
-Phases 1 to 4 of the redesign are done: the database schema, config,
-metadata model, `import`, `fix`, and `edit`. `mirror` and `fix --refresh`
-come in the following phases.
+Phases 1 to 5 of the redesign are done: the database schema, config,
+metadata model, `import`, `fix`, `edit`, and `mirror`. `fix --refresh`
+comes next.
 
 ```sh
 turnip import /path/to/master        # take in the existing master in place
 turnip import ~/rips/kind-of-blue    # match, review, copy in, fix
 turnip edit ~/music/Artist/Album     # correct metadata in $EDITOR
 turnip fix                           # make every file match the library
+turnip mirror                        # how far behind each mirror is
+turnip mirror mp3                    # bring the MP3 mirror up to date
 ```
 
 - `import [--release ID|URL] [--local] [--move] [-n] DIR...` imports each
@@ -62,6 +64,20 @@ turnip fix                           # make every file match the library
   Each album with changes shows the change screen and waits for `[a]
   apply`, `[e] edit`, `[q] quit`, or `[v] show all`; `-n` shows the
   screens only.
+- `mirror [-n] [NAME]` lists the configured mirrors and how far behind
+  each is, or brings NAME up to date. Tags come from the database, audio
+  and the cover from the master. Each track gets the cheapest operation:
+  encode (or, for `format = "flac"`, copy) when its audio or the encoder
+  settings changed, retag when only tags or art did, move when only its
+  path did, and delete when it left the library or the include/exclude
+  filter. The cover is a baseline JPEG at most `art_max` on a side,
+  written as `cover.jpg` and embedded as `art` chooses. ReplayGain is
+  measured on the mirror's files. The mirror root is managed whole: any
+  other file there is deleted. The summary lists counts per operation and
+  every deletion, and waits for `[a] apply`, `[v] show every file`, or
+  `[q] quit`; `-n` shows it only. Albums the MP3 encoder cannot take
+  (anything but stereo 44.1 or 48 kHz, 16- or 24-bit) are left out and
+  listed. An interrupted run resumes.
 - `doctor` checks helpers, roots, NFS options, the writer lock, and the
   database.
 

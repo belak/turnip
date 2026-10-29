@@ -39,6 +39,34 @@ type ImportSource struct {
 	ImportedAt string
 }
 
+type MirrorFile struct {
+	ID      int64
+	Mirror  string
+	Kind    string
+	TrackID sql.NullInt64
+	AlbumID sql.NullInt64
+	Path    string
+	Key     string
+	Tags    string
+	Art     string
+	Hash    string
+	Frames  string
+	Size    int64
+	Mtime   int64
+}
+
+type MirrorGain struct {
+	Mirror      string
+	TrackID     int64
+	SettingsKey string
+	AlbumKey    string
+	TrackGain   float64
+	TrackPeak   float64
+	AlbumGain   float64
+	AlbumPeak   float64
+	MeasuredAt  string
+}
+
 type Release struct {
 	ID        string
 	Data      string

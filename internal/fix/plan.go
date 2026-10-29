@@ -362,7 +362,7 @@ func (pl *Planner) planArt(p *Plan, chosen *Cover) {
 		p.Cover, cover = chosen, chosen.Data
 	} else {
 		var err error
-		if cover, err = coverFile(p.src, p.From); err != nil {
+		if cover, err = CoverFile(p.src, p.From); err != nil {
 			p.fail("cover: %v", err)
 			return
 		}
@@ -397,9 +397,9 @@ func (pl *Planner) planArt(p *Plan, chosen *Cover) {
 	p.Embed, p.EmbedHash = embed, fsafe.HashBytes(embed)
 }
 
-// coverFile reads an album's cover file: the largest image named cover
-// with an image extension.
-func coverFile(root fsafe.Root, dir string) ([]byte, error) {
+// CoverFile reads an album's cover file: the largest image named cover
+// with an image extension, or nil when there is none.
+func CoverFile(root fsafe.Root, dir string) ([]byte, error) {
 	abs, err := root.Abs(dir)
 	if err != nil {
 		return nil, err

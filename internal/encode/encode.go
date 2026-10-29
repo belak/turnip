@@ -1,4 +1,4 @@
-// Package encode turns a master FLAC into a profile's MP3 through a fixed
+// Package encode turns a master FLAC into a mirror's MP3 through a fixed
 // sequence of stages, written in Go rather than configured:
 //
 //	probe -> format gate -> decode -> encode
@@ -70,7 +70,7 @@ func Probe(cached Format, path string) (f Format, fresh bool, err error) {
 // downmixed.
 func Gate(f Format) error {
 	if f.Channels != 2 || (f.SampleRate != 44100 && f.SampleRate != 48000) || (f.BitDepth != 16 && f.BitDepth != 24) {
-		return fmt.Errorf("unsupported audio format %s; export takes stereo 44.1 or 48 kHz, 16- or 24-bit", f)
+		return fmt.Errorf("unsupported audio format %s; the MP3 encoder takes stereo 44.1 or 48 kHz, 16- or 24-bit", f)
 	}
 	return nil
 }
@@ -131,7 +131,7 @@ func encodeArgs(encoderArgs []string) []string {
 	return append([]string{"--silent"}, encoderArgs...)
 }
 
-// Pipeline is a profile's encode settings and the helper versions found.
+// Pipeline is a mirror's encode settings and the helper versions found.
 type Pipeline struct {
 	EncoderArgs []string
 	// Versions maps each helper to its version, or "" when it is missing.

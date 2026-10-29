@@ -164,6 +164,37 @@ document for that album and continues the run afterwards. In import's
 review, it edits the album before anything is written, and the rip's
 values about to be lost appear as commented-out lines to uncomment.
 
+**Mirror filter paths** (10. Mirror). `include` and `exclude` match each
+track's path relative to the master root, such as `Miles Davis/**`. An
+album with no track left in the filter loses its cover too.
+
+**Mirror art** (9, 10). The image comes from the album's master
+`cover.jpg` or `cover.png` (the largest) and is one baseline JPEG at most
+`art_max` on a side, used for both `cover.jpg` and the embedded picture.
+Changing the master cover, `art_max`, or `[art] jpeg_quality` rewrites
+both.
+
+**Order of a mirror run** (10. Mirror). Deletes run first, so a file
+turnip does not know about at a path it wants (after losing the database)
+is deleted and then written again. Each album is then encoded in the
+mirror root's staging, measured, and written, retagged, and moved.
+
+**Interrupted mirror runs** (10. Mirror). A file's record is written just
+before the file is put in place; a file that then does not match its
+record is rewritten (retagged when its audio still matches). A file
+moved but not recorded is found at its new path. Both resume on the next
+run.
+
+**Left-out albums** (10. Mirror). An album the MP3 encoder cannot take is
+listed under LEFT OUT on every run and does not change the exit code; an
+album with an error (a master file missing) exits 1. Its existing mirror
+files stay.
+
+**FLAC mirrors** (10. Mirror). `format = "flac"` copies the master file,
+verified by its audio identity, then writes the library's tags and the
+mirror's art; it is counted under `encode`. The audio identity stands in
+for the MPEG frame hash when deciding a retag kept the audio.
+
 ### Open
 
 **Approving a whole library** (6. Change screen). After the in-place
