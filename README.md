@@ -11,15 +11,16 @@ vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
-Phases 1 to 5 of the redesign are done: the database schema, config,
-metadata model, `import`, `fix`, `edit`, and `mirror`. `fix --refresh`
-comes next.
+The redesign is implemented except release search, which is post-MVP:
+an album without a release ID in its tags is matched by pasting a release
+ID or URL.
 
 ```sh
 turnip import /path/to/master        # take in the existing master in place
 turnip import ~/rips/kind-of-blue    # match, review, copy in, fix
 turnip edit ~/music/Artist/Album     # correct metadata in $EDITOR
 turnip fix                           # make every file match the library
+turnip fix --refresh                 # pick up MusicBrainz edits
 turnip mirror                        # how far behind each mirror is
 turnip mirror mp3                    # bring the MP3 mirror up to date
 ```
@@ -54,7 +55,7 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   files, `[e]` edits again, and `[q]` quits without recording anything.
   The same document opens from `[e]` in `fix` and in import's review,
   where the rip's values about to be lost are offered as comments.
-- `fix [-n] [PATH...]` makes each album's files match the database: tags
+- `fix [-n] [--refresh[=all]] [PATH...]` makes each album's files match the database: tags
   written exactly (every other tag removed), files and the album directory
   renamed to the template, the front cover embedded from `cover.jpg` or
   `cover.png` (at most 1024×1024), and ReplayGain measured for tracks
@@ -63,7 +64,11 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   an album directory or any file in it; none means the whole library.
   Each album with changes shows the change screen and waits for `[a]
   apply`, `[e] edit`, `[q] quit`, or `[v] show all`; `-n` shows the
-  screens only.
+  screens only. `--refresh` first refetches each album's release, one
+  request a second, skipping those fetched within
+  `musicbrainz.refresh_after` (`--refresh=all` skips none); the change
+  screen then shows what MusicBrainz changed, overrides stay, and the new
+  data is recorded only when the album is applied.
 - `mirror [-n] [NAME]` lists the configured mirrors and how far behind
   each is, or brings NAME up to date. Tags come from the database, audio
   and the cover from the master. Each track gets the cheapest operation:

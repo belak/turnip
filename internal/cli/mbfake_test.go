@@ -136,3 +136,10 @@ func release(n int, o relOpts) *mb.Release {
 	r.Media = []mb.Medium{m}
 	return r
 }
+
+// update changes a stored release, as an upstream edit.
+func (s *mbServer) update(id string, f func(r *mb.Release)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f(s.releases[id])
+}

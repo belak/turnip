@@ -53,7 +53,6 @@ func (im *Importer) EditAlbum(ctx context.Context, cur *catalog.Album, release s
 		}
 	}
 	next := *cur
-	next.Tracks = make([]*catalog.Track, len(cur.Tracks))
 	e := &Edit{Album: &next}
 
 	newMB := make([]meta.Values, len(cur.Tracks))
@@ -78,42 +77,82 @@ func (im *Importer) EditAlbum(ctx context.Context, cur *catalog.Album, release s
 		if err != nil {
 			return nil, err
 		}
-		values := cur.Values()
-		locals := make([]match.Local, len(cur.Tracks))
-		for i, t := range cur.Tracks {
-			locals[i] = match.Local{Name: t.File, Tags: meta.Tags(values[i]), Length: t.Length}
-		}
-		m := match.Map(r, locals)
-		var problems []string
-		for _, i := range m.Unmapped() {
-			problems = append(problems, cur.Tracks[i].File+" matches no track")
-		}
-		for _, ref := range m.Free(r) {
-			problems = append(problems, fmt.Sprintf("track %d-%d %q has no file", ref.Disc, ref.Track.Position, ref.Track.Title))
-		}
-		if len(problems) > 0 {
-			return nil, fmt.Errorf("%s does not fit: %s", r.Title, strings.Join(problems, "; "))
-		}
-		next.ReleaseID, next.Release = r.ID, r
-		e.ReleaseChanged, e.json, e.cached = true, data, cached
-		for i, t := range cur.Tracks {
-			newMB[i], _ = meta.FromRelease(r, m.Tracks[i])
-			final[i] = catalog.Rematch(cur.MB(t), newMB[i], want[i])
-			rtids[i] = m.Tracks[i]
-		}
+		return rematch(cur, want, r, data, cached)
 	}
+	return finish(cur, e, newMB, final, rtids), nil
+}
 
+// Refresh fetches an album's release again and works out its values from
+// the new data: fields that follow MusicBrainz take the new values, and
+// overrides stay. Tracks are matched to the new data as an edit's rematch
+// does, so a changed track list still fits.
+func (im *Importer) Refresh(ctx context.Context, cur *catalog.Album) (*Edit, error) {
+	r, data, err := im.MB.Release(ctx, cur.ReleaseID)
+	if err != nil {
+		return nil, fmt.Errorf("release %s: %w", cur.ReleaseID, err)
+	}
+	want := make([]meta.Values, len(cur.Tracks))
+	for i, t := range cur.Tracks {
+		want[i] = t.Values()
+	}
+	e, err := rematch(cur, want, r, data, false)
+	if err != nil {
+		return nil, err
+	}
+	// The new data is recorded even when nothing changed, so the next
+	// refresh can skip it.
+	e.ReleaseChanged = true
+	return e, nil
+}
+
+// rematch maps an album's tracks onto release r and works out their values:
+// a wanted value that differs from the old release's stays as an override,
+// and the rest take r's values.
+func rematch(cur *catalog.Album, want []meta.Values, r *mb.Release, data []byte, cached bool) (*Edit, error) {
+	values := cur.Values()
+	locals := make([]match.Local, len(cur.Tracks))
+	for i, t := range cur.Tracks {
+		locals[i] = match.Local{Name: t.File, Tags: meta.Tags(values[i]), Length: t.Length}
+	}
+	m := match.Map(r, locals)
+	var problems []string
+	for _, i := range m.Unmapped() {
+		problems = append(problems, cur.Tracks[i].File+" matches no track")
+	}
+	for _, ref := range m.Free(r) {
+		problems = append(problems, fmt.Sprintf("track %d-%d %q has no file", ref.Disc, ref.Track.Position, ref.Track.Title))
+	}
+	if len(problems) > 0 {
+		return nil, fmt.Errorf("%s does not fit: %s", r.Title, strings.Join(problems, "; "))
+	}
+	next := *cur
+	next.ReleaseID, next.Release = r.ID, r
+	e := &Edit{Album: &next, ReleaseChanged: r.ID != cur.ReleaseID, json: data, cached: cached}
+	newMB := make([]meta.Values, len(cur.Tracks))
+	final := make([]meta.Values, len(cur.Tracks))
+	for i, t := range cur.Tracks {
+		newMB[i], _ = meta.FromRelease(r, m.Tracks[i])
+		final[i] = catalog.Rematch(cur.MB(t), newMB[i], want[i])
+	}
+	return finish(cur, e, newMB, final, m.Tracks), nil
+}
+
+// finish builds the edited album's tracks and notes whether anything
+// changed.
+func finish(cur *catalog.Album, e *Edit, newMB, final []meta.Values, rtids []string) *Edit {
+	next := e.Album
+	next.Tracks = make([]*catalog.Track, len(cur.Tracks))
 	e.Changed = e.ReleaseChanged
 	for i, t := range cur.Tracks {
 		nt := *t
 		nt.ReleaseTrackID = rtids[i]
 		nt.Fields = catalog.Classify(newMB[i], final[i])
 		next.Tracks[i] = &nt
-		if !sameFields(t.Fields, nt.Fields) {
+		if !sameFields(t.Fields, nt.Fields) || nt.ReleaseTrackID != t.ReleaseTrackID {
 			e.Changed = true
 		}
 	}
-	return e, nil
+	return e
 }
 
 func sameFields(a, b map[string]catalog.Field) bool {

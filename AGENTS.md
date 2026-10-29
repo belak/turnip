@@ -6,15 +6,11 @@ nothing else:
 - Spec: `~/Code/ai-research/composable-music-tools/turnip-redesign-handoff-spec.md`
 - Reasoning behind each section: the `music-toolkit-*` notes beside it
 
-Read the spec before changing behavior. Turnip is not in use, so schema,
-config, and commands change without migrations. The rework is split into
-phases in `docs/handoff/redesign-plan.md`; work one phase per session.
-Record spec ambiguities in `SPEC-GAPS.md` instead of inventing behavior,
-and do not edit anything under `~/Code/ai-research` or `~/.dotfiles`.
-
-The pre-redesign implementation (build steps 1 to 5 of
-`beets-replacement/turnip-implementation-spec.md`) is in git history before
-the redesign commits; port from it rather than starting over.
+Read the spec before changing behavior. Turnip is not in use yet, so
+schema, config, and commands change without migrations. Record spec
+ambiguities in `SPEC-GAPS.md` instead of inventing behavior, and do not
+edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
+(spec section 4) is post-MVP and not built.
 
 ## Layout
 

@@ -5,20 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/fix"
+	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/review"
 )
 
 func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("fix").SetParent(parent)
 	dryRun := flags.Bool('n', "dry-run", "show the change screen and stop")
+	var refresh refreshFlag
+	flags.Value(0, "refresh", &refresh, "refetch releases older than musicbrainz.refresh_after first (--refresh=all: every release)")
 	return &ff.Command{
 		Name:      "fix",
-		Usage:     "turnip fix [-n] [PATH ...]",
+		Usage:     "turnip fix [-n] [--refresh[=all]] [PATH ...]",
 		ShortHelp: "make master files match the library",
 		LongHelp: "Makes each selected album's files match the database: tags are\n" +
 			"written exactly as the library has them, with every other tag\n" +
@@ -31,15 +35,59 @@ func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 			"whole library. Each album with changes shows the change screen and\n" +
 			"waits for [a] apply, [e] edit (as turnip edit), [q] quit, or [v]\n" +
 			"show all, so fix needs a terminal; -n shows the screens and changes\n" +
-			"nothing.",
+			"nothing.\n\n" +
+			"--refresh first refetches each selected album's release, one request\n" +
+			"a second, skipping releases fetched within musicbrainz.refresh_after;\n" +
+			"--refresh=all refetches every one. The change screen then shows what\n" +
+			"MusicBrainz changed. Overrides stay. The new release data and values\n" +
+			"are recorded only when the album is applied.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
-			return a.fix(ctx, args, *dryRun)
+			return a.fix(ctx, args, *dryRun, refresh)
 		},
 	}
 }
 
-func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
+// refreshFlag is --refresh: off, stale releases only, or all.
+type refreshFlag string
+
+const (
+	refreshStale = "stale"
+	refreshAll   = "all"
+)
+
+func (f *refreshFlag) String() string { return string(*f) }
+
+// IsBoolFlag lets --refresh stand alone.
+func (f *refreshFlag) IsBoolFlag() bool { return true }
+
+func (f *refreshFlag) Set(s string) error {
+	switch s {
+	case "true":
+		*f = refreshStale
+	case "false":
+		*f = ""
+	case refreshAll:
+		*f = refreshAll
+	default:
+		return errors.New(`want --refresh or --refresh=all`)
+	}
+	return nil
+}
+
+// due reports whether an album's release is refetched.
+func (f refreshFlag) due(al *catalog.Album, after time.Duration) bool {
+	if f == "" || al.Local() {
+		return false
+	}
+	if f == refreshAll {
+		return true
+	}
+	fetched, err := time.Parse(time.RFC3339Nano, al.FetchedAt)
+	return err != nil || time.Since(fetched) >= after
+}
+
+func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refreshFlag) error {
 	if !dryRun && !a.tty {
 		return usageErr(errors.New("not a terminal; fix shows each change for approval (-n previews)"))
 	}
@@ -66,7 +114,26 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
 		if ctx.Err() != nil {
 			break
 		}
-		p := pl.Plan(ctx, al)
+		target := al
+		var ed *importer.Edit
+		if refresh.due(al, time.Duration(s.cfg.MB.RefreshAfter)) {
+			if ed, err = w.im.Refresh(ctx, al); err != nil {
+				failed++
+				a.warn("%s: refresh: %v", al.Path, err)
+				continue
+			}
+			if ed.Changed {
+				target = ed.Album
+			} else if !dryRun {
+				// Nothing changed upstream: keep the new data, so the next
+				// refresh skips it.
+				if err := w.im.Record(ctx, ed); err != nil {
+					return failureErr(err)
+				}
+				ed = nil
+			}
+		}
+		p := pl.Plan(ctx, target)
 		if len(p.Errs) > 0 {
 			failed++
 			for _, e := range p.Errs {
@@ -74,7 +141,7 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
 			}
 			continue
 		}
-		if !p.HasWork() {
+		if !p.HasWork() && (ed == nil || !ed.Changed) {
 			unchanged++
 			continue
 		}
@@ -94,6 +161,11 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
 			fixed += n
 			quit = q
 		case "a":
+			if ed != nil && ed.Changed {
+				if err := w.im.Record(ctx, ed); err != nil {
+					return failureErr(err)
+				}
+			}
 			if err := ex.Apply(ctx, p); err != nil {
 				failed++
 				a.warn("%s: %v", al.Path, err)
