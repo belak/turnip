@@ -11,9 +11,32 @@ vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
-Phases 1 and 2 of the redesign are done: the database schema, config,
-metadata model, and `fix`. `import`, `edit`, and `mirror` come in the
-following phases, so for now nothing adds albums to the library.
+Phases 1 to 3 of the redesign are done: the database schema, config,
+metadata model, `import`, and `fix`. `edit`, `mirror`, and `fix
+--refresh` come in the following phases.
+
+```sh
+turnip import /path/to/master        # take in the existing master in place
+turnip import ~/rips/kind-of-blue    # match, review, copy in, fix
+turnip fix                           # make every file match the library
+```
+
+- `import [--release ID|URL] [--local] [--move] [-n] DIR...` imports each
+  album directory at or under DIR. An album is one directory whose FLAC
+  files each map to a track of one release: `--release`, else the
+  `MUSICBRAINZ_ALBUMID` its files agree on, else a prompt for a release ID
+  or URL (or `l` local, `s` skip). Tags come from MusicBrainz and the rip's
+  are discarded, with values about to be lost flagged on the change
+  screen; `--local` takes every field from the rip's tags instead. The
+  cover is the largest of the rip's cover file, its embedded front cover,
+  and the Cover Art Archive's. The change screen waits for `[a] apply`,
+  `[d] different match`, `[l] local`, `[s] skip`, or `[v] show all`. An
+  approved rip is copied whole (filtered by `[sidecars]`) through staging
+  to its template path, recorded, and fixed; the source is never changed,
+  and `--move` removes it afterwards. A DIR under the master is imported
+  in place. A template path that exists is an error, and albums already
+  imported are skipped. Without a terminal, only albums with a release ID
+  where every file maps are imported.
 
 - `fix [-n] [PATH...]` makes each album's files match the database: tags
   written exactly (every other tag removed), files and the album directory

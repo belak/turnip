@@ -19,7 +19,9 @@ the redesign commits; port from it rather than starting over.
 ## Layout
 
 - `cmd/turnip` - entrypoint
-- `internal/cli` - ff/v4 commands, exit codes, end-to-end tests
+- `internal/cli` - ff/v4 commands, prompts, exit codes; end-to-end tests,
+  including SIGKILL crash tests that re-run the test binary as turnip
+  (`TestMain` in `helpers_test.go`)
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/glob` - `**` path globs for sidecar and mirror filters
 - `internal/meta` - field registry and per-track field values: from
@@ -38,7 +40,10 @@ the redesign commits; port from it rather than starting over.
   encode keys, WAV reading, and the decoded-duration check
 - `internal/mp3` - the MPEG frame hash that proves a retag kept the audio
 - `internal/helper` - helper lookup and versions
-- `internal/mb` - MusicBrainz client, rate limiter, and release JSON
+- `internal/importer` - import discovery, release choice and track
+  mapping, cover choice, in-place records, and copying through staging
+- `internal/mb` - MusicBrainz client, Cover Art Archive fronts, rate
+  limiter, and release JSON
 - `internal/match` - track mapping, filename hints, candidate ranking
 - `internal/fsafe` - containment, symlink refusal, staging, verified copies
 - `internal/lock` - the single-writer flock
@@ -67,9 +72,10 @@ the redesign commits; port from it rather than starting over.
   `go.senan.xyz/taglib`.
 - Test audio is generated in tests with `flac` (and MP3s with `lame`),
   never copied from the real library. MusicBrainz tests use responses in the service's JSON format:
-  `internal/mb/testdata/release.json`, and a local fake server in the CLI
-  tests (`mbfake_test.go`, restored with import). Every CLI test points at
-  a fake or dead URL, so none reaches the real service. The one checked-in
+  `internal/mb/testdata/release.json`, and a local fake server in
+  `internal/cli/mbfake_test.go` that also serves Cover Art Archive fronts.
+  Every CLI test points at a fake or dead URL, so none reaches the real
+  service. The one checked-in
   image, `internal/art/testdata/progressive.jpg`, is a synthetic gradient
   made with `cjpeg -progressive`, since Go cannot encode progressive JPEG.
 - The real library (`/mnt/amarant/media/Music Lossless` on freya) is off

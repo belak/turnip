@@ -22,12 +22,10 @@ const Tolerance = 3 * time.Second
 // Local is one file of the album being matched.
 type Local struct {
 	// Name is the file name, for display.
-	Name string
-	Tags map[string][]string
-	// DirDisc is the disc number from a CD1/Disc 2-style directory, or 0.
-	DirDisc int
-	Length  time.Duration
-	Hint    Hint
+	Name   string
+	Tags   map[string][]string
+	Length time.Duration
+	Hint   Hint
 }
 
 // Hint is what a file name says when the file has no title or track
@@ -51,9 +49,9 @@ var hintRes = []*regexp.Regexp{
 // ParseHint reads "NN. Title", "NN - Title", or "D-NN Title" from a file
 // name, filling only what the tags lack: the title when there is no
 // TITLE, the number when there is no TRACKNUMBER, and the disc when there
-// is neither DISCNUMBER nor a disc directory. It returns an empty hint
-// when the tags have both a title and a track number.
-func ParseHint(name string, tags map[string][]string, dirDisc int) Hint {
+// is no DISCNUMBER. It returns an empty hint when the tags have both a
+// title and a track number.
+func ParseHint(name string, tags map[string][]string) Hint {
 	title := tagValue(tags, "title")
 	number := meta.ParseInt(tagValue(tags, "number"))
 	if title != "" && number != 0 {
@@ -78,7 +76,7 @@ func ParseHint(name string, tags map[string][]string, dirDisc int) Hint {
 		if number == 0 {
 			h.Number, _ = strconv.Atoi(get("number"))
 		}
-		if d := get("disc"); d != "" && dirDisc == 0 && meta.ParseInt(tagValue(tags, "disc")) == 0 {
+		if d := get("disc"); d != "" && meta.ParseInt(tagValue(tags, "disc")) == 0 {
 			h.Disc, _ = strconv.Atoi(d)
 		}
 		return h
@@ -94,12 +92,10 @@ func tagValue(tags map[string][]string, field string) string {
 	return ""
 }
 
-// Disc is the file's disc number for matching: a disc directory, the
-// DISCNUMBER tag, a filename hint, or 1.
+// Disc is the file's disc number for matching: the DISCNUMBER tag, a
+// filename hint, or 1.
 func (l Local) Disc() int {
 	switch {
-	case l.DirDisc != 0:
-		return l.DirDisc
 	case meta.ParseInt(tagValue(l.Tags, "disc")) != 0:
 		return meta.ParseInt(tagValue(l.Tags, "disc"))
 	case l.Hint.Disc != 0:

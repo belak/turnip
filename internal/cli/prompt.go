@@ -83,3 +83,16 @@ func (a *app) readLine() (string, error) {
 		return "", errors.Join(context.Canceled, a.ctx.Err())
 	}
 }
+
+// prompt asks for a line of free text on stderr. It returns false at end
+// of input or when cancelled.
+func (a *app) prompt(question string) (string, bool) {
+	fmt.Fprintf(a.stderr, "%s ", question)
+	line, err := a.readLine()
+	line = strings.TrimSpace(line)
+	if err != nil && line == "" {
+		fmt.Fprintln(a.stderr)
+		return "", false
+	}
+	return line, true
+}

@@ -5,14 +5,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
 
 	"github.com/belak/turnip/internal/catalog"
+	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/flac"
@@ -21,9 +24,107 @@ import (
 	"github.com/belak/turnip/internal/tags"
 )
 
-// mbService is the MusicBrainz service every test run talks to. Nothing
-// listens there, so no test reaches the real service.
-var mbService = &MusicBrainz{URL: "http://127.0.0.1:1"}
+// TestMain lets the test binary act as turnip in a subprocess, so tests
+// can kill it with SIGKILL at a crash point.
+func TestMain(m *testing.M) {
+	if os.Getenv("TURNIP_TEST_MAIN") == "1" {
+		if point := os.Getenv("TURNIP_TEST_CRASH"); point != "" {
+			crash.SetHook(func(p string) {
+				if p == point {
+					_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+				}
+			})
+		}
+		os.Exit(Run(context.Background(), os.Args[1:], IO{
+			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
+			TTY: os.Getenv("TURNIP_TEST_TTY") == "1",
+			MusicBrainz: &MusicBrainz{
+				URL: os.Getenv("TURNIP_TEST_MB_URL"), CoverArtURL: os.Getenv("TURNIP_TEST_CAA_URL"),
+			},
+		}))
+	}
+	os.Exit(m.Run())
+}
+
+// mbService is the MusicBrainz service every test run talks to. By
+// default nothing listens there, so no test reaches the real service;
+// tests that need releases start a fake one with newMBServer.
+var mbService = &MusicBrainz{URL: "http://127.0.0.1:1", CoverArtURL: "http://127.0.0.1:1"}
+
+// crashAt runs turnip in a subprocess that is killed with SIGKILL at a
+// crash point, and checks that it died there.
+func (e *env) crashAt(t *testing.T, point, input string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
+	cmd.Env = append(os.Environ(), "TURNIP_TEST_MAIN=1", "TURNIP_TEST_CRASH="+point, "TURNIP_TEST_TTY=1",
+		"XDG_DATA_HOME="+filepath.Join(e.dir, "data"),
+		"TURNIP_TEST_MB_URL="+mbService.URL, "TURNIP_TEST_CAA_URL="+mbService.CoverArtURL)
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.CombinedOutput()
+	exit, ok := err.(*exec.ExitError)
+	assert.True(t, ok, "turnip was not killed: %v\n%s", err, out)
+	status, _ := exit.Sys().(syscall.WaitStatus)
+	assert.True(t, status.Signaled() && status.Signal() == syscall.SIGKILL, "turnip did not die at %s: %v\n%s", point, err, out)
+	return string(out)
+}
+
+// rip writes an album of n tracks outside the master, under dir/rips/rel,
+// and returns its directory. extra tags replace or add to the defaults on
+// every track.
+func (e *env) rip(t *testing.T, rel string, n int, extra ...string) string {
+	t.Helper()
+	dir := filepath.Join(e.dir, "rips", rel)
+	writeAlbum(t, dir, n, extra...)
+	real, err := filepath.EvalSymlinks(dir)
+	assert.NoError(t, err)
+	return real
+}
+
+// writeAlbum writes n generated tracks into dir, named and tagged as a rip
+// might be.
+func writeAlbum(t *testing.T, dir string, n int, extra ...string) []string {
+	t.Helper()
+	var names []string
+	for i := 1; i <= n; i++ {
+		name := fmt.Sprintf("%02d song%d.flac", i, i)
+		kv := []string{"ALBUMARTIST", "Artist", "ALBUM", "Album", "DATE", "2000",
+			"TITLE", fmt.Sprintf("Song %d", i), "ARTIST", "Artist", "TRACKNUMBER", fmt.Sprint(i)}
+		for j := 0; j+1 < len(extra); j += 2 {
+			if k := slices.Index(kv, extra[j]); k >= 0 && k%2 == 0 {
+				kv[k+1] = extra[j+1]
+			} else {
+				kv = append(kv, extra[j], extra[j+1])
+			}
+		}
+		var kept []string
+		for j := 0; j+1 < len(kv); j += 2 {
+			if kv[j+1] != "" {
+				kept = append(kept, kv[j], kv[j+1])
+			}
+		}
+		fixture.FLAC{Tags: fixture.Tags(kept...), Tone: 300 + 37*i}.Write(t, filepath.Join(dir, name))
+		names = append(names, name)
+	}
+	return names
+}
+
+// hashTree hashes every file under dir, by relative path.
+func hashTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.Mode().IsRegular() {
+			rel, _ := filepath.Rel(dir, path)
+			out[rel], _, err = fsafe.Hash(path)
+		}
+		return err
+	})
+	assert.NoError(t, err)
+	return out
+}
 
 // cmd runs turnip with the env's config, in process, without a terminal.
 func (e *env) cmd(t *testing.T, args ...string) (int, string, string) {
@@ -49,19 +150,8 @@ func (e *env) local(t *testing.T, rel string, n int, extra ...string) {
 	assert.NoError(t, err)
 	defer d.Close()
 	na := catalog.NewAlbum{Path: rel}
-	for i := 1; i <= n; i++ {
-		name := fmt.Sprintf("%02d song%d.flac", i, i)
+	for _, name := range writeAlbum(t, filepath.Join(e.master, rel), n, extra...) {
 		abs := filepath.Join(e.master, rel, name)
-		kv := []string{"ALBUMARTIST", "Artist", "ALBUM", "Album", "DATE", "2000",
-			"TITLE", fmt.Sprintf("Song %d", i), "ARTIST", "Artist", "TRACKNUMBER", fmt.Sprint(i)}
-		for j := 0; j+1 < len(extra); j += 2 {
-			if k := slices.Index(kv, extra[j]); k >= 0 && k%2 == 0 {
-				kv[k+1] = extra[j+1]
-			} else {
-				kv = append(kv, extra[j], extra[j+1])
-			}
-		}
-		fixture.FLAC{Tags: fixture.Tags(kv...), Tone: 300 + 37*i}.Write(t, abs)
 		f, err := tags.Read(abs)
 		assert.NoError(t, err)
 		id, err := flac.AudioIdentity(ctx, abs)

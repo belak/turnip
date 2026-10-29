@@ -92,6 +92,52 @@ library`, reasons include `derived` (DISCTOTAL, TRACKTOTAL), `gain`, and
 `art`; the front cover and other embedded pictures show as `(front cover)`
 and `(other pictures)`. `[e] edit` joins the keys with edit in phase 4.
 
+**Batches** (3. Import). Each DIR is walked: every directory holding FLAC
+files is one album, so `turnip import ~/rips` or the master root imports
+every album under it. A directory whose subdirectories also hold FLAC
+files (`CD1/`, `CD2/` inside an album) is skipped as not one directory;
+disc directories with no audio beside them are separate albums.
+`--release` names one release, so it needs exactly one album.
+
+**Fitting a release** (3. Import). The rip fits when every file maps to a
+track and every track has a file: by release-track ID, then recording ID,
+then disc and track number with durations within 3 seconds. File names
+still give a track number or title when the tags lack them, for matching
+only; directory names are never read. A release that does not fit lists
+the files and tracks left over and offers `[d]`, `[l]`, or `[s]`.
+
+**Release ID in tags** (3. Import). Used only when every file has the same
+`MUSICBRAINZ_ALBUMID`.
+
+**`--local` without a terminal** (3. Import). Allowed: like `--release`,
+it is an explicit choice, so it imports without prompting.
+
+**Cover at import** (3, 9). Candidates are the rip's cover file (by
+`cover_names`, top level only), the first embedded front cover, and the
+Cover Art Archive front for the release; the largest by pixel count
+wins, earlier on a tie. Unless it already is the rip's `cover.jpg` or
+`cover.png`, it is written into the copy as `cover.<ext>`, replacing the
+copy's `cover.*` files (never the source's). An in-place import never
+replaces a file, so it only adds a cover to an album with no `cover.*`.
+
+**Interrupted copy** (3. Import). The copy is published, then recorded.
+When an import finds its template path holding every audio file of the
+rip, by name and audio identity, and no album records it, it takes the
+copy as already published and records it.
+
+**`--move`** (3. Import). Removes the files that were copied, then the
+source directory if nothing else is left; files import did not copy (an
+excluded `.m3u`) stay and are reported.
+
+**Import exit code** (3. Import). Exit 1 when an album could not be
+imported for a reason other than being skipped by choice or already
+imported: no release ID without a terminal, a release that does not fit,
+a collision, or a failed write.
+
+**MusicBrainz cache** (8). The MusicBrainz client keeps no response cache;
+import looks a release up in the library's cache first and records it
+there with the album.
+
 ### Open
 
 **Approving a whole library** (6. Change screen). After the in-place

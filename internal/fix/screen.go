@@ -24,7 +24,11 @@ const (
 // Review returns the plan as the change screen shows it.
 func (p *Plan) Review() *review.Album {
 	a := p.Album
-	ra := &review.Album{Header: p.header(), From: p.From, To: p.Dir, Missing: p.Missing}
+	from := p.From
+	if p.Label != "" {
+		from = p.Label
+	}
+	ra := &review.Album{Header: p.header(), From: from, To: p.Dir, Missing: p.Missing}
 	if p.Missing {
 		ra.To = p.From
 		ra.Tracks = make([]review.Track, len(a.Tracks))
@@ -53,7 +57,7 @@ func (p *Plan) Review() *review.Album {
 		}
 	}
 	if p.Cover != nil {
-		ra.Notes = append(ra.Notes, fmt.Sprintf("%s: written from the embedded front cover (%s)", p.Cover.Name, imageDesc(p.Cover.Data)))
+		ra.Notes = append(ra.Notes, fmt.Sprintf("%s: written from %s (%s)", p.Cover.Name, p.Cover.From, imageDesc(p.Cover.Data)))
 	}
 	if p.Measure {
 		n := fmt.Sprintf("%d tracks", len(p.Tracks))

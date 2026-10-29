@@ -79,11 +79,13 @@ type IO struct {
 	MusicBrainz *MusicBrainz
 }
 
-// MusicBrainz is a MusicBrainz web service and the spacing between its
-// requests. Tests point Turnip at a local server with recorded responses.
+// MusicBrainz is a MusicBrainz web service, the Cover Art Archive, and the
+// spacing between MusicBrainz requests. Tests point Turnip at a local
+// server.
 type MusicBrainz struct {
-	URL      string
-	Interval time.Duration
+	URL         string
+	CoverArtURL string
+	Interval    time.Duration
 }
 
 // Main runs turnip with args (without the program name) on the process's
@@ -133,6 +135,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		ShortHelp: "manage a FLAC master library and its mirrors",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
+			a.importCommand(rootFlags),
 			a.fixCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),

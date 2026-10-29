@@ -29,7 +29,7 @@ type Album struct {
 func Read(sa scan.Album) *Album {
 	a := &Album{Dir: sa.Dir, Other: sa.Other}
 	for _, tr := range sa.Tracks {
-		f, err := tags.Read(tr.Path)
+		f, err := tags.Read(tr)
 		if err != nil {
 			a.Errs = append(a.Errs, err)
 			continue

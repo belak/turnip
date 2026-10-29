@@ -20,8 +20,8 @@ func touch(t *testing.T, root string, paths ...string) {
 type albumSummary struct {
 	Dir    string
 	Tracks []string
-	Discs  []int
 	Other  []string
+	Nested []string
 }
 
 func summarize(t *testing.T, root string, res *Result) []albumSummary {
@@ -30,12 +30,11 @@ func summarize(t *testing.T, root string, res *Result) []albumSummary {
 	for _, a := range res.Albums {
 		rel, err := filepath.Rel(root, a.Dir)
 		assert.NoError(t, err)
-		s := albumSummary{Dir: rel, Other: a.Other}
+		s := albumSummary{Dir: rel, Other: a.Other, Nested: a.Nested}
 		for _, tr := range a.Tracks {
-			trRel, err := filepath.Rel(a.Dir, tr.Path)
+			trRel, err := filepath.Rel(a.Dir, tr)
 			assert.NoError(t, err)
 			s.Tracks = append(s.Tracks, trRel)
-			s.Discs = append(s.Discs, tr.Disc)
 		}
 		out = append(out, s)
 	}
@@ -48,13 +47,12 @@ func TestWalk(t *testing.T) {
 		"Artist/Album (2020)/01. One.flac",
 		"Artist/Album (2020)/02. Two.FLAC",
 		"Artist/Album (2020)/cover.jpg",
-		"Artist/Album (2020)/Scans/03. Hidden.flac",
+		"Artist/Album (2020)/Scans/back.jpg",
+		"Artist/Album (2020)/Bonus/03. Hidden.flac",
 		"Artist/Other (2021)/01. One.flac",
 		"Rip/CD1/01. A.flac",
 		"Rip/CD1/rip.log",
 		"Rip/Disc 2/01. B.flac",
-		"Mixed/CD1/01. A.flac",
-		"Mixed/Scans/back.jpg",
 		".turnip/staging/x/01. Staged.flac",
 		"Artist/.turnip/01. Also skipped.flac",
 		"Empty/notes.txt",
@@ -63,11 +61,15 @@ func TestWalk(t *testing.T) {
 	res := Walk(root)
 	assert.Equal(t, 0, len(res.Errs))
 	assert.Equal(t, []albumSummary{
-		{Dir: "Artist/Album (2020)", Tracks: []string{"01. One.flac", "02. Two.FLAC"}, Discs: []int{0, 0}, Other: []string{"cover.jpg"}},
-		{Dir: "Artist/Other (2021)", Tracks: []string{"01. One.flac"}, Discs: []int{0}},
-		{Dir: "Rip", Tracks: []string{"CD1/01. A.flac", "Disc 2/01. B.flac"}, Discs: []int{1, 2}, Other: []string{"CD1/rip.log"}},
+		{
+			Dir: "Artist/Album (2020)", Tracks: []string{"01. One.flac", "02. Two.FLAC"},
+			Other: []string{"cover.jpg", "Scans/back.jpg"}, Nested: []string{"Bonus"},
+		},
+		{Dir: "Artist/Other (2021)", Tracks: []string{"01. One.flac"}},
+		// Disc directories are separate albums; no directory names are read.
+		{Dir: "Rip/CD1", Tracks: []string{"01. A.flac"}, Other: []string{"rip.log"}},
+		{Dir: "Rip/Disc 2", Tracks: []string{"01. B.flac"}},
 	}, summarize(t, root, res))
-	assert.Equal(t, []string{filepath.Join(root, "Artist/Album (2020)/Scans")}, res.Nested)
 }
 
 func TestWalkAlbumRoot(t *testing.T) {

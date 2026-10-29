@@ -31,57 +31,72 @@ const SearchLimit = 25
 // retries bounds how often a rate-limited (503) request is retried.
 const retries = 3
 
+// DefaultCoverArtURL is the Cover Art Archive root.
+const DefaultCoverArtURL = "https://coverartarchive.org"
+
 // ErrNotFound is returned for a release MusicBrainz does not have.
 var ErrNotFound = errors.New("not found on MusicBrainz")
 
-// Cache stores raw responses. It is disposable: losing it only costs
-// refetching.
-type Cache interface {
-	Get(ctx context.Context, key string) (body []byte, fetched time.Time, ok bool, err error)
-	Put(ctx context.Context, key string, body []byte, fetched time.Time) error
-}
-
-// Client talks to the MusicBrainz web service. Requests are serialized by
-// the limiter.
+// Client talks to the MusicBrainz web service and the Cover Art Archive.
+// MusicBrainz requests are serialized by the limiter.
 type Client struct {
-	BaseURL   string
-	HTTP      *http.Client
-	UserAgent string
-	Limiter   *Limiter
-	// Cache, when set, serves responses younger than MaxAge and stores
-	// every response fetched.
-	Cache  Cache
-	MaxAge time.Duration
-	// NoCache refetches every request, still storing the responses.
-	NoCache bool
-	Now     func() time.Time
+	BaseURL     string
+	CoverArtURL string
+	HTTP        *http.Client
+	UserAgent   string
+	Limiter     *Limiter
 }
 
-// Response is a raw response body and when it was fetched.
-type Response struct {
-	Body      []byte
-	FetchedAt time.Time
-	// Cached is set when the body came from the cache.
-	Cached bool
-}
-
-// ReleaseKey is the cache key of a release lookup.
-func ReleaseKey(id string) string {
-	return "release/" + id + "?inc=" + releaseInc
-}
-
-// Release looks up a release by ID, with its tracks. maxAge, when
-// non-zero, overrides the client's MaxAge for this lookup.
-func (c *Client) Release(ctx context.Context, id string, maxAge time.Duration) (*Release, Response, error) {
+// Release looks up a release by ID, with its tracks, and returns it with
+// the raw JSON it was decoded from.
+func (c *Client) Release(ctx context.Context, id string) (*Release, []byte, error) {
 	if !IsMBID(id) {
-		return nil, Response{}, fmt.Errorf("%q is not a MusicBrainz release ID", id)
+		return nil, nil, fmt.Errorf("%q is not a MusicBrainz release ID", id)
 	}
-	resp, err := c.get(ctx, ReleaseKey(id), maxAge)
+	body, err := c.fetch(ctx, "release/"+id+"?inc="+releaseInc)
 	if err != nil {
-		return nil, resp, err
+		return nil, nil, err
 	}
-	r, err := Decode(resp.Body)
-	return r, resp, err
+	r, err := Decode(body)
+	return r, body, err
+}
+
+// FrontCover fetches a release's front cover from the Cover Art Archive,
+// or nil when it has none.
+func (c *Client) FrontCover(ctx context.Context, id string) ([]byte, error) {
+	base := c.CoverArtURL
+	if base == "" {
+		base = DefaultCoverArtURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/")+"/release/"+id+"/front", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	res, err := c.client().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fetch front cover: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	switch res.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("fetch front cover: %s", res.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+	if err != nil {
+		return nil, fmt.Errorf("fetch front cover: %w", err)
+	}
+	return body, nil
+}
+
+func (c *Client) client() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{Timeout: 30 * time.Second}
 }
 
 // SearchReleases searches releases by title and artist.
@@ -99,11 +114,11 @@ func (c *Client) SearchReleases(ctx context.Context, title, artist string) ([]Re
 	q := url.Values{}
 	q.Set("query", strings.Join(terms, " AND "))
 	q.Set("limit", strconv.Itoa(SearchLimit))
-	resp, err := c.get(ctx, "release?"+q.Encode(), 0)
+	body, err := c.fetch(ctx, "release?"+q.Encode())
 	if err != nil {
 		return nil, err
 	}
-	return DecodeSearch(resp.Body)
+	return DecodeSearch(body)
 }
 
 // DecodeSearch reads a release search response.
@@ -122,42 +137,6 @@ func phrase(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-func (c *Client) now() time.Time {
-	if c.Now != nil {
-		return c.Now()
-	}
-	return time.Now()
-}
-
-// get returns the response for key, a path and query below the service
-// root, from the cache when allowed.
-func (c *Client) get(ctx context.Context, key string, maxAge time.Duration) (Response, error) {
-	if maxAge == 0 {
-		maxAge = c.MaxAge
-	}
-	if c.Cache != nil && !c.NoCache && maxAge > 0 {
-		body, fetched, ok, err := c.Cache.Get(ctx, key)
-		if err != nil {
-			return Response{}, err
-		}
-		if ok && c.now().Sub(fetched) < maxAge {
-			return Response{Body: body, FetchedAt: fetched, Cached: true}, nil
-		}
-	}
-
-	body, err := c.fetch(ctx, key)
-	if err != nil {
-		return Response{}, err
-	}
-	resp := Response{Body: body, FetchedAt: c.now()}
-	if c.Cache != nil {
-		if err := c.Cache.Put(context.WithoutCancel(ctx), key, body, resp.FetchedAt); err != nil {
-			return resp, err
-		}
-	}
-	return resp, nil
-}
-
 func (c *Client) fetch(ctx context.Context, key string) ([]byte, error) {
 	base := c.BaseURL
 	if base == "" {
@@ -168,10 +147,7 @@ func (c *Client) fetch(ctx context.Context, key string) ([]byte, error) {
 		sep = "&"
 	}
 	u := strings.TrimSuffix(base, "/") + "/" + key + sep + "fmt=json"
-	client := c.HTTP
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
+	client := c.client()
 
 	for attempt := 0; ; attempt++ {
 		if c.Limiter != nil {

@@ -86,7 +86,7 @@ func TestParseHint(t *testing.T) {
 		if tags == nil {
 			tags = map[string][]string{}
 		}
-		assert.Equal(t, tt.want, ParseHint(tt.name, tags, 0), tt.name)
+		assert.Equal(t, tt.want, ParseHint(tt.name, tags), tt.name)
 	}
 	l := Local{Tags: map[string][]string{}, Hint: Hint{Number: 4, Disc: 2}}
 	assert.Equal(t, 4, l.Number())

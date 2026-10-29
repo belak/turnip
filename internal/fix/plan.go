@@ -53,12 +53,32 @@ type Plan struct {
 	Measure bool
 	// Errs stop the album; nothing of it is written.
 	Errs []string
+
+	// src is the root the files are read from: the master, or for an
+	// import, the rip's parent directory. outside is set for the latter.
+	src     fsafe.Root
+	outside bool
+	// Label names the album directory now on the change screen.
+	Label string
 }
 
 // Cover is a cover file to create in the album directory.
 type Cover struct {
 	Name string
 	Data []byte
+	// From says where the image came from, for the change screen.
+	From string
+}
+
+// Source is where an album's files are read from, when not from its
+// directory in the master.
+type Source struct {
+	// Root holds the album directory, the album's Path relative to it.
+	Root fsafe.Root
+	// Label names the directory on the change screen.
+	Label string
+	// Cover, when set, is the cover chosen for the album.
+	Cover *Cover
 }
 
 // TrackPlan is one track's work.
@@ -88,7 +108,7 @@ func (p *Plan) fail(format string, args ...any) {
 }
 
 // Moves reports whether the album directory moves.
-func (p *Plan) Moves() bool { return p.From != p.Dir }
+func (p *Plan) Moves() bool { return p.outside || p.From != p.Dir }
 
 // HasWork reports whether applying the plan writes anything.
 func (p *Plan) HasWork() bool {
@@ -105,7 +125,16 @@ func (p *Plan) HasWork() bool {
 
 // Plan reads an album's files and works out what to change.
 func (pl *Planner) Plan(ctx context.Context, a *catalog.Album) *Plan {
-	p := &Plan{Album: a, From: a.Path}
+	return pl.PlanSource(ctx, a, Source{})
+}
+
+// PlanSource plans an album whose files are read from src, as import does
+// for a rip outside the master. Such a plan is only shown, not applied.
+func (pl *Planner) PlanSource(ctx context.Context, a *catalog.Album, src Source) *Plan {
+	p := &Plan{Album: a, From: a.Path, src: pl.Root, Label: src.Label}
+	if src.Root.Path != "" && src.Root.Path != pl.Root.Path {
+		p.src, p.outside = src.Root, true
+	}
 	values := a.Values()
 	rendered := pl.Renderer.Album(values, ".flac")
 	for i, err := range rendered.TrackErrs {
@@ -145,7 +174,7 @@ func (pl *Planner) Plan(ctx context.Context, a *catalog.Album) *Plan {
 		return p
 	}
 	pl.checkCollisions(p)
-	pl.planArt(p)
+	pl.planArt(p, src.Cover)
 	pl.planGain(p)
 	for _, tp := range p.Tracks {
 		tp.Tags = pl.tags(tp)
@@ -157,8 +186,12 @@ func (pl *Planner) Plan(ctx context.Context, a *catalog.Album) *Plan {
 // locate finds the album directory: where the library says, or, after an
 // interrupted move, at its new path. An album found in neither is missing.
 func (pl *Planner) locate(ctx context.Context, p *Plan, rendered []string) bool {
-	if isDir(pl.Root, p.From) {
+	if isDir(p.src, p.From) {
 		return true
+	}
+	if p.outside {
+		p.fail("%s is not a directory", p.From)
+		return false
 	}
 	if p.Dir != p.From && isDir(pl.Root, p.Dir) && pl.holdsTracks(ctx, p, rendered) {
 		p.From = p.Dir
@@ -202,14 +235,14 @@ func isDir(root fsafe.Root, rel string) bool {
 // read reads one track's file, at its recorded name or, after an
 // interrupted rename, at its desired name. It reports a missing file.
 func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bool) {
-	abs, err := pl.Root.Abs(path.Join(p.From, tp.From))
+	abs, err := p.src.Abs(path.Join(p.From, tp.From))
 	if err != nil {
 		p.fail("%v", err)
 		return false
 	}
 	info, err := os.Lstat(abs)
-	if errors.Is(err, fs.ErrNotExist) && tp.To != tp.From {
-		alt, aerr := pl.Root.Abs(path.Join(p.From, tp.To))
+	if errors.Is(err, fs.ErrNotExist) && tp.To != tp.From && !p.outside {
+		alt, aerr := p.src.Abs(path.Join(p.From, tp.To))
 		if aerr == nil {
 			if id, ierr := flac.AudioIdentity(ctx, alt); ierr == nil && id == tp.Track.AudioID {
 				tp.From, abs = tp.To, alt
@@ -251,7 +284,7 @@ func (pl *Planner) checkCollisions(p *Plan) {
 		p.fail("%s/ is another album's path", p.Dir)
 		return
 	}
-	if p.Moves() && key != paths.Fold(p.From) {
+	if p.outside || (p.Moves() && key != paths.Fold(p.From)) {
 		abs, err := pl.Root.Abs(p.Dir)
 		if err != nil {
 			p.fail("%v", err)
@@ -268,7 +301,7 @@ func (pl *Planner) checkCollisions(p *Plan) {
 		}
 	}
 
-	abs, err := pl.Root.Abs(p.From)
+	abs, err := p.src.Abs(p.From)
 	if err != nil {
 		p.fail("%v", err)
 		return
@@ -320,14 +353,19 @@ func foldedSibling(root fsafe.Root, dir string) string {
 	return ""
 }
 
-// planArt picks the album's front cover: the largest cover.jpg or
-// cover.png, else the largest embedded front cover, written out as the
-// cover file. The embedded copy derives from it.
-func (pl *Planner) planArt(p *Plan) {
-	cover, err := pl.coverFile(p.From)
-	if err != nil {
-		p.fail("cover: %v", err)
-		return
+// planArt picks the album's front cover: the one chosen for an import,
+// else the largest cover.jpg or cover.png, else the largest embedded front
+// cover, written out as the cover file. The embedded copy derives from it.
+func (pl *Planner) planArt(p *Plan, chosen *Cover) {
+	var cover []byte
+	if chosen != nil {
+		p.Cover, cover = chosen, chosen.Data
+	} else {
+		var err error
+		if cover, err = coverFile(p.src, p.From); err != nil {
+			p.fail("cover: %v", err)
+			return
+		}
 	}
 	if cover == nil {
 		var best []byte
@@ -348,7 +386,7 @@ func (pl *Planner) planArt(p *Plan) {
 			return
 		}
 		info, _ := art.Inspect(best)
-		p.Cover = &Cover{Name: art.CoverStem + art.Ext(info.Format), Data: best}
+		p.Cover = &Cover{Name: art.CoverStem + art.Ext(info.Format), Data: best, From: "the embedded front cover"}
 		cover = best
 	}
 	embed, err := pl.Art.Embedded(cover)
@@ -359,10 +397,10 @@ func (pl *Planner) planArt(p *Plan) {
 	p.Embed, p.EmbedHash = embed, fsafe.HashBytes(embed)
 }
 
-// coverFile reads the album's cover file: the largest image named cover
+// coverFile reads an album's cover file: the largest image named cover
 // with an image extension.
-func (pl *Planner) coverFile(dir string) ([]byte, error) {
-	abs, err := pl.Root.Abs(dir)
+func coverFile(root fsafe.Root, dir string) ([]byte, error) {
+	abs, err := root.Abs(dir)
 	if err != nil {
 		return nil, err
 	}

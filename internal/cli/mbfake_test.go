@@ -1,0 +1,138 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/belak/turnip/internal/mb"
+)
+
+// mbServer is a local MusicBrainz web service answering release lookups in
+// the service's JSON format, plus Cover Art Archive front covers.
+type mbServer struct {
+	mu       sync.Mutex
+	releases map[string]*mb.Release
+	covers   map[string][]byte
+	// hits lists every request.
+	hits []string
+}
+
+// newMBServer starts a fake MusicBrainz service for the test and points
+// turnip at it.
+func newMBServer(t *testing.T) *mbServer {
+	t.Helper()
+	s := &mbServer{releases: map[string]*mb.Release{}, covers: map[string][]byte{}}
+	srv := httptest.NewServer(http.HandlerFunc(s.serve))
+	t.Cleanup(srv.Close)
+	old := mbService
+	mbService = &MusicBrainz{URL: srv.URL + "/ws/2", CoverArtURL: srv.URL + "/caa"}
+	t.Cleanup(func() { mbService = old })
+	return s
+}
+
+func (s *mbServer) serve(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !strings.HasPrefix(r.Header.Get("User-Agent"), "turnip/") {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/caa/release/"); ok {
+		id = strings.TrimSuffix(id, "/front")
+		s.hits = append(s.hits, "cover "+id)
+		if data, ok := s.covers[id]; ok {
+			_, _ = w.Write(data)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
+	id, ok := strings.CutPrefix(r.URL.Path, "/ws/2/release/")
+	if !ok || r.URL.Query().Get("fmt") != "json" {
+		http.NotFound(w, r)
+		return
+	}
+	s.hits = append(s.hits, "release "+id)
+	rel, ok := s.releases[id]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(rel)
+}
+
+func (s *mbServer) add(r *mb.Release) *mb.Release {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.releases[r.ID] = r
+	return r
+}
+
+func (s *mbServer) cover(id string, data []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.covers[id] = data
+}
+
+func (s *mbServer) requests() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.hits...)
+}
+
+// mbid returns test release ID n.
+func mbid(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
+
+func credit(name string) []mb.Credit {
+	return []mb.Credit{{Name: name, Artist: mb.Artist{ID: "artist-" + name, Name: name, SortName: name}}}
+}
+
+// relOpts describes a fake release. Tracks are 400 ms long, as the
+// generated fixtures are, titled "Track N" unless titles is set.
+type relOpts struct {
+	title, artist, date string
+	tracks              int
+	titles              []string
+}
+
+func release(n int, o relOpts) *mb.Release {
+	if o.title == "" {
+		o.title = "Album"
+	}
+	if o.artist == "" {
+		o.artist = "Artist"
+	}
+	if o.date == "" {
+		o.date = "2000"
+	}
+	if o.tracks == 0 {
+		o.tracks = 2
+	}
+	r := &mb.Release{
+		ID: mbid(n), Title: o.title, Date: o.date, Country: "US", Status: "Official",
+		ArtistCredit: credit(o.artist),
+		ReleaseGroup: mb.ReleaseGroup{ID: fmt.Sprintf("10000000-0000-4000-8000-%012d", n), Title: o.title, FirstReleaseDate: "1999"},
+		LabelInfo:    []mb.LabelInfo{{CatalogNumber: "CAT-" + strconv.Itoa(n)}},
+	}
+	m := mb.Medium{Position: 1, Format: "CD", TrackCount: o.tracks}
+	for p := 1; p <= o.tracks; p++ {
+		title := fmt.Sprintf("Track %d", p)
+		if p <= len(o.titles) {
+			title = o.titles[p-1]
+		}
+		length := 400
+		m.Tracks = append(m.Tracks, mb.Track{
+			ID: fmt.Sprintf("rt-%d-%d", n, p), Position: p, Number: strconv.Itoa(p), Title: title, Length: &length,
+			ArtistCredit: credit(o.artist),
+			Recording:    mb.Recording{ID: fmt.Sprintf("rec-%d-%d", n, p), Title: title},
+		})
+	}
+	r.Media = []mb.Medium{m}
+	return r
+}
