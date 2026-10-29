@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belak/turnip/internal/roots"
+	"github.com/belak/turnip/internal/fsafe"
 )
 
 // StateDir is the per-root directory Turnip owns. Walks never enter it.
-const StateDir = roots.StateDir
+const StateDir = fsafe.StateDir
 
 // discDir matches multi-disc rip subdirectories such as "CD1" or "Disc 2".
 var discDir = regexp.MustCompile(`(?i)^(cd|disc|disk)\s*(\d+)`)

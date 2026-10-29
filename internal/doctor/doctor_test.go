@@ -54,8 +54,8 @@ func TestRoots(t *testing.T) {
 
 	checks := Roots([]config.Root{
 		{Key: "library.master", Path: master},
-		{Key: "profiles.mp3.root", Path: filepath.Join(dir, "unmounted")},
-		{Key: "profiles.inner.root", Path: master},
+		{Key: "mirrors.mp3.root", Path: filepath.Join(dir, "unmounted")},
+		{Key: "mirrors.inner.root", Path: master},
 	})
 
 	tests := []struct {
@@ -64,8 +64,8 @@ func TestRoots(t *testing.T) {
 		detail string
 	}{
 		{"library.master", OK, master + " (not a mount point)"},
-		{"profiles.mp3.root", Fail, "no such file"},
-		{"profiles.inner.root", Fail, "overlaps library.master"},
+		{"mirrors.mp3.root", Fail, "no such file"},
+		{"mirrors.inner.root", Fail, "overlaps library.master"},
 	}
 	assert.Equal(t, len(tests), len(checks))
 	for i, tt := range tests {

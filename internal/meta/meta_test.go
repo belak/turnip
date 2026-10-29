@@ -1,54 +1,56 @@
 package meta
 
 import (
+	"os"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
+
+	"github.com/belak/turnip/internal/mb"
 )
 
 func TestRegistryMatchesSpec(t *testing.T) {
 	type row struct {
-		scope    Scope
 		typ      Type
 		editable bool
 		required bool
 	}
 	want := map[string]row{
-		"album":             {AlbumScope, String, true, true},
-		"albumartist":       {AlbumScope, String, true, true},
-		"albumartist_sort":  {AlbumScope, String, true, false},
-		"genre":             {AlbumScope, String, true, false},
-		"date":              {AlbumScope, Date, true, false},
-		"year":              {AlbumScope, Int, false, false},
-		"original_date":     {AlbumScope, Date, true, false},
-		"compilation":       {AlbumScope, Bool, true, false},
-		"discs":             {AlbumScope, Int, false, false},
-		"mb_albumid":        {AlbumScope, MBID, false, false},
-		"mb_albumartistid":  {AlbumScope, MBIDList, false, false},
-		"mb_releasegroupid": {AlbumScope, MBID, false, false},
-		"cover":             {AlbumScope, Image, false, false},
-		"title":             {TrackScope, String, true, true},
-		"artist":            {TrackScope, String, true, false},
-		"composer":          {TrackScope, String, true, false},
-		"composer_sort":     {TrackScope, String, true, false},
-		"disc":              {TrackScope, Int, true, false},
-		"number":            {TrackScope, Int, true, true},
-		"disc_tracks":       {TrackScope, Int, false, false},
-		"lyrics":            {TrackScope, String, true, false},
-		"mb_trackid":        {TrackScope, MBID, false, false},
-		"mb_releasetrackid": {TrackScope, MBID, false, false},
-		"mb_artistid":       {TrackScope, MBIDList, false, false},
-		"rg_track_gain":     {TrackScope, Analysis, false, false},
-		"rg_track_peak":     {TrackScope, Analysis, false, false},
-		"rg_album_gain":     {TrackScope, Analysis, false, false},
-		"rg_album_peak":     {TrackScope, Analysis, false, false},
+		"album":             {String, true, true},
+		"albumartist":       {String, true, true},
+		"albumartist_sort":  {String, true, false},
+		"genre":             {String, true, false},
+		"date":              {Date, true, false},
+		"year":              {Int, false, false},
+		"original_date":     {Date, true, false},
+		"compilation":       {Bool, true, false},
+		"discs":             {Int, false, false},
+		"mb_albumid":        {MBID, false, false},
+		"mb_albumartistid":  {MBIDList, false, false},
+		"mb_releasegroupid": {MBID, false, false},
+		"cover":             {Image, false, false},
+		"title":             {String, true, true},
+		"artist":            {String, true, false},
+		"composer":          {String, true, false},
+		"composer_sort":     {String, true, false},
+		"disc":              {Int, true, false},
+		"number":            {Int, true, true},
+		"disc_tracks":       {Int, false, false},
+		"lyrics":            {String, true, false},
+		"mb_trackid":        {MBID, false, false},
+		"mb_releasetrackid": {MBID, false, false},
+		"mb_artistid":       {MBIDList, false, false},
+		"rg_track_gain":     {Analysis, false, false},
+		"rg_track_peak":     {Analysis, false, false},
+		"rg_album_gain":     {Analysis, false, false},
+		"rg_album_peak":     {Analysis, false, false},
 	}
 
 	got := map[string]row{}
 	for _, f := range Fields() {
 		_, dup := got[f.Name]
 		assert.False(t, dup, "duplicate field %s", f.Name)
-		got[f.Name] = row{f.Scope, f.Type, f.Editable, f.Required}
+		got[f.Name] = row{f.Type, f.Editable, f.Required}
 		if f.Derived {
 			assert.False(t, f.Editable, "derived field %s is editable", f.Name)
 		}
@@ -70,156 +72,100 @@ func TestTagsAreUnique(t *testing.T) {
 	assert.False(t, IsKeptTag("YEAR"))
 }
 
-func tags(kv ...string) TrackTags {
+func tags(kv ...string) map[string][]string {
 	m := map[string][]string{}
 	for i := 0; i < len(kv); i += 2 {
 		m[kv[i]] = append(m[kv[i]], kv[i+1])
 	}
-	return TrackTags{Tags: m}
+	return m
 }
 
 func TestFromTags(t *testing.T) {
-	a := FromTags([]TrackTags{
-		tags("ALBUM", "Kind of Blue", "ALBUMARTIST", "Miles Davis", "DATE", "1959-08-17",
-			"TITLE", "So What", "ARTIST", "Miles Davis", "TRACKNUMBER", "1/5", "DISCNUMBER", "1",
-			"MUSICBRAINZ_ARTISTID", "a", "MUSICBRAINZ_ARTISTID", "b", "GENRE", "Jazz"),
-		tags("ALBUM", "Kind of Blue", "ALBUMARTIST", "Miles Davis",
-			"TITLE", "Freddie Freeloader", "TRACKNUMBER", "2", "DISCNUMBER", "1/1"),
-		tags("ALBUM", "Kind Of Blue", "TITLE", "Blue in Green", "TRACKNUMBER", "3"),
-	})
+	v := FromTags(tags("ALBUM", "Kind of Blue", "ALBUMARTIST", "Miles Davis", "DATE", "1959-08-17",
+		"TITLE", "So What", "ARTIST", "Miles Davis", "TRACKNUMBER", "1/5", "DISCNUMBER", "01",
+		"MUSICBRAINZ_ARTISTID", "a", "MUSICBRAINZ_ARTISTID", "b", "GENRE", "Jazz",
+		"COMPILATION", "0", "YEAR", "1959", "REPLAYGAIN_TRACK_GAIN", "-1 dB", "COMMENT", "EAC"))
+	assert.Equal(t, Values{
+		"album":       {"Kind of Blue"},
+		"albumartist": {"Miles Davis"},
+		"date":        {"1959-08-17"},
+		"title":       {"So What"},
+		"artist":      {"Miles Davis"},
+		"number":      {"1"},
+		"disc":        {"1"},
+		"mb_artistid": {"a", "b"},
+		"genre":       {"Jazz"},
+	}, v)
 
-	assert.Equal(t, "Kind of Blue", a.Album)
-	assert.Equal(t, "Miles Davis", a.AlbumArtist)
-	assert.Equal(t, "Jazz", a.Genre)
-	assert.Equal(t, "1959-08-17", a.Date)
-	assert.Equal(t, 1959, a.Year)
-	assert.Equal(t, 1, a.Discs)
-	assert.False(t, a.Compilation)
-	assert.Equal(t, 3, len(a.Tracks))
-	assert.Equal(t, 1, a.Tracks[0].Number)
-	assert.Equal(t, []string{"a", "b"}, a.Tracks[0].MBArtistID)
-	assert.Equal(t, 1, a.Tracks[1].Disc)
-	assert.Equal(t, 0, a.Tracks[2].Disc)
-	assert.Equal(t, 2, a.Tracks[0].DiscTracks)
-	assert.Equal(t, 1, a.Tracks[2].DiscTracks)
+	assert.Equal(t, "1", FromTags(tags("ALBUMARTIST", "Various Artists")).Get("compilation"))
+	assert.Equal(t, "", FromTags(tags("ALBUMARTIST", "various artists")).Get("compilation"))
+	assert.Equal(t, "1", FromTags(tags("COMPILATION", "1")).Get("compilation"))
 }
 
 func TestDerive(t *testing.T) {
-	withDisc := func(f TrackTags, disc int) TrackTags {
-		f.Disc = disc
-		return f
+	tracks := []Values{
+		{"date": {"1959-08-17"}, "disc": {"1"}, "number": {"1"}},
+		{"date": {"19x9"}, "disc": {"2"}, "number": {"1"}},
+		{"disc": {"2"}, "number": {"2"}},
 	}
+	got := Derive(tracks, 0)
+	assert.Equal(t, "1959", got[0].Get("year"))
+	assert.Equal(t, "", got[1].Get("year"))
+	assert.Equal(t, []string{"2", "2", "2"}, []string{got[0].Get("discs"), got[1].Get("discs"), got[2].Get("discs")})
+	assert.Equal(t, []string{"1", "2", "2"}, []string{got[0].Get("disc_tracks"), got[1].Get("disc_tracks"), got[2].Get("disc_tracks")})
+	assert.Equal(t, "", tracks[0].Get("year"), "input is not modified")
 
-	tests := []struct {
-		name        string
-		files       []TrackTags
-		year        int
-		discs       int
-		compilation bool
-		discTracks  []int
-		trackDiscs  []int
-	}{
-		{
-			name:       "date gives year",
-			files:      []TrackTags{tags("DATE", "1959-08-17")},
-			year:       1959,
-			discTracks: []int{1},
-			trackDiscs: []int{0},
-		},
-		{
-			name:       "unparseable date",
-			files:      []TrackTags{tags("DATE", "19x9")},
-			discTracks: []int{1},
-			trackDiscs: []int{0},
-		},
-		{
-			name:        "various artists is a compilation",
-			files:       []TrackTags{tags("ALBUMARTIST", "Various Artists")},
-			compilation: true,
-			discTracks:  []int{1},
-			trackDiscs:  []int{0},
-		},
-		{
-			name:       "various artists match is exact and case-sensitive",
-			files:      []TrackTags{tags("ALBUMARTIST", "various artists")},
-			discTracks: []int{1},
-			trackDiscs: []int{0},
-		},
-		{
-			name:       "various artists substring is not a compilation",
-			files:      []TrackTags{tags("ALBUMARTIST", "Various Artists & Friends")},
-			discTracks: []int{1},
-			trackDiscs: []int{0},
-		},
-		{
-			name:        "compilation tag",
-			files:       []TrackTags{tags("ALBUMARTIST", "X", "COMPILATION", "1")},
-			compilation: true,
-			discTracks:  []int{1},
-			trackDiscs:  []int{0},
-		},
-		{
-			name: "multi-disc",
-			files: []TrackTags{
-				tags("DISCNUMBER", "1", "TRACKNUMBER", "1"),
-				tags("DISCNUMBER", "2", "TRACKNUMBER", "1"),
-				tags("DISCNUMBER", "2/2", "TRACKNUMBER", "2"),
-			},
-			discs:      2,
-			discTracks: []int{1, 2, 2},
-			trackDiscs: []int{1, 2, 2},
-		},
-		{
-			name:       "disc from directory overrides tag",
-			files:      []TrackTags{withDisc(tags("DISCNUMBER", "1"), 2)},
-			discs:      2,
-			discTracks: []int{1},
-			trackDiscs: []int{2},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			a := FromTags(tt.files)
-			assert.Equal(t, tt.year, a.Year)
-			assert.Equal(t, tt.discs, a.Discs)
-			assert.Equal(t, tt.compilation, a.Compilation)
-			var discTracks, trackDiscs []int
-			for _, tr := range a.Tracks {
-				discTracks = append(discTracks, tr.DiscTracks)
-				trackDiscs = append(trackDiscs, tr.Disc)
-			}
-			assert.Equal(t, tt.discTracks, discTracks)
-			assert.Equal(t, tt.trackDiscs, trackDiscs)
-		})
-	}
+	assert.Equal(t, "3", Derive([]Values{{"disc": {"1"}}}, 3)[0].Get("discs"))
 }
 
 func TestTagFallback(t *testing.T) {
 	tests := []struct {
-		name  string
-		files []TrackTags
-		want  string
+		name string
+		tags map[string][]string
+		want string
 	}{
-		{"lyrics", []TrackTags{tags("LYRICS", "a")}, "a"},
-		{"unsynced lyrics only", []TrackTags{tags("UNSYNCEDLYRICS", "b")}, "b"},
-		{"lyrics preferred", []TrackTags{tags("UNSYNCEDLYRICS", "b", "LYRICS", "a")}, "a"},
-		{"neither", []TrackTags{tags("TITLE", "x")}, ""},
+		{"lyrics", tags("LYRICS", "a"), "a"},
+		{"unsynced lyrics only", tags("UNSYNCEDLYRICS", "b"), "b"},
+		{"lyrics preferred", tags("UNSYNCEDLYRICS", "b", "LYRICS", "a"), "a"},
+		{"neither", tags("TITLE", "x"), ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, FromTags(tt.files).Tracks[0].Lyrics)
+			assert.Equal(t, tt.want, FromTags(tt.tags).Get("lyrics"))
 		})
 	}
 }
 
-func TestSortTracks(t *testing.T) {
-	a := FromTags([]TrackTags{
-		tags("DISCNUMBER", "2", "TRACKNUMBER", "1", "TITLE", "c"),
-		tags("DISCNUMBER", "1", "TRACKNUMBER", "2", "TITLE", "b"),
-		tags("DISCNUMBER", "1", "TRACKNUMBER", "1", "TITLE", "a"),
-	})
-	a.SortTracks()
-	assert.Equal(t, []string{"a", "b", "c"}, []string{a.Tracks[0].Title, a.Tracks[1].Title, a.Tracks[2].Title})
+func TestTags(t *testing.T) {
+	v := Derive([]Values{{
+		"album": {"Kind of Blue"}, "title": {"So What"}, "number": {"1"}, "disc": {"1"},
+		"compilation": {"1"}, "lyrics": {"words"}, "date": {"1959"}, "mb_artistid": {"a", "b"},
+	}}, 0)[0]
+	assert.Equal(t, map[string][]string{
+		"ALBUM": {"Kind of Blue"}, "TITLE": {"So What"}, "TRACKNUMBER": {"1"}, "DISCNUMBER": {"1"},
+		"COMPILATION": {"1"}, "LYRICS": {"words"}, "DATE": {"1959"}, "MUSICBRAINZ_ARTISTID": {"a", "b"},
+		"DISCTOTAL": {"1"}, "TRACKTOTAL": {"1"},
+	}, Tags(v))
+	assert.Equal(t, map[string][]string{}, Tags(Values{"compilation": {"0"}}))
+}
+
+func TestFromRelease(t *testing.T) {
+	data, err := os.ReadFile("../mb/testdata/release.json")
+	assert.NoError(t, err)
+	r, err := mb.Decode(data)
+	assert.NoError(t, err)
+	refs := r.Tracks()
+
+	v, ok := FromRelease(r, refs[0].Track.ID)
+	assert.True(t, ok)
+	assert.Equal(t, r.Title, v.Get("album"))
+	assert.Equal(t, r.ID, v.Get("mb_albumid"))
+	assert.Equal(t, refs[0].Track.Title, v.Get("title"))
+	assert.Equal(t, refs[0].Track.ID, v.Get("mb_releasetrackid"))
+	assert.Equal(t, "1", v.Get("number"))
+
+	_, ok = FromRelease(r, "nope")
+	assert.False(t, ok)
 }
 
 func TestParseInt(t *testing.T) {

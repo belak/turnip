@@ -45,14 +45,11 @@ var errPartial = errors.New("completed with errors")
 type app struct {
 	ctx        context.Context
 	stdin      *bufio.Reader
-	lines      chan lineResult
-	wants      chan struct{}
-	reading    bool
-	eof        bool
 	stdout     io.Writer
 	stderr     io.Writer
 	tty        bool
 	configPath string
+	dbPath     string
 	// editorIn and editorOut are the terminal $EDITOR runs on.
 	editorIn  io.Reader
 	editorOut io.Writer
@@ -120,21 +117,14 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 
 	rootFlags := ff.NewFlagSet("turnip")
 	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $TURNIP_CONFIG, then $XDG_CONFIG_HOME/turnip/config.toml)")
+	rootFlags.StringVar(&a.dbPath, 0, "db", "", "library database (default $TURNIP_DB, then $XDG_DATA_HOME/turnip/turnip.db)")
 
 	root := &ff.Command{
 		Name:      "turnip",
 		Usage:     "turnip [FLAGS] <SUBCOMMAND> ...",
-		ShortHelp: "manage a FLAC master library and its MP3 tree",
+		ShortHelp: "manage a FLAC master library and its mirrors",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
-			a.importCommand(rootFlags),
-			a.editCommand(rootFlags),
-			a.refreshCommand(rootFlags),
-			a.reconcileCommand(rootFlags),
-			a.exportCommand(rootFlags),
-			a.forgetCommand(rootFlags),
-			a.showCommand(rootFlags),
-			a.statusCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},
@@ -203,6 +193,12 @@ func (a *app) resolveConfigPath() (string, error) {
 	return config.DefaultPath()
 }
 
-func (a *app) warn(format string, args ...any) {
-	fmt.Fprintf(a.stderr, "turnip: "+format+"\n", args...)
+func (a *app) resolveDBPath() (string, error) {
+	if a.dbPath != "" {
+		return a.dbPath, nil
+	}
+	if env := os.Getenv("TURNIP_DB"); env != "" {
+		return env, nil
+	}
+	return config.DefaultDatabasePath()
 }

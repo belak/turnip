@@ -11,35 +11,28 @@ master = ""
 media = ["CD", "Digital Media|File", "Vinyl"]
 countries = ["US", "GB|UK", "Europe"]
 
-# How old a cached MusicBrainz response may be: for import (lookups and
-# searches) and for refresh. --no-cache refetches regardless.
+# Cached releases never expire; fix --refresh skips releases fetched more
+# recently than refresh_after ("90d", "36h").
 [musicbrainz]
-cache_hours = 24
-refresh_cache_hours = 168
-
-# featured_artists moves a featured credit from ARTIST into the title, as
-# beets' ftintitle did.
-[policy]
-featured_artists = true
-featured_in_title = "(feat. {})"
+refresh_after = "90d"
 
 [analysis]
 replaygain = true
 
-# <album artist>/<album> (<year>)[ edition]/[<disc>.]<track>. <title>[ (<track artist>)]
+# <album artist>/<album> (<year>)/[<disc>.]<track>. <title>[ (<track artist>)]
 #
 # year and track are zero-padded like beets' PaddedInt fields.
 [paths]
 album = [
-  'albumartist',
-  'album + " (" + pad(year, 4) + ")" + edition_suffix',
+  'albumartist != "" ? albumartist : "Unknown Artist"',
+  '(album != "" ? album : "Unknown Album") + " (" + pad(year, 4) + ")"',
   '''(discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " + title +
      (compilation ? " (" + artist + ")" : "")''',
 ]
 
 # ascii transliterates each path component to ASCII before the replacements
 # run (é becomes e, 你好 becomes Ni Hao). Tags keep the real text. It applies
-# to the master and every profile.
+# to the master and every mirror.
 ascii = false
 
 # Ordered replacements, applied to each path component. These are the beets
@@ -121,14 +114,17 @@ with = ""
 pattern = '^-'
 with = "_"
 
+# The master cover file keeps the original image; embed_max bounds the
+# copy embedded in master tracks.
 [art]
-master_max = 1200
-embed_max = 500
+embed_max = 1024
 jpeg_quality = 90
 # Matched against the whole file stem, case-insensitively.
 cover_names = ["cover", "front", "art", "album", "folder"]
 
+# Non-audio files that travel with an album, by glob over paths relative to
+# the album directory. A pattern without a slash matches the file name.
 [sidecars]
-copy = ["*.cue", "*.log", "*.txt", "*.pdf", "*.jpg", "*.jpeg", "*.png"]
-pair = ["*.lrc"]
+enable = true
+include = ["**"]
 exclude = ["*.m3u", "*.m3u8"]

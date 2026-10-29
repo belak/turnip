@@ -55,10 +55,6 @@ type Env struct {
 	MBTrackID        string   `expr:"mb_trackid"`
 	MBReleaseTrackID string   `expr:"mb_releasetrackid"`
 	MBArtistID       []string `expr:"mb_artistid"`
-
-	// EditionSuffix is empty or a bracketed disambiguator with its leading
-	// space, such as " [2014]".
-	EditionSuffix string `expr:"edition_suffix"`
 }
 
 var padFunc = expr.Function("pad",
@@ -123,10 +119,11 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %s", e.Path, e.Reason)
 }
 
-// Track renders one track's relative path. ext is the file extension with
-// its dot, such as ".flac".
-func (r *Renderer) Track(a *meta.Album, t *meta.Track, editionSuffix, ext string) (string, error) {
-	env := r.env(a, t, editionSuffix)
+// Track renders one track's relative path from its values, derived fields
+// included (see meta.Derive). ext is the file extension with its dot, such
+// as ".flac".
+func (r *Renderer) Track(v meta.Values, ext string) (string, error) {
+	env := envOf(v)
 
 	parts := make([]string, 0, len(r.components))
 	for i, prog := range r.components {
@@ -181,34 +178,32 @@ func (r *Renderer) Sanitize(comp string) string {
 	return norm.NFC.String(comp)
 }
 
-func (r *Renderer) env(a *meta.Album, t *meta.Track, editionSuffix string) Env {
+func envOf(v meta.Values) Env {
 	return Env{
-		Album:            a.Album,
-		AlbumArtist:      a.AlbumArtist,
-		AlbumArtistSort:  a.AlbumArtistSort,
-		Genre:            a.Genre,
-		Date:             a.Date,
-		Year:             a.Year,
-		OriginalDate:     a.OriginalDate,
-		Compilation:      a.Compilation,
-		Discs:            a.Discs,
-		MBAlbumID:        a.MBAlbumID,
-		MBAlbumArtistID:  a.MBAlbumArtistID,
-		MBReleaseGroupID: a.MBReleaseGroupID,
+		Album:            v.Get("album"),
+		AlbumArtist:      v.Get("albumartist"),
+		AlbumArtistSort:  v.Get("albumartist_sort"),
+		Genre:            v.Get("genre"),
+		Date:             v.Get("date"),
+		Year:             v.Int("year"),
+		OriginalDate:     v.Get("original_date"),
+		Compilation:      v.Bool("compilation"),
+		Discs:            v.Int("discs"),
+		MBAlbumID:        v.Get("mb_albumid"),
+		MBAlbumArtistID:  v["mb_albumartistid"],
+		MBReleaseGroupID: v.Get("mb_releasegroupid"),
 
-		Title:            t.Title,
-		Artist:           t.Artist,
-		Composer:         t.Composer,
-		ComposerSort:     t.ComposerSort,
-		Disc:             t.Disc,
-		Number:           t.Number,
-		DiscTracks:       t.DiscTracks,
-		Lyrics:           t.Lyrics,
-		MBTrackID:        t.MBTrackID,
-		MBReleaseTrackID: t.MBReleaseTrackID,
-		MBArtistID:       t.MBArtistID,
-
-		EditionSuffix: editionSuffix,
+		Title:            v.Get("title"),
+		Artist:           v.Get("artist"),
+		Composer:         v.Get("composer"),
+		ComposerSort:     v.Get("composer_sort"),
+		Disc:             v.Int("disc"),
+		Number:           v.Int("number"),
+		DiscTracks:       v.Int("disc_tracks"),
+		Lyrics:           v.Get("lyrics"),
+		MBTrackID:        v.Get("mb_trackid"),
+		MBReleaseTrackID: v.Get("mb_releasetrackid"),
+		MBArtistID:       v["mb_artistid"],
 	}
 }
 
@@ -217,7 +212,7 @@ type AlbumPaths struct {
 	// Dir is the album directory relative to the root, from the first
 	// track that rendered.
 	Dir string
-	// Tracks holds each track's path, aligned with Album.Tracks. A track
+	// Tracks holds each track's path, aligned with the input. A track
 	// that failed has an empty path and an entry in TrackErrs.
 	Tracks    []string
 	TrackErrs []error
@@ -226,15 +221,16 @@ type AlbumPaths struct {
 	Errs []error
 }
 
-// Album renders every track of an album and checks the album as a whole.
-func (r *Renderer) Album(a *meta.Album, editionSuffix, ext string) *AlbumPaths {
+// Album renders every track of an album, with derived fields set, and
+// checks the album as a whole.
+func (r *Renderer) Album(tracks []meta.Values, ext string) *AlbumPaths {
 	out := &AlbumPaths{
-		Tracks:    make([]string, len(a.Tracks)),
-		TrackErrs: make([]error, len(a.Tracks)),
+		Tracks:    make([]string, len(tracks)),
+		TrackErrs: make([]error, len(tracks)),
 	}
 	seen := map[string]string{}
-	for i, t := range a.Tracks {
-		rel, err := r.Track(a, t, editionSuffix, ext)
+	for i, v := range tracks {
+		rel, err := r.Track(v, ext)
 		if err != nil {
 			out.TrackErrs[i] = err
 			continue

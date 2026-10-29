@@ -15,10 +15,6 @@ type env struct {
 	dir    string
 	master string
 	config string
-	// mp3, when set, is the root of an mp3 profile written into every
-	// config, with profileExtra in its table.
-	mp3          string
-	profileExtra string
 }
 
 // newEnv makes a master root and a config pointing at it, with the
@@ -31,15 +27,13 @@ func newEnv(t *testing.T) *env {
 	e.writeConfig(t, "")
 	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
 	t.Setenv("TURNIP_CONFIG", "")
+	t.Setenv("TURNIP_DB", "")
 	return e
 }
 
 func (e *env) writeConfig(t *testing.T, extra string) {
 	t.Helper()
 	doc := "schema = 1\n[library]\nmaster = \"" + e.master + "\"\n" + extra
-	if e.mp3 != "" {
-		doc += "\n[profiles.mp3]\nroot = \"" + e.mp3 + "\"\n" + e.profileExtra
-	}
 	assert.NoError(t, os.WriteFile(e.config, []byte(doc), 0o644))
 }
 
@@ -105,11 +99,11 @@ func TestConfigLoad(t *testing.T) {
 		{
 			name: "doctor reports a missing root",
 			setup: func(t *testing.T, e *env) {
-				e.writeConfig(t, "[profiles.mp3]\nroot = \""+filepath.Join(e.dir, "mp3")+"\"\n")
+				e.writeConfig(t, "[mirrors.mp3]\nroot = \""+filepath.Join(e.dir, "mp3")+"\"\n")
 			},
 			command: "doctor",
 			code:    exitFailure,
-			output:  "FAIL  root      profiles.mp3.root",
+			output:  "FAIL  root      mirrors.mp3.root",
 		},
 	}
 	for _, tt := range tests {
@@ -125,7 +119,6 @@ func TestConfigLoad(t *testing.T) {
 
 func TestConfigFromEnv(t *testing.T) {
 	e := newEnv(t)
-	e.initRoot(t)
 	t.Setenv("TURNIP_CONFIG", e.config)
 	code, stdout, _ := run(t, "doctor")
 	assert.Contains(t, stdout, "ok    config    "+e.config)
@@ -135,27 +128,32 @@ func TestConfigFromEnv(t *testing.T) {
 
 func TestDoctor(t *testing.T) {
 	e := newEnv(t)
-	code, stdout, _ := run(t, "--config", e.config, "doctor")
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stdout, "FAIL  marker    library.master")
-	assert.Contains(t, stdout, "doctor --init-root")
-	assert.Contains(t, stdout, "not created yet")
-
-	e.initRoot(t)
 	code, stdout, stderr := run(t, "--config", e.config, "doctor")
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	for _, want := range []string{
 		"ok    root      library.master",
-		"ok    marker    library.master",
 		"ok    helper    flac",
 		"ok    helper    lame",
 		"ok    helper    rsgain",
-		"ok    database",
-		"ok    schema",
+		"info  database  " + filepath.Join(e.dir, "data", "turnip", "turnip.db"),
+		"not created yet",
 		"ok    lock",
 	} {
 		assert.Contains(t, stdout, want)
 	}
+
+	t.Run("database path", func(t *testing.T) {
+		flag := filepath.Join(e.dir, "flag.db")
+		_, stdout, _ := run(t, "--config", e.config, "--db", flag, "doctor")
+		assert.Contains(t, stdout, "database  "+flag)
+
+		env := filepath.Join(e.dir, "env.db")
+		t.Setenv("TURNIP_DB", env)
+		_, stdout, _ = run(t, "--config", e.config, "doctor")
+		assert.Contains(t, stdout, "database  "+env)
+		_, stdout, _ = run(t, "--config", e.config, "--db", flag, "doctor")
+		assert.Contains(t, stdout, "database  "+flag)
+	})
 
 	t.Run("missing helpers", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())

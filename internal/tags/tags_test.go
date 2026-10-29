@@ -2,6 +2,7 @@ package tags
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -63,8 +64,7 @@ func TestReadMapsRegistry(t *testing.T) {
 	field, _ := meta.Lookup("mb_albumartistid")
 	assert.Equal(t, []string{"artist-1", "artist-2"}, f.Values(field))
 
-	a := meta.FromTags([]meta.TrackTags{f.Snapshot()})
-	tr := a.Tracks[0]
+	v := meta.Derive([]meta.Values{meta.FromTags(f.Tags)}, 0)[0]
 	tests := []struct {
 		field string
 		want  string
@@ -76,7 +76,7 @@ func TestReadMapsRegistry(t *testing.T) {
 		{"date", "1959-08-17"},
 		{"year", "1959"},
 		{"original_date", "1959"},
-		{"compilation", "false"},
+		{"compilation", ""},
 		{"discs", "1"},
 		{"mb_albumid", "album-id"},
 		{"mb_albumartistid", "artist-1; artist-2"},
@@ -95,13 +95,9 @@ func TestReadMapsRegistry(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.field, func(t *testing.T) {
-			field, ok := meta.Lookup(tt.field)
+			_, ok := meta.Lookup(tt.field)
 			assert.True(t, ok)
-			got := a.Value(tt.field)
-			if field.Scope == meta.TrackScope {
-				got = tr.Value(tt.field)
-			}
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want, strings.Join(v[tt.field], "; "))
 		})
 	}
 }

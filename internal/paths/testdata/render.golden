@@ -18,10 +18,8 @@ Bob's Label/Label Sampler (2010)/01. One (Greg Ruby Quartet).flac
 Various Artists/Tagged Only (0000)/01. Song (Someone).flac
 == missing year
 Artist/Undated (0000)/01. Song.flac
-== existing aunique suffix
-Artist/Same Title (2014) [2014]/01. Song.flac
-== same title other edition
-Artist/Same Title (2014) [Deluxe]/01. Song.flac
+== unknown artist and album
+Unknown Artist/Unknown Album (0000)/01. Song.flac
 == replace: "Don’t ‘Quote’ Me"
 Don't 'Quote' Me/Don't 'Quote' Me (2020)/01. Don't 'Quote' Me.flac
 == replace: "Say “Hello”"
@@ -65,7 +63,7 @@ Artist/Album (2020)/01. Straße.flac
 Artist/Album (2020)/01. STRASSE.flac
 album error: Artist/Album (2020)/01. STRASSE.flac: collides with Artist/Album (2020)/01. Straße.flac
 == empty albumartist
-error: component 1 is empty
+Unknown Artist/Album (2020)/01. Song.flac
 == component at 200 bytes
 Artist/Album (2020)/01. aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.flac
 == component over 200 bytes

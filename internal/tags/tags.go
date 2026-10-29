@@ -96,11 +96,6 @@ func Read(path string) (*File, error) {
 	return f, nil
 }
 
-// Snapshot returns the file's tags as an import snapshot entry.
-func (f *File) Snapshot() meta.TrackTags {
-	return meta.TrackTags{Tags: f.Tags}
-}
-
 // Values returns the file's values for a registry field, from the first of
 // its tags that is present.
 func (f *File) Values(field meta.Field) []string {

@@ -1,6 +1,6 @@
 // Package art implements the cover art policy: choosing an album's cover
-// image, the master cover.<ext> it becomes, and the embedded copy derived
-// from it. Each transform returns its input unchanged when the input
+// image and the embedded copy derived from it. The master cover.<ext>
+// keeps the chosen image as it is. Each transform returns its input unchanged when the input
 // already satisfies the policy, so applying it again never re-encodes.
 package art
 
@@ -31,15 +31,14 @@ const CoverStem = "cover"
 
 // Policy holds the configured limits.
 type Policy struct {
-	MasterMax int
-	EmbedMax  int
-	Quality   int
-	Names     []string
+	EmbedMax int
+	Quality  int
+	Names    []string
 }
 
 // FromConfig builds a policy from the [art] config.
 func FromConfig(c config.Art) Policy {
-	return Policy{MasterMax: c.MasterMax, EmbedMax: c.EmbedMax, Quality: c.JPEGQuality, Names: c.CoverNames}
+	return Policy{EmbedMax: c.EmbedMax, Quality: c.JPEGQuality, Names: c.CoverNames}
 }
 
 // Info describes an image.
@@ -137,39 +136,15 @@ func (p Policy) Choose(cands []Candidate) (Candidate, bool) {
 	return matched[0], true
 }
 
-// Master returns the master cover content for a source image and its
-// format. It is resized only if wider than MasterMax, keeping its format; a
-// progressive JPEG becomes baseline even when not resized. Otherwise the
-// input is returned as is.
-func (p Policy) Master(data []byte) ([]byte, string, error) {
-	info, err := Inspect(data)
-	if err != nil {
-		return nil, "", err
-	}
-	if info.Width <= p.MasterMax && !info.Progressive {
-		return data, info.Format, nil
-	}
-	img, err := decode(data)
-	if err != nil {
-		return nil, "", err
-	}
-	img = fit(img, p.MasterMax)
-	out, err := encode(img, info.Format, p.Quality)
-	if err != nil {
-		return nil, "", err
-	}
-	return out, info.Format, nil
-}
-
 // Embedded returns the embedded front cover for a master cover: a baseline
-// JPEG no wider than EmbedMax. A cover that already is one is returned as
-// is.
+// JPEG with neither side over EmbedMax. A cover that already is one is
+// returned as is.
 func (p Policy) Embedded(cover []byte) ([]byte, error) {
 	info, err := Inspect(cover)
 	if err != nil {
 		return nil, err
 	}
-	if info.Format == JPEG && !info.Progressive && info.Width <= p.EmbedMax {
+	if info.Format == JPEG && !info.Progressive && info.Width <= p.EmbedMax && info.Height <= p.EmbedMax {
 		return cover, nil
 	}
 	img, err := decode(cover)
@@ -187,15 +162,18 @@ func decode(data []byte) (image.Image, error) {
 	return img, nil
 }
 
-// fit scales img down to maxWidth, keeping its aspect ratio. Narrower
-// images are returned unchanged.
-func fit(img image.Image, maxWidth int) image.Image {
+// fit scales img down so neither side exceeds maxSide, keeping its aspect
+// ratio. Smaller images are returned unchanged.
+func fit(img image.Image, maxSide int) image.Image {
 	b := img.Bounds()
-	if b.Dx() <= maxWidth {
+	if b.Dx() <= maxSide && b.Dy() <= maxSide {
 		return img
 	}
-	height := max(1, (b.Dy()*maxWidth+b.Dx()/2)/b.Dx())
-	dst := image.NewRGBA(image.Rect(0, 0, maxWidth, height))
+	w, h := maxSide, max(1, (b.Dy()*maxSide+b.Dx()/2)/b.Dx())
+	if b.Dy() > b.Dx() {
+		w, h = max(1, (b.Dx()*maxSide+b.Dy()/2)/b.Dy()), maxSide
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
 	return dst
 }

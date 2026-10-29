@@ -10,145 +10,49 @@ import (
 
 type Album struct {
 	ID        int64
-	Kind      string
-	MbAlbumid string
-	Matched   int64
+	ReleaseID sql.NullString
+	Path      string
 	AddedAt   string
 }
 
-type Analysis struct {
+type Field struct {
+	TrackID  int64
+	Field    string
+	Value    string
+	Override int64
+}
+
+type Gain struct {
 	TrackID     int64
+	AudioID     string
 	SettingsKey string
 	TrackGain   float64
 	TrackPeak   float64
 	AlbumGain   float64
 	AlbumPeak   float64
 	MeasuredAt  string
-}
-
-type Asset struct {
-	ID            int64
-	AlbumID       int64
-	Kind          string
-	TrackID       sql.NullInt64
-	Name          string
-	Path          string
-	Hash          string
-	EmbedHash     string
-	ObservedSize  int64
-	ObservedMtime int64
-	ObservedAt    string
-	Missing       int64
-}
-
-type EditionSuffix struct {
-	AlbumID int64
-	Suffix  string
 }
 
 type ImportSource struct {
-	ID         int64
-	AlbumID    int64
 	Path       string
+	AlbumID    int64
 	ImportedAt string
 }
 
-type ImportTag struct {
-	TrackID int64
-	Tags    string
-	DirDisc int64
-	ReadAt  string
-}
-
-type MbCache struct {
-	Key       string
-	Body      string
+type Release struct {
+	ID        string
+	Data      string
 	FetchedAt string
 }
 
-type Output struct {
-	ID         int64
-	Profile    string
-	Kind       string
-	TrackID    sql.NullInt64
-	AlbumID    sql.NullInt64
-	Path       string
-	State      string
-	EncodeKey  string
-	Tags       string
-	Art        string
-	Hash       string
-	FrameHash  string
-	Size       int64
-	Mtime      int64
-	PrevHash   string
-	ObservedAt string
-}
-
-type OutputAnalysis struct {
-	TrackID     int64
-	Profile     string
-	SettingsKey string
-	AlbumKey    string
-	TrackGain   float64
-	TrackPeak   float64
-	AlbumGain   float64
-	AlbumPeak   float64
-	MeasuredAt  string
-}
-
-type Pin struct {
-	ID      int64
-	AlbumID int64
-	TrackID sql.NullInt64
-	Field   string
-	Value   string
-}
-
-type Release struct {
-	AlbumID    int64
-	Mbid       string
-	Data       string
-	FetchedAt  string
-	AcceptedAt string
-}
-
-type Root struct {
-	ID   string
-	Kind string
-	Path string
-}
-
-type ScanFinding struct {
-	ID     int64
-	Kind   string
-	Path   string
-	Detail string
-	Root   string
-}
-
-type Setting struct {
-	Key   string
-	Value string
-}
-
 type Track struct {
-	ID               int64
-	AlbumID          int64
-	Position         int64
-	Path             string
-	AudioMd5         string
-	AppliedTags      string
-	AppliedArt       string
-	ObservedSize     int64
-	ObservedMtime    int64
-	ObservedTags     string
-	ObservedArt      string
-	ObservedAt       string
-	Missing          int64
-	ObservedAudio    string
-	MbReleasetrackid string
-	SampleRate       int64
-	BitDepth         int64
-	Channels         int64
+	ID             int64
+	AlbumID        int64
+	File           string
+	ReleaseTrackID string
+	AudioID        string
+	LengthMs       int64
+	SampleRate     int64
+	BitDepth       int64
+	Channels       int64
 }

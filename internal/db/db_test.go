@@ -5,10 +5,8 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
-	"testing/fstest"
 
 	"github.com/alecthomas/assert/v2"
-	"github.com/belak/x/migrate"
 
 	"github.com/belak/turnip/internal/db/dbq"
 )
@@ -39,164 +37,72 @@ func TestOpenExisting(t *testing.T) {
 	assert.NoError(t, d.Close())
 }
 
-// TestQueries is the sqlc trial: every generated query runs against the
-// ncruces driver, including RETURNING, NULL columns, partial-index upserts,
-// STRICT tables, and cascading deletes.
+// TestQueries runs the generated queries against the ncruces driver,
+// including RETURNING, NULL columns, upserts, and cascading deletes.
 func TestQueries(t *testing.T) {
 	ctx := context.Background()
 	d := openTest(t)
 	q := d.Q
 
-	_, ok, err := Setting(ctx, q, SettingPolicyHash)
+	assert.NoError(t, q.PutRelease(ctx, dbq.PutReleaseParams{ID: "r1", Data: "{}", FetchedAt: "then"}))
+	assert.NoError(t, q.PutRelease(ctx, dbq.PutReleaseParams{ID: "r1", Data: `{"id":"r1"}`, FetchedAt: "now"}))
+	assert.NoError(t, q.PutRelease(ctx, dbq.PutReleaseParams{ID: "r2", Data: "{}", FetchedAt: "now"}))
+	rel, err := q.GetRelease(ctx, "r1")
 	assert.NoError(t, err)
-	assert.False(t, ok)
-	assert.NoError(t, q.SetSetting(ctx, dbq.SetSettingParams{Key: SettingPolicyHash, Value: "a"}))
-	assert.NoError(t, q.SetSetting(ctx, dbq.SetSettingParams{Key: SettingPolicyHash, Value: "b"}))
-	v, ok, err := Setting(ctx, q, SettingPolicyHash)
-	assert.NoError(t, err)
-	assert.True(t, ok)
-	assert.Equal(t, "b", v)
-	assert.NoError(t, q.DeleteSetting(ctx, SettingPolicyHash))
+	assert.Equal(t, `{"id":"r1"}`, rel.Data)
 
-	assert.NoError(t, q.InsertRoot(ctx, dbq.InsertRootParams{ID: "r1", Kind: "master", Path: "/m"}))
-	assert.Error(t, q.InsertRoot(ctx, dbq.InsertRootParams{ID: "r2", Kind: "master", Path: "/n"}))
-	assert.NoError(t, q.UpdateRootPath(ctx, dbq.UpdateRootPathParams{Path: "/moved", ID: "r1"}))
-	roots, err := q.ListRoots(ctx)
+	matched, err := q.InsertAlbum(ctx, dbq.InsertAlbumParams{ReleaseID: sql.NullString{String: "r1", Valid: true}, Path: "A/B", AddedAt: "now"})
 	assert.NoError(t, err)
-	assert.Equal(t, []dbq.Root{{ID: "r1", Kind: "master", Path: "/moved"}}, roots)
+	local, err := q.InsertAlbum(ctx, dbq.InsertAlbumParams{Path: "C/D", AddedAt: "now"})
+	assert.NoError(t, err)
+	_, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{Path: "A/B", AddedAt: "now"})
+	assert.Error(t, err, "album paths are unique")
+	_, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{ReleaseID: sql.NullString{String: "nope", Valid: true}, Path: "E", AddedAt: "now"})
+	assert.Error(t, err, "release must be cached")
 
-	albumID, err := q.InsertAlbum(ctx, dbq.InsertAlbumParams{AddedAt: "now"})
+	n, err := q.DeleteUnusedReleases(ctx)
 	assert.NoError(t, err)
-	trackID, err := q.InsertTrack(ctx, dbq.InsertTrackParams{
-		AlbumID: albumID, Position: 1, Path: "A/B/01.flac", AudioMd5: "md5",
-		AppliedTags: "{}", ObservedTags: "{}", ObservedAt: "now",
-	})
+	assert.Equal(t, int64(1), n)
+	rels, err := q.ListReleases(ctx)
 	assert.NoError(t, err)
-	_, err = q.InsertTrack(ctx, dbq.InsertTrackParams{
-		AlbumID: albumID, Position: 2, Path: "A/B/01.flac", AppliedTags: "{}", ObservedTags: "{}",
-	})
-	assert.Error(t, err, "duplicate path")
-	_, err = q.InsertTrack(ctx, dbq.InsertTrackParams{
-		AlbumID: albumID + 99, Position: 1, Path: "x", AppliedTags: "{}", ObservedTags: "{}",
-	})
-	assert.Error(t, err, "foreign key")
+	assert.Equal(t, 1, len(rels))
 
-	assert.NoError(t, q.UpdateTrackApplied(ctx, dbq.UpdateTrackAppliedParams{
-		Path: "A/B/02.flac", AppliedTags: `{"TITLE":["x"]}`, ObservedTags: `{"TITLE":["x"]}`,
-		ObservedSize: 10, ObservedMtime: 20, ObservedAt: "later", ID: trackID,
-	}))
-	assert.NoError(t, q.SetTrackMissing(ctx, dbq.SetTrackMissingParams{Missing: 1, ObservedAt: "x", ID: trackID}))
-	assert.NoError(t, q.UpdateTrackObserved(ctx, dbq.UpdateTrackObservedParams{ObservedSize: 11, ID: trackID}))
-	assert.NoError(t, q.UpdateTrackAudio(ctx, dbq.UpdateTrackAudioParams{AudioMd5: "md5b", ID: trackID}))
-	tracks, err := q.ListAlbumTracks(ctx, albumID)
+	track, err := q.InsertTrack(ctx, dbq.InsertTrackParams{AlbumID: matched, File: "01.flac", AudioID: "md5", LengthMs: 1000, SampleRate: 44100, BitDepth: 16, Channels: 2})
 	assert.NoError(t, err)
-	assert.Equal(t, 1, len(tracks))
-	assert.Equal(t, "A/B/02.flac", tracks[0].Path)
-	assert.Equal(t, int64(0), tracks[0].Missing)
-	assert.Equal(t, int64(11), tracks[0].ObservedSize)
-	assert.Equal(t, "md5b", tracks[0].AudioMd5)
+	_, err = q.InsertTrack(ctx, dbq.InsertTrackParams{AlbumID: matched, File: "01.flac", AudioID: "md5"})
+	assert.Error(t, err, "files are unique within an album")
+	assert.NoError(t, q.UpdateTrackFile(ctx, dbq.UpdateTrackFileParams{File: "01. So What.flac", ID: track}))
 
-	coverID, err := q.InsertAsset(ctx, dbq.InsertAssetParams{AlbumID: albumID, Kind: "cover", Path: "A/B/cover.jpg", Hash: "h"})
+	assert.NoError(t, q.SetField(ctx, dbq.SetFieldParams{TrackID: track, Field: "title", Value: `["So What"]`}))
+	assert.NoError(t, q.SetField(ctx, dbq.SetFieldParams{TrackID: track, Field: "title", Value: `["So what"]`, Override: 1}))
+	assert.NoError(t, q.SetField(ctx, dbq.SetFieldParams{TrackID: track, Field: "genre", Value: `["Jazz"]`, Override: 1}))
+	fields, err := q.ListAlbumFields(ctx, matched)
 	assert.NoError(t, err)
-	_, err = q.InsertAsset(ctx, dbq.InsertAssetParams{AlbumID: albumID, Kind: "cover", Path: "A/B/cover.png", Hash: "h"})
-	assert.Error(t, err, "second cover")
-	_, err = q.InsertAsset(ctx, dbq.InsertAssetParams{AlbumID: albumID, Kind: "paired", Path: "A/B/01.lrc", Hash: "h"})
-	assert.Error(t, err, "paired without track")
-	_, err = q.InsertAsset(ctx, dbq.InsertAssetParams{
-		AlbumID: albumID, Kind: "paired", TrackID: sql.NullInt64{Int64: trackID, Valid: true}, Path: "A/B/02.lrc", Hash: "h",
-	})
-	assert.NoError(t, err)
-	assert.NoError(t, q.UpdateAssetApplied(ctx, dbq.UpdateAssetAppliedParams{Path: "A/C/cover.jpg", Hash: "h2", ID: coverID}))
-	assert.NoError(t, q.UpdateAssetObserved(ctx, dbq.UpdateAssetObservedParams{ObservedSize: 5, ID: coverID}))
-	assert.NoError(t, q.SetAssetMissing(ctx, dbq.SetAssetMissingParams{Missing: 1, ID: coverID}))
-	assets, err := q.ListAssets(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, 2, len(assets))
-	assert.Equal(t, "A/C/cover.jpg", assets[0].Path)
-	assert.Equal(t, int64(1), assets[0].Missing)
-	assert.Equal(t, sql.NullInt64{Int64: trackID, Valid: true}, assets[1].TrackID)
-
-	assert.NoError(t, q.InsertImportTags(ctx, dbq.InsertImportTagsParams{TrackID: trackID, Tags: `{"X":["y"]}`, DirDisc: 2, ReadAt: "now"}))
-	imports, err := q.ListAlbumImportTags(ctx, albumID)
-	assert.NoError(t, err)
-	assert.Equal(t, []dbq.ImportTag{{TrackID: trackID, Tags: `{"X":["y"]}`, DirDisc: 2, ReadAt: "now"}}, imports)
-
-	// Partial-index upserts keep one pin per album field and per track field.
-	assert.NoError(t, q.SetAlbumPin(ctx, dbq.SetAlbumPinParams{AlbumID: albumID, Field: "album", Value: "a"}))
-	assert.NoError(t, q.SetAlbumPin(ctx, dbq.SetAlbumPinParams{AlbumID: albumID, Field: "album", Value: "b"}))
-	track := sql.NullInt64{Int64: trackID, Valid: true}
-	assert.NoError(t, q.SetTrackPin(ctx, dbq.SetTrackPinParams{AlbumID: albumID, TrackID: track, Field: "title", Value: ""}))
-	assert.NoError(t, q.SetTrackPin(ctx, dbq.SetTrackPinParams{AlbumID: albumID, TrackID: track, Field: "title", Value: "t"}))
-	pins, err := q.ListAlbumPins(ctx, albumID)
-	assert.NoError(t, err)
-	assert.Equal(t, 2, len(pins))
-	assert.Equal(t, "b", pins[0].Value)
-	assert.False(t, pins[0].TrackID.Valid)
-	assert.Equal(t, "t", pins[1].Value)
-
-	for _, gain := range []float64{-5.5, -6.25} {
-		assert.NoError(t, q.SetAnalysis(ctx, dbq.SetAnalysisParams{
-			TrackID: trackID, SettingsKey: "k", TrackGain: gain, TrackPeak: 0.5, AlbumGain: -6, AlbumPeak: 0.9, MeasuredAt: "now",
-		}))
-	}
-	analysis, err := q.ListAlbumAnalysis(ctx, albumID)
-	assert.NoError(t, err)
-	assert.Equal(t, 1, len(analysis))
-	assert.Equal(t, -6.25, analysis[0].TrackGain)
-
-	assert.NoError(t, q.SetEditionSuffix(ctx, dbq.SetEditionSuffixParams{AlbumID: albumID, Suffix: " [2014]"}))
-	suffixes, err := q.ListEditionSuffixes(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, []dbq.EditionSuffix{{AlbumID: albumID, Suffix: " [2014]"}}, suffixes)
-
-	assert.NoError(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Root: "master", Kind: "missing", Path: "p", Detail: "d"}))
-	assert.Error(t, q.InsertScanFinding(ctx, dbq.InsertScanFindingParams{Root: "master", Kind: "bogus", Path: "p"}))
-	findings, err := q.ListScanFindings(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, 1, len(findings))
-	assert.NoError(t, q.DeleteScanFindings(ctx))
-
-	// STRICT rejects a string in an integer column.
-	_, err = d.ExecContext(ctx, "UPDATE tracks SET position = 'x' WHERE id = ?", trackID)
+	assert.Equal(t, []dbq.Field{
+		{TrackID: track, Field: "genre", Value: `["Jazz"]`, Override: 1},
+		{TrackID: track, Field: "title", Value: `["So what"]`, Override: 1},
+	}, fields)
+	_, err = d.ExecContext(ctx, `INSERT INTO fields (track_id, field, value, override) VALUES (?, 'x', '[]', 2)`, track)
 	assert.Error(t, err)
 
-	// Outputs are owned per profile and path; an album has one cover and a
-	// track one audio output per profile.
-	album := sql.NullInt64{Int64: albumID, Valid: true}
-	outID, err := q.InsertOutput(ctx, dbq.InsertOutputParams{
-		Profile: "mp3", Kind: "audio", TrackID: track, Path: "A/B/01.mp3", EncodeKey: "{}", Tags: "{}", Hash: "h", Size: 3,
-	})
+	assert.NoError(t, q.PutGain(ctx, dbq.PutGainParams{TrackID: track, AudioID: "md5", SettingsKey: "k", TrackGain: -1, MeasuredAt: "now"}))
+	assert.NoError(t, q.PutImportSource(ctx, dbq.PutImportSourceParams{Path: "/rips/a", AlbumID: matched, ImportedAt: "now"}))
+	src, err := q.GetImportSource(ctx, "/rips/a")
 	assert.NoError(t, err)
-	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "audio", TrackID: track, Path: "A/B/02.mp3", Tags: "{}"})
-	assert.Error(t, err, "second output for a track")
-	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", Path: "A/B/01.mp3", Tags: "{}"})
-	assert.Error(t, err, "duplicate path")
-	_, err = q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", TrackID: track, Path: "A/B/c.jpg", Tags: "{}"})
-	assert.Error(t, err, "cover with a track")
-	coverOut, err := q.InsertOutput(ctx, dbq.InsertOutputParams{Profile: "mp3", Kind: "cover", AlbumID: album, Path: "A/B/cover.jpg", Tags: "{}"})
-	assert.NoError(t, err)
-	assert.NoError(t, q.UpdateOutputPending(ctx, dbq.UpdateOutputPendingParams{Path: "A/B/01.mp3", Hash: "h2", PrevHash: "h", ID: outID}))
-	assert.NoError(t, q.UpdateOutputVerified(ctx, dbq.UpdateOutputVerifiedParams{Path: "A/B/01.mp3", Mtime: 9, ObservedAt: "now", ID: outID}))
-	assert.NoError(t, q.SetOutputAnalysis(ctx, dbq.SetOutputAnalysisParams{TrackID: trackID, Profile: "mp3", SettingsKey: "k", AlbumKey: "a"}))
-	assert.NoError(t, q.SetTrackFormat(ctx, dbq.SetTrackFormatParams{SampleRate: 44100, BitDepth: 16, Channels: 2, ID: trackID}))
+	assert.Equal(t, matched, src.AlbumID)
 
-	// Deleting an album cascades to everything that hangs off it, except
-	// output ownership, which survives without an item.
-	_, err = d.ExecContext(ctx, "DELETE FROM albums WHERE id = ?", albumID)
+	// Deleting an album takes its tracks, fields, gain, and sources.
+	assert.NoError(t, q.DeleteAlbum(ctx, matched))
+	tracks, _ := q.ListTracks(ctx)
+	all, _ := q.ListFields(ctx)
+	gains, _ := q.ListGain(ctx)
+	_, err = q.GetImportSource(ctx, "/rips/a")
+	assert.IsError(t, err, sql.ErrNoRows)
+	assert.Equal(t, 0, len(tracks)+len(all)+len(gains))
+
+	albums, err := q.ListAlbums(ctx)
 	assert.NoError(t, err)
-	for _, table := range []string{"tracks", "assets", "import_tags", "pins", "analysis", "edition_suffixes", "output_analysis"} {
-		var n int
-		assert.NoError(t, d.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&n))
-		assert.Equal(t, 0, n, table)
-	}
-	outputs, err := q.ListOutputs(ctx, "mp3")
-	assert.NoError(t, err)
-	assert.Equal(t, 2, len(outputs))
-	for _, o := range outputs {
-		assert.False(t, o.TrackID.Valid || o.AlbumID.Valid, o.Path)
-	}
-	assert.Equal(t, "applied", outputs[0].State)
-	assert.NoError(t, q.DeleteOutput(ctx, coverOut))
+	assert.Equal(t, []dbq.Album{{ID: local, Path: "C/D", AddedAt: "now"}}, albums)
 }
 
 func TestTxRollback(t *testing.T) {
@@ -211,62 +117,4 @@ func TestTxRollback(t *testing.T) {
 	albums, err := d.Q.ListAlbums(ctx)
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(albums))
-}
-
-// TestMigrationPreservesCatalog applies the step 2 and 3 schema, records
-// an album, then migrates to the current schema: nothing recorded is lost,
-// the album stays as-is, and its tracks' formats are unknown.
-func TestMigrationPreservesCatalog(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "turnip.db")
-	old := fstest.MapFS{}
-	for _, name := range []string{"20261007_catalog.sql", "20261008_observed_audio.sql"} {
-		data, err := migrations.ReadFile("migrations/" + name)
-		assert.NoError(t, err)
-		old["migrations/"+name] = &fstest.MapFile{Data: data}
-	}
-	sqlDB, err := sql.Open("sqlite3", "file:"+path+"?_pragma=foreign_keys(1)")
-	assert.NoError(t, err)
-	m := migrate.New(migrate.NewDriver(sqlDB, migrate.SQLiteDialect{}),
-		migrate.WithLayers(migrate.Layer{Name: "turnip", FS: old}), migrate.WithDirectory("migrations"))
-	_, err = m.Migrate(ctx)
-	assert.NoError(t, err)
-	for _, stmt := range []string{
-		`INSERT INTO albums (id, added_at) VALUES (1, 'now')`,
-		`INSERT INTO tracks (id, album_id, position, path, audio_md5, applied_tags, applied_art, observed_size,
-			observed_mtime, observed_tags, observed_art, observed_at) VALUES (1, 1, 1, 'A/B/01.flac', 'md5', '{}', '', 1, 1, '{}', '', 'now')`,
-		`INSERT INTO import_tags (track_id, tags, read_at) VALUES (1, '{"COMMENT":["x"]}', 'now')`,
-		`INSERT INTO pins (album_id, field, value) VALUES (1, 'album', 'Pinned')`,
-	} {
-		_, err := sqlDB.ExecContext(ctx, stmt)
-		assert.NoError(t, err, stmt)
-	}
-	assert.NoError(t, sqlDB.Close())
-
-	d, err := Open(ctx, path)
-	assert.NoError(t, err)
-	defer d.Close()
-	tracks, err := d.Q.ListTracks(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, 1, len(tracks))
-	assert.Equal(t, "md5", tracks[0].AudioMd5)
-	assert.Equal(t, "", tracks[0].MbReleasetrackid)
-	assert.Equal(t, int64(0), tracks[0].SampleRate)
-	tags, err := d.Q.ListImportTags(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, `{"COMMENT":["x"]}`, tags[0].Tags)
-	pins, err := d.Q.ListPins(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, "Pinned", pins[0].Value)
-	rels, err := d.Q.ListReleases(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, 0, len(rels))
-
-	// Forgetting the album drops its MusicBrainz state with it.
-	assert.NoError(t, d.Q.SetRelease(ctx, dbq.SetReleaseParams{AlbumID: 1, Mbid: "x", Data: "{}", FetchedAt: "now", AcceptedAt: "now"}))
-	assert.NoError(t, d.Q.InsertImportSource(ctx, dbq.InsertImportSourceParams{AlbumID: 1, Path: "/src", ImportedAt: "now"}))
-	assert.NoError(t, d.Q.DeleteAlbum(ctx, 1))
-	rels, _ = d.Q.ListReleases(ctx)
-	sources, _ := d.Q.ListImportSources(ctx)
-	assert.Equal(t, 0, len(rels)+len(sources))
 }

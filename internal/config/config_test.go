@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/assert/v2"
 )
@@ -14,7 +15,7 @@ func TestDefaultPortsBeetsRules(t *testing.T) {
 	assert.Equal(t, SchemaVersion, cfg.Schema)
 	assert.Equal(t, []string{"CD", "Digital Media|File", "Vinyl"}, cfg.Match.Media)
 	assert.Equal(t, []string{"US", "GB|UK", "Europe"}, cfg.Match.Countries)
-	assert.Equal(t, "(feat. {})", cfg.Policy.FeaturedInTitle)
+	assert.Equal(t, Duration(90*24*time.Hour), cfg.MB.RefreshAfter)
 	assert.True(t, cfg.Analysis.ReplayGain)
 	assert.Equal(t, 3, len(cfg.Paths.Album))
 
@@ -30,14 +31,13 @@ func TestDefaultPortsBeetsRules(t *testing.T) {
 	}, patterns)
 
 	assert.Equal(t, Art{
-		MasterMax:   1200,
-		EmbedMax:    500,
+		EmbedMax:    1024,
 		JPEGQuality: 90,
 		CoverNames:  []string{"cover", "front", "art", "album", "folder"},
 	}, cfg.Art)
 	assert.Equal(t, Sidecars{
-		Copy:    []string{"*.cue", "*.log", "*.txt", "*.pdf", "*.jpg", "*.jpeg", "*.png"},
-		Pair:    []string{"*.lrc"},
+		Enable:  true,
+		Include: []string{"**"},
 		Exclude: []string{"*.m3u", "*.m3u8"},
 	}, cfg.Sidecars)
 }
@@ -63,20 +63,45 @@ with = "y"
 	assert.Equal(t, Default().Paths.Album, cfg.Paths.Album)
 }
 
-func TestParseProfileDefaults(t *testing.T) {
+func TestParseMirrorDefaults(t *testing.T) {
 	cfg, err := Parse([]byte(`
 schema = 1
 [library]
 master = "/music"
-[profiles.mp3]
+[mirrors.mp3]
 root = "/mp3"
+[mirrors.car]
+root = "/car"
+format = "flac"
+art = ["cover"]
+include = ["Miles Davis/**"]
 `))
 	assert.NoError(t, err)
-	assert.Equal(t, Profile{Root: "/mp3", EncoderArgs: []string{"-V0"}, ArtMax: 500}, cfg.Profiles["mp3"])
+	assert.Equal(t, Mirror{
+		Root: "/mp3", Format: "mp3", Encoder: []string{"-V0"},
+		Art: []string{"cover", "embedded"}, ArtMax: 512,
+	}, cfg.Mirrors["mp3"])
+	assert.Equal(t, Mirror{
+		Root: "/car", Format: "flac", Encoder: []string{"-V0"},
+		Art: []string{"cover"}, ArtMax: 512, Include: []string{"Miles Davis/**"},
+	}, cfg.Mirrors["car"])
 	assert.Equal(t, []Root{
-		{Key: "library.master", Kind: "master", Path: "/music"},
-		{Key: "profiles.mp3.root", Kind: "profile:mp3", Path: "/mp3"},
+		{Key: "library.master", Path: "/music"},
+		{Key: "mirrors.car.root", Path: "/car"},
+		{Key: "mirrors.mp3.root", Path: "/mp3"},
 	}, cfg.Roots())
+}
+
+func TestParseRefreshAfter(t *testing.T) {
+	for doc, want := range map[string]time.Duration{
+		`"30d"`:   30 * 24 * time.Hour,
+		`"36h"`:   36 * time.Hour,
+		`"1h30m"`: 90 * time.Minute,
+	} {
+		cfg, err := Parse([]byte("schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\nrefresh_after = " + doc + "\n"))
+		assert.NoError(t, err)
+		assert.Equal(t, Duration(want), cfg.MB.RefreshAfter)
+	}
 }
 
 func TestParseErrors(t *testing.T) {
@@ -92,15 +117,20 @@ func TestParseErrors(t *testing.T) {
 		{"syntax", "schema = 1\n[library\n", "line 2"},
 		{"type", "schema = 1\n[library]\nmaster = 3\n", "line 3"},
 		{"no master", "schema = 1\n", "library.master: required"},
-		{"no profile root", "schema = 1\n[library]\nmaster = \"/m\"\n[profiles.mp3]\n", "profiles.mp3.root: required"},
+		{"no mirror root", "schema = 1\n[library]\nmaster = \"/m\"\n[mirrors.mp3]\n", "mirrors.mp3.root: required"},
+		{"mirror format", "schema = 1\n[library]\nmaster = \"/m\"\n[mirrors.mp3]\nroot = \"/x\"\nformat = \"ogg\"\n", "mirrors.mp3.format"},
+		{"mirror art", "schema = 1\n[library]\nmaster = \"/m\"\n[mirrors.mp3]\nroot = \"/x\"\nart = [\"back\"]\n", "mirrors.mp3.art"},
+		{"mirror glob", "schema = 1\n[library]\nmaster = \"/m\"\n[mirrors.mp3]\nroot = \"/x\"\nexclude = [\"[\"]\n", "mirrors.mp3.exclude"},
+		{"profiles removed", "schema = 1\n[library]\nmaster = \"/m\"\n[profiles.mp3]\nroot = \"/x\"\n", "unknown keys: profiles"},
 		{"aliases removed", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.artist_aliases]]\nmatch = 'x'\nfolder = \"y\"\n", "unknown keys: paths.artist_aliases"},
 		{"bad replace regexp", "schema = 1\n[library]\nmaster = \"/m\"\n[[paths.replace]]\npattern = '['\n", "paths.replace[0].pattern"},
 		{"no components", "schema = 1\n[library]\nmaster = \"/m\"\n[paths]\nalbum = []\n", "paths.album"},
-		{"bad glob", "schema = 1\n[library]\nmaster = \"/m\"\n[sidecars]\ncopy = ['[']\n", "sidecars.copy"},
+		{"bad glob", "schema = 1\n[library]\nmaster = \"/m\"\n[sidecars]\ninclude = ['[']\n", "sidecars.include"},
 		{"bad quality", "schema = 1\n[library]\nmaster = \"/m\"\n[art]\njpeg_quality = 101\n", "art.jpeg_quality"},
-		{"feat format", "schema = 1\n[library]\nmaster = \"/m\"\n[policy]\nfeatured_in_title = \"feat\"\n", "featured_in_title"},
-		{"cache hours", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\ncache_hours = 0\n", "musicbrainz.cache_hours"},
-		{"refresh hours", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\nrefresh_cache_hours = -1\n", "musicbrainz.refresh_cache_hours"},
+		{"policy removed", "schema = 1\n[library]\nmaster = \"/m\"\n[policy]\nfeatured_artists = false\n", "unknown keys: policy"},
+		{"cache hours removed", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\ncache_hours = 1\n", "unknown keys: musicbrainz.cache_hours"},
+		{"refresh after", "schema = 1\n[library]\nmaster = \"/m\"\n[musicbrainz]\nrefresh_after = \"soon\"\n", "invalid duration"},
+		{"master_max removed", "schema = 1\n[library]\nmaster = \"/m\"\n[art]\nmaster_max = 1\n", "unknown keys: art.master_max"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,7 +175,7 @@ func TestCheckRoots(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			roots := []Root{{Key: "library.master", Path: tt.roots[0]}, {Key: "profiles.mp3.root", Path: tt.roots[1]}}
+			roots := []Root{{Key: "library.master", Path: tt.roots[0]}, {Key: "mirrors.mp3.root", Path: tt.roots[1]}}
 			errs := CheckRoots(roots)
 			assert.Equal(t, len(tt.want), len(errs), "%v", errs)
 			for i, want := range tt.want {

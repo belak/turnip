@@ -1,11 +1,71 @@
 # Spec gaps
 
-Places where the implementation spec was ambiguous or silent, with the
-section and what was needed. Resolved entries record the decision until the
-spec itself is updated. Entries the spec has since adopted word for word
-are listed briefly at the end.
+Places where the spec was ambiguous or silent, with the section and what
+was needed. Resolved entries record the decision until the spec itself is
+updated.
 
-## Resolved
+Turnip is being reworked against the redesign spec
+(`composable-music-tools/turnip-redesign-handoff-spec.md`). Its entries come
+first. The entries after them were made against the original spec
+(`beets-replacement/turnip-implementation-spec.md`); each is kept, rewritten,
+or dropped as the phase that touches it lands.
+
+## Redesign
+
+### Resolved
+
+**Field storage** (1. Model). Every stored field of every track has a row:
+its effective value and whether it is an override. Values that follow
+MusicBrainz are stored too, so a refresh rewrites them and the change
+screen compares stored against new. An override with no value (`""` in
+edit) is a row with an empty list.
+
+**Sidecars** (5. Fix, 3. Import). Decided with Kaleb: `[sidecars]` keeps
+`enable` and becomes `include` / `exclude` globs over paths relative to the
+album directory, with the same glob rules as mirror filters. The default
+takes everything but `*.m3u` and `*.m3u8`. `.lrc` files are no longer paired
+with their track; they move with the directory.
+
+**Art config** (9. Art, 11. Config). Decided with Kaleb: `art.master_max`
+goes, since the master cover keeps its original image. `embed_max`
+(default 1024) and `jpeg_quality` stay, and `embed_max` bounds both sides.
+`cover_names` stays for finding the rip's cover file.
+
+**Root markers** (2. Removed). Decided with Kaleb: removed for the master
+too, along with `doctor --init-root`. The master root is trusted as
+configured.
+
+**`doctor --scan`** (2. Commands). The spec keeps `doctor` as it is, but the
+scan compared files against recorded observed state that the new model does
+not keep. `fix` now shows missing albums and outside tag changes, so the
+scan is dropped and `doctor` keeps its environment checks.
+
+**Unknown albums** (3. Import). The default `paths.album` template fills an
+empty albumartist or album with `Unknown Artist` / `Unknown Album`, so the
+fallback is visible and configurable in the template.
+
+**`refresh_after` format** (8. Cache). A string: a day count (`"90d"`) or a
+Go duration (`"36h"`).
+
+**Mirror defaults** (10. Mirror). `format = "mp3"`, `encoder = ["-V0"]`,
+`art = ["cover", "embedded"]`, `art_max = 512`. Globs use `path.Match`
+syntax per segment plus `**`; a pattern without a slash matches the file
+name anywhere.
+
+### Open
+
+**Lyrics** (7. Edit, 12. Non-goals). Lyrics are multi-line, which edit
+leaves out, but a rip's lyrics are lost on import unless kept with `e`.
+Undecided whether lyrics are kept from the rip as an override automatically,
+editable as a TOML multi-line string, or dropped.
+
+**Multi-valued composer** (7. Edit). The edit mockup shows the MusicBrainz
+composer as an array. The registry still joins composers with ", " into
+one value, as beets did.
+
+## Original spec
+
+### Resolved
 
 **Length limits** (Path expression environment). Decided: the 200-byte
 limit counts UTF-8 bytes of each component, with the extension on the
@@ -215,7 +275,7 @@ does not matter. `doctor` reports it as information only, and
 stem case-insensitively, so the default `cover_names` dropped the
 capitalized duplicates ported from beets.
 
-## Step 4 (MusicBrainz)
+### Step 4 (MusicBrainz)
 
 **Artist names** (Field registry). Decided with Kaleb: ALBUMARTIST and
 ARTIST join each credited artist's own MusicBrainz name with the credit's
@@ -344,7 +404,7 @@ track maps to (empty for a local track), with the recording ID taken from
 the snapshot; and `mb_cache` the raw responses with their fetch time. All
 but the cache go with their album when it is forgotten.
 
-## Step 5 (export)
+### Step 5 (export)
 
 **Encode duration tolerance** (File safety, Test matrix). The trial on
 generated fixtures (16- and 24-bit, 44.1 and 48 kHz, lengths of one
@@ -443,7 +503,7 @@ with its item set to NULL when the item is forgotten, `output_analysis`
 the gain measured on outputs, `tracks` the cached audio format, and
 `scan_findings` the root of each finding.
 
-## Open
+### Open
 
 **External versus embedded art, JPEG versus PNG** (Art). Kaleb is not sure
 whether the external `cover.<ext>` or the embedded picture should be the
@@ -498,7 +558,7 @@ command that completes, snapshot the live database with `VACUUM INTO
 recovery is copying it back. The live database stays authoritative, and
 the master's `.turnip/` is already skipped by every walk.
 
-## Adopted by the spec
+### Adopted by the spec
 
 These step 1 decisions now appear in the spec as implemented: all eight
 beets built-in replace rules appended after the ported ones; `discs` as the

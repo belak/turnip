@@ -17,9 +17,11 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
-
-	"github.com/belak/turnip/internal/roots"
 )
+
+// StateDir is the directory Turnip owns inside every root, holding its
+// staging area. Walks skip it.
+const StateDir = ".turnip"
 
 // Root is a resolved root directory.
 type Root struct {
@@ -64,8 +66,8 @@ func CheckRel(rel string) error {
 			return &PathError{Path: rel, Reason: fmt.Sprintf("invalid component %q", p)}
 		}
 	}
-	if parts[0] == roots.StateDir {
-		return &PathError{Path: rel, Reason: "inside " + roots.StateDir}
+	if parts[0] == StateDir {
+		return &PathError{Path: rel, Reason: "inside " + StateDir}
 	}
 	return nil
 }
@@ -105,7 +107,7 @@ func (r Root) Rel(abs string) (string, bool) {
 
 // StagingDir is where every temporary file for this root lives.
 func (r Root) StagingDir() string {
-	return filepath.Join(r.Path, roots.StateDir, "staging")
+	return filepath.Join(r.Path, StateDir, "staging")
 }
 
 // ClearStaging deletes the entries of the staging directory, and nothing
@@ -162,7 +164,7 @@ func (r Root) openState(create bool) (int, error) {
 		return -1, fmt.Errorf("open %s: %w", r.Path, err)
 	}
 	cur := r.Path
-	for _, part := range []string{roots.StateDir, "staging"} {
+	for _, part := range []string{StateDir, "staging"} {
 		cur = filepath.Join(cur, part)
 		if create {
 			if err := unix.Mkdirat(fd, part, 0o755); err != nil && !errors.Is(err, unix.EEXIST) {

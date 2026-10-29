@@ -40,48 +40,18 @@ func TestChoose(t *testing.T) {
 	}
 }
 
-func TestMaster(t *testing.T) {
-	p := policy()
+func TestProgressive(t *testing.T) {
 	progressiveJPEG, err := os.ReadFile(filepath.Join("testdata", "progressive.jpg"))
 	assert.NoError(t, err)
-
-	tests := []struct {
-		name      string
-		in        []byte
-		format    string
-		width     int
-		unchanged bool
-	}{
-		{name: "small baseline jpeg kept", in: fixture.JPEG(t, 800, 800), format: JPEG, width: 800, unchanged: true},
-		{name: "small png kept", in: fixture.PNG(t, 600, 600), format: PNG, width: 600, unchanged: true},
-		{name: "large jpeg resized", in: fixture.JPEG(t, 1600, 1000), format: JPEG, width: 1200},
-		{name: "large png stays png", in: fixture.PNG(t, 1500, 1500), format: PNG, width: 1200},
-		{name: "progressive becomes baseline", in: progressiveJPEG, format: JPEG, width: 300},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			out, format, err := p.Master(tt.in)
-			assert.NoError(t, err)
-			assert.Equal(t, tt.format, format)
-			info, err := Inspect(out)
-			assert.NoError(t, err)
-			assert.Equal(t, tt.width, info.Width)
-			assert.False(t, info.Progressive)
-			assert.Equal(t, tt.unchanged, string(out) == string(tt.in))
-
-			// Applying the policy again changes nothing.
-			again, _, err := p.Master(out)
-			assert.NoError(t, err)
-			assert.Equal(t, out, again)
-		})
-	}
-
 	info, err := Inspect(progressiveJPEG)
 	assert.NoError(t, err)
 	assert.True(t, info.Progressive)
 
-	_, _, err = p.Master([]byte("not an image"))
-	assert.Error(t, err)
+	out, err := policy().Embedded(progressiveJPEG)
+	assert.NoError(t, err)
+	info, err = Inspect(out)
+	assert.NoError(t, err)
+	assert.False(t, info.Progressive)
 }
 
 func TestEmbedded(t *testing.T) {
@@ -91,23 +61,27 @@ func TestEmbedded(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, small, out)
 
-	for _, in := range [][]byte{fixture.JPEG(t, 1200, 900), fixture.PNG(t, 300, 300)} {
+	for _, in := range [][]byte{fixture.JPEG(t, 1200, 900), fixture.JPEG(t, 900, 1200), fixture.PNG(t, 300, 300)} {
 		out, err := p.Embedded(in)
 		assert.NoError(t, err)
 		info, err := Inspect(out)
 		assert.NoError(t, err)
 		assert.Equal(t, JPEG, info.Format)
 		assert.False(t, info.Progressive)
-		assert.True(t, info.Width <= 500)
+		assert.True(t, info.Width <= 1024 && info.Height <= 1024)
 		again, err := p.Embedded(out)
 		assert.NoError(t, err)
 		assert.Equal(t, out, again)
 	}
 
-	out, err = p.Embedded(fixture.JPEG(t, 1200, 900))
-	assert.NoError(t, err)
-	info, err := Inspect(out)
-	assert.NoError(t, err)
-	assert.Equal(t, 500, info.Width)
-	assert.Equal(t, 375, info.Height)
+	for _, tt := range []struct{ w, h, wantW, wantH int }{
+		{1200, 900, 1024, 768},
+		{900, 1200, 768, 1024},
+	} {
+		out, err = p.Embedded(fixture.JPEG(t, tt.w, tt.h))
+		assert.NoError(t, err)
+		info, err := Inspect(out)
+		assert.NoError(t, err)
+		assert.Equal(t, [2]int{tt.wantW, tt.wantH}, [2]int{info.Width, info.Height})
+	}
 }

@@ -1,112 +1,132 @@
-// Package catalog loads catalogued albums from the database and computes
-// their desired state: house policy over the import snapshot, with pins
-// replacing values, plus stored analysis, rendered into paths and tags.
+// Package catalog loads albums from the library database and works out
+// each track's MusicBrainz values, effective values, and overrides.
 package catalog
 
 import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"maps"
-	"path/filepath"
-	"slices"
-	"strings"
+	"path"
 	"time"
 
-	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
-	"github.com/belak/turnip/internal/paths"
-	"github.com/belak/turnip/internal/rsgain"
 )
 
-// MasterExt is the extension of every master file.
-const MasterExt = ".flac"
-
-// Asset kinds.
-const (
-	Cover   = "cover"
-	Sidecar = "sidecar"
-	Paired  = "paired"
-)
-
-// Album is one catalogued album and everything recorded about it.
+// Album is one album: a directory of tracks and, unless it is local, the
+// cached MusicBrainz release it matches.
 type Album struct {
-	Row     dbq.Album
-	Tracks  []*Track
-	Assets  []dbq.Asset
-	Pins    []dbq.Pin
-	Edition string
-	// Release is the accepted MusicBrainz snapshot of a matched album, and
-	// ReleaseRow its stored row; both nil for an as-is album.
-	Release    *mb.Release
-	ReleaseRow *dbq.Release
-	// Source is the source directory of a copying import, if any.
-	Source string
-	// PendingCover is a cover an import will create, for planning an album
-	// that is not catalogued yet.
-	PendingCover *PendingCover
+	ID int64
+	// Path is the album directory relative to the master root.
+	Path    string
+	AddedAt string
+	// ReleaseID is "" for a local album.
+	ReleaseID string
+	// Release is the cached release, nil for a local album.
+	Release   *mb.Release
+	FetchedAt string
+	Tracks    []*Track
 }
 
-// PendingCover is a cover file that does not exist yet.
-type PendingCover struct {
-	// Path is where it will be written, root-relative.
-	Path string
-	Data []byte
-}
-
-// Track is one catalogued track.
+// Track is one track and its stored field values.
 type Track struct {
-	Row      dbq.Track
-	Import   meta.TrackTags
-	Analysis *dbq.Analysis
+	ID int64
+	// File is the path relative to the album directory.
+	File           string
+	ReleaseTrackID string
+	AudioID        string
+	Length         time.Duration
+	SampleRate     int
+	BitDepth       int
+	Channels       int
+	Fields         map[string]Field
+	// Gain is the stored ReplayGain, nil when none is recorded for the
+	// track's current audio.
+	Gain *dbq.Gain
 }
 
-// Dir returns the album's current directory: the directory holding its
-// tracks' recorded paths, or for CD1/CD2-style rips their parent.
-func (a *Album) Dir() string {
-	return commonDir(a.TrackPaths())
+// Field is one stored field value.
+type Field struct {
+	Values   []string
+	Override bool
 }
 
-// TrackPaths returns each track's recorded path.
-func (a *Album) TrackPaths() []string {
-	out := make([]string, len(a.Tracks))
+// Local reports whether the album has no MusicBrainz release.
+func (a *Album) Local() bool { return a.ReleaseID == "" }
+
+// TrackPath returns a track's path relative to the master root.
+func (a *Album) TrackPath(t *Track) string { return path.Join(a.Path, t.File) }
+
+// Values returns a track's effective values, without derived fields.
+func (t *Track) Values() meta.Values {
+	v := meta.Values{}
+	for name, f := range t.Fields {
+		v.Set(name, f.Values...)
+	}
+	return v
+}
+
+// Overrides returns a track's overridden fields and their values.
+func (t *Track) Overrides() meta.Values {
+	v := meta.Values{}
+	for name, f := range t.Fields {
+		if f.Override {
+			v[name] = f.Values
+		}
+	}
+	return v
+}
+
+// Values returns every track's effective values with the derived fields
+// set, aligned with Tracks.
+func (a *Album) Values() []meta.Values {
+	vs := make([]meta.Values, len(a.Tracks))
 	for i, t := range a.Tracks {
-		out[i] = t.Row.Path
+		vs[i] = t.Values()
+	}
+	return meta.Derive(vs, a.Media())
+}
+
+// Media is the release's medium count, 0 for a local album.
+func (a *Album) Media() int {
+	if a.Release == nil {
+		return 0
+	}
+	return len(a.Release.Media)
+}
+
+// MB returns a track's MusicBrainz values: empty for a local album or a
+// track the release does not have.
+func (a *Album) MB(t *Track) meta.Values {
+	if a.Release == nil || t.ReleaseTrackID == "" {
+		return meta.Values{}
+	}
+	v, ok := meta.FromRelease(a.Release, t.ReleaseTrackID)
+	if !ok {
+		return meta.Values{}
+	}
+	return v
+}
+
+// Classify turns a track's wanted effective values into stored fields
+// against its MusicBrainz values: a field is an override exactly when it
+// differs from MusicBrainz. Fields empty in both are left out.
+func Classify(mbv, want meta.Values) map[string]Field {
+	out := map[string]Field{}
+	for _, f := range meta.StoredFields() {
+		w, m := want[f.Name], mbv[f.Name]
+		if len(w) == 0 && len(m) == 0 {
+			continue
+		}
+		out[f.Name] = Field{Values: w, Override: !meta.Equal(w, m)}
 	}
 	return out
 }
 
-// Cover returns the album's cover asset, if it has one.
-func (a *Album) Cover() *dbq.Asset {
-	for i := range a.Assets {
-		if a.Assets[i].Kind == Cover {
-			return &a.Assets[i]
-		}
-	}
-	return nil
-}
-
-func commonDir(files []string) string {
-	if len(files) == 0 {
-		return ""
-	}
-	dir := filepath.Dir(files[0])
-	for _, f := range files[1:] {
-		for !within(filepath.Dir(f), dir) {
-			dir = filepath.Dir(dir)
-		}
-	}
-	return dir
-}
-
-func within(path, dir string) bool {
-	return dir == "." || path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
-}
-
-// Load reads every catalogued album.
+// Load reads every album with its tracks, fields, gain, and release.
 func Load(ctx context.Context, q *dbq.Queries) ([]*Album, error) {
 	albums, err := q.ListAlbums(ctx)
 	if err != nil {
@@ -116,301 +136,167 @@ func Load(ctx context.Context, q *dbq.Queries) ([]*Album, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list tracks: %w", err)
 	}
-	assets, err := q.ListAssets(ctx)
+	fields, err := q.ListFields(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list assets: %w", err)
+		return nil, fmt.Errorf("list fields: %w", err)
 	}
-	imports, err := q.ListImportTags(ctx)
+	gains, err := q.ListGain(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list import tags: %w", err)
-	}
-	pins, err := q.ListPins(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list pins: %w", err)
-	}
-	analysis, err := q.ListAnalysis(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list analysis: %w", err)
-	}
-	suffixes, err := q.ListEditionSuffixes(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list edition suffixes: %w", err)
-	}
-	out, err := assemble(albums, tracks, assets, imports, pins, analysis, suffixes)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list gain: %w", err)
 	}
 	releases, err := q.ListReleases(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list releases: %w", err)
 	}
-	sources, err := q.ListImportSources(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list import sources: %w", err)
-	}
-	byID := map[int64]*Album{}
-	for _, a := range out {
-		byID[a.Row.ID] = a
-	}
-	for _, row := range releases {
-		a := byID[row.AlbumID]
-		if a == nil {
-			continue
-		}
-		r, err := mb.Decode([]byte(row.Data))
-		if err != nil {
-			return nil, fmt.Errorf("album %d snapshot: %w", row.AlbumID, err)
-		}
-		a.Release, a.ReleaseRow = r, &row
-	}
-	for _, row := range sources {
-		if a := byID[row.AlbumID]; a != nil {
-			a.Source = row.Path
-		}
-	}
-	return out, nil
+	return assemble(albums, tracks, fields, gains, releases)
 }
 
-// LoadAlbum reads one album by ID.
+// LoadAlbum reads one album.
 func LoadAlbum(ctx context.Context, q *dbq.Queries, id int64) (*Album, error) {
-	all, err := Load(ctx, q)
+	album, err := q.GetAlbum(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("load album %d: %w", id, err)
+	}
+	tracks, err := q.ListAlbumTracks(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list tracks: %w", err)
+	}
+	fields, err := q.ListAlbumFields(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list fields: %w", err)
+	}
+	gains, err := q.ListAlbumGain(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list gain: %w", err)
+	}
+	var releases []dbq.Release
+	if album.ReleaseID.Valid {
+		r, err := q.GetRelease(ctx, album.ReleaseID.String)
+		if err != nil {
+			return nil, fmt.Errorf("load release %s: %w", album.ReleaseID.String, err)
+		}
+		releases = append(releases, r)
+	}
+	out, err := assemble([]dbq.Album{album}, tracks, fields, gains, releases)
 	if err != nil {
 		return nil, err
 	}
-	for _, a := range all {
-		if a.Row.ID == id {
-			return a, nil
-		}
-	}
-	return nil, fmt.Errorf("album %d: %w", id, sql.ErrNoRows)
+	return out[0], nil
 }
 
-func assemble(albums []dbq.Album, tracks []dbq.Track, assets []dbq.Asset, imports []dbq.ImportTag,
-	pins []dbq.Pin, analysis []dbq.Analysis, suffixes []dbq.EditionSuffix,
-) ([]*Album, error) {
+func assemble(albums []dbq.Album, tracks []dbq.Track, fields []dbq.Field, gains []dbq.Gain, releases []dbq.Release) ([]*Album, error) {
+	decoded := map[string]*mb.Release{}
+	fetched := map[string]string{}
+	for _, r := range releases {
+		rel, err := mb.Decode([]byte(r.Data))
+		if err != nil {
+			return nil, fmt.Errorf("cached release %s: %w", r.ID, err)
+		}
+		decoded[r.ID], fetched[r.ID] = rel, r.FetchedAt
+	}
+
 	byID := map[int64]*Album{}
 	out := make([]*Album, 0, len(albums))
-	for _, row := range albums {
-		a := &Album{Row: row}
-		byID[row.ID] = a
-		out = append(out, a)
+	for _, a := range albums {
+		al := &Album{ID: a.ID, Path: a.Path, AddedAt: a.AddedAt, ReleaseID: a.ReleaseID.String}
+		if al.ReleaseID != "" {
+			al.Release, al.FetchedAt = decoded[al.ReleaseID], fetched[al.ReleaseID]
+		}
+		byID[a.ID] = al
+		out = append(out, al)
 	}
+
 	trackByID := map[int64]*Track{}
-	for _, row := range tracks {
-		a := byID[row.AlbumID]
-		if a == nil {
+	for _, t := range tracks {
+		al, ok := byID[t.AlbumID]
+		if !ok {
 			continue
 		}
-		t := &Track{Row: row, Import: meta.TrackTags{Tags: map[string][]string{}}}
-		trackByID[row.ID] = t
-		a.Tracks = append(a.Tracks, t)
-	}
-	for _, row := range assets {
-		if a := byID[row.AlbumID]; a != nil {
-			a.Assets = append(a.Assets, row)
+		tr := &Track{
+			ID: t.ID, File: t.File, ReleaseTrackID: t.ReleaseTrackID, AudioID: t.AudioID,
+			Length:     time.Duration(t.LengthMs) * time.Millisecond,
+			SampleRate: int(t.SampleRate), BitDepth: int(t.BitDepth), Channels: int(t.Channels),
+			Fields: map[string]Field{},
 		}
+		al.Tracks = append(al.Tracks, tr)
+		trackByID[t.ID] = tr
 	}
-	for _, row := range imports {
-		t := trackByID[row.TrackID]
-		if t == nil {
+	for _, f := range fields {
+		tr, ok := trackByID[f.TrackID]
+		if !ok {
 			continue
 		}
-		tags, err := DecodeTags(row.Tags)
+		vals, err := DecodeValue(f.Value)
 		if err != nil {
-			return nil, fmt.Errorf("track %d import tags: %w", row.TrackID, err)
+			return nil, fmt.Errorf("track %d field %s: %w", f.TrackID, f.Field, err)
 		}
-		t.Import = meta.TrackTags{Tags: tags, Disc: int(row.DirDisc)}
+		tr.Fields[f.Field] = Field{Values: vals, Override: f.Override != 0}
 	}
-	for _, row := range pins {
-		if a := byID[row.AlbumID]; a != nil {
-			a.Pins = append(a.Pins, row)
-		}
-	}
-	for _, row := range analysis {
-		if t := trackByID[row.TrackID]; t != nil {
-			t.Analysis = &row
-		}
-	}
-	for _, row := range suffixes {
-		if a := byID[row.AlbumID]; a != nil {
-			a.Edition = row.Suffix
+	for _, g := range gains {
+		if tr, ok := trackByID[g.TrackID]; ok && g.AudioID == tr.AudioID {
+			tr.Gain = &g
 		}
 	}
 	return out, nil
 }
 
-// EncodeTags stores a tag map as JSON.
-func EncodeTags(tags map[string][]string) string {
-	if tags == nil {
-		tags = map[string][]string{}
+// SaveFields replaces a track's stored fields.
+func SaveFields(ctx context.Context, q *dbq.Queries, trackID int64, fields map[string]Field) error {
+	if err := q.DeleteTrackFields(ctx, trackID); err != nil {
+		return fmt.Errorf("clear fields of track %d: %w", trackID, err)
 	}
-	data, err := json.Marshal(tags)
+	for name, f := range fields {
+		var override int64
+		if f.Override {
+			override = 1
+		}
+		err := q.SetField(ctx, dbq.SetFieldParams{TrackID: trackID, Field: name, Value: EncodeValue(f.Values), Override: override})
+		if err != nil {
+			return fmt.Errorf("set %s of track %d: %w", name, trackID, err)
+		}
+	}
+	return nil
+}
+
+// CachedRelease returns a cached release and when it was fetched, or nil
+// when it is not cached.
+func CachedRelease(ctx context.Context, q *dbq.Queries, id string) (*mb.Release, string, error) {
+	row, err := q.GetRelease(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, "", nil
+	}
 	if err != nil {
-		panic(err) // a map of strings always marshals
+		return nil, "", fmt.Errorf("read cached release %s: %w", id, err)
 	}
-	return string(data)
+	r, err := mb.Decode([]byte(row.Data))
+	if err != nil {
+		return nil, "", fmt.Errorf("cached release %s: %w", id, err)
+	}
+	return r, row.FetchedAt, nil
 }
 
-// DecodeTags reads a tag map stored by EncodeTags.
-func DecodeTags(s string) (map[string][]string, error) {
-	tags := map[string][]string{}
-	if err := json.Unmarshal([]byte(s), &tags); err != nil {
-		return nil, err
+// EncodeValue encodes a field value for storage.
+func EncodeValue(vals []string) string {
+	if vals == nil {
+		vals = []string{}
 	}
-	return tags, nil
+	b, err := json.Marshal(vals)
+	if err != nil {
+		panic(err) // a []string always marshals
+	}
+	return string(b)
 }
 
-// Now is the timestamp format stored in the catalog.
+// DecodeValue decodes a stored field value.
+func DecodeValue(s string) ([]string, error) {
+	var vals []string
+	if err := json.Unmarshal([]byte(s), &vals); err != nil {
+		return nil, fmt.Errorf("decode value: %w", err)
+	}
+	return vals, nil
+}
+
+// Now is the timestamp format the database stores.
 func Now() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
-}
-
-// Policy is the master policy that turns catalog state into desired state.
-type Policy struct {
-	Renderer   *paths.Renderer
-	Art        art.Policy
-	ReplayGain bool
-	Featured   meta.Featured
-}
-
-// Desired is an album's desired state.
-type Desired struct {
-	Meta *meta.Album
-	// Paths are the rendered track paths, aligned with Album.Tracks.
-	Paths *paths.AlbumPaths
-	// Tags are each track's desired tags, aligned with Album.Tracks.
-	Tags []map[string][]string
-	// NeedsAnalysis is set when ReplayGain is enabled and some track has
-	// no measurement with the current settings. Its gain tags are then
-	// left out until it is measured.
-	NeedsAnalysis bool
-	// PinErrs are pins that no longer apply.
-	PinErrs []error
-}
-
-// Upstream computes an album's metadata before pins: house policy over the
-// accepted MusicBrainz snapshot, or over the import snapshot for an as-is
-// album and for unmatched tracks.
-func (p Policy) Upstream(a *Album) *meta.Album {
-	snaps := make([]meta.TrackTags, len(a.Tracks))
-	ids := make([]string, len(a.Tracks))
-	for i, t := range a.Tracks {
-		snaps[i] = t.Import
-		ids[i] = t.Row.MbReleasetrackid
-	}
-	if a.Release != nil {
-		return meta.FromRelease(a.Release, snaps, ids, p.Featured)
-	}
-	return meta.FromTags(snaps)
-}
-
-// Meta computes an album's desired metadata: house policy over the
-// accepted snapshot, then pins, then derived fields. Pins that no longer
-// apply are returned as errors.
-func (p Policy) Meta(a *Album) (*meta.Album, []error) {
-	m := p.Upstream(a)
-	trackIndex := map[int64]int{}
-	for i, t := range a.Tracks {
-		trackIndex[t.Row.ID] = i
-	}
-	var errs []error
-	for _, pin := range a.Pins {
-		var err error
-		if !pin.TrackID.Valid {
-			err = m.Set(pin.Field, pin.Value)
-		} else if i, ok := trackIndex[pin.TrackID.Int64]; ok {
-			err = m.Tracks[i].Set(pin.Field, pin.Value)
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("pin %s: %w", pin.Field, err))
-		}
-	}
-	m.Derive()
-	return m, errs
-}
-
-// Desired computes an album's desired metadata, paths, and tags. The
-// embedded cover is not included; it depends on the cover file.
-func (p Policy) Desired(a *Album) *Desired {
-	m, pinErrs := p.Meta(a)
-	d := &Desired{Meta: m, PinErrs: pinErrs}
-
-	d.Paths = p.Renderer.Album(m, a.Edition, MasterExt)
-	d.Tags = make([]map[string][]string, len(a.Tracks))
-	for i, t := range m.Tracks {
-		tags := m.Tags(t)
-		if p.ReplayGain {
-			if an := a.Tracks[i].Analysis; an != nil && an.SettingsKey == rsgain.SettingsKey {
-				addGain(tags, an)
-			} else {
-				d.NeedsAnalysis = true
-			}
-		}
-		d.Tags[i] = tags
-	}
-	return d
-}
-
-func addGain(tags map[string][]string, an *dbq.Analysis) {
-	set := func(field, v string) {
-		f, _ := meta.Lookup(field)
-		tags[f.Tags[0]] = []string{v}
-	}
-	set("rg_track_gain", rsgain.FormatGain(an.TrackGain))
-	set("rg_track_peak", rsgain.FormatPeak(an.TrackPeak))
-	set("rg_album_gain", rsgain.FormatGain(an.AlbumGain))
-	set("rg_album_peak", rsgain.FormatPeak(an.AlbumPeak))
-}
-
-// WithAnalysis returns desired tags with gain from fresh results, for an
-// album measured in this run.
-func WithAnalysis(tags map[string][]string, r rsgain.Result) map[string][]string {
-	out := maps.Clone(tags)
-	addGain(out, &dbq.Analysis{TrackGain: r.TrackGain, TrackPeak: r.TrackPeak, AlbumGain: r.AlbumGain, AlbumPeak: r.AlbumPeak})
-	return out
-}
-
-// CoverPath returns the desired cover path in an album directory for an
-// image format.
-func CoverPath(dir, format string) string {
-	return filepath.Join(dir, art.CoverStem+art.Ext(format))
-}
-
-// AssetPath returns an asset's desired path, given the album's desired
-// directory and track paths.
-func (a *Album) AssetPath(asset dbq.Asset, dir string, trackPaths []string) string {
-	switch asset.Kind {
-	case Paired:
-		for i, t := range a.Tracks {
-			if t.Row.ID == asset.TrackID.Int64 && i < len(trackPaths) && trackPaths[i] != "" {
-				p := trackPaths[i]
-				return strings.TrimSuffix(p, filepath.Ext(p)) + strings.ToLower(filepath.Ext(asset.Name))
-			}
-		}
-		return asset.Path
-	default:
-		return filepath.Join(dir, asset.Name)
-	}
-}
-
-// SameTags reports whether two tag maps hold the same tags and values.
-func SameTags(a, b map[string][]string) bool {
-	return maps.EqualFunc(a, b, slices.Equal[[]string])
-}
-
-// TagDiff lists the tag names whose values differ between a and b, sorted.
-func TagDiff(a, b map[string][]string) []string {
-	var out []string
-	for k, v := range a {
-		if !slices.Equal(v, b[k]) {
-			out = append(out, k)
-		}
-	}
-	for k := range b {
-		if _, ok := a[k]; !ok {
-			out = append(out, k)
-		}
-	}
-	slices.Sort(out)
-	return out
 }

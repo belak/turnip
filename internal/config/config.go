@@ -12,9 +12,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/belak/turnip/internal/glob"
 )
 
 // SchemaVersion is the only config schema this build understands.
@@ -25,16 +29,15 @@ var defaultTOML []byte
 
 // Config is the decoded configuration.
 type Config struct {
-	Schema   int                `toml:"schema"`
-	Library  Library            `toml:"library"`
-	Match    Match              `toml:"match"`
-	MB       MusicBrainz        `toml:"musicbrainz"`
-	Policy   Policy             `toml:"policy"`
-	Analysis Analysis           `toml:"analysis"`
-	Paths    Paths              `toml:"paths"`
-	Art      Art                `toml:"art"`
-	Sidecars Sidecars           `toml:"sidecars"`
-	Profiles map[string]Profile `toml:"profiles"`
+	Schema   int               `toml:"schema"`
+	Library  Library           `toml:"library"`
+	Match    Match             `toml:"match"`
+	MB       MusicBrainz       `toml:"musicbrainz"`
+	Analysis Analysis          `toml:"analysis"`
+	Paths    Paths             `toml:"paths"`
+	Art      Art               `toml:"art"`
+	Sidecars Sidecars          `toml:"sidecars"`
+	Mirrors  map[string]Mirror `toml:"mirrors"`
 }
 
 // Library locates the master tree.
@@ -48,20 +51,34 @@ type Match struct {
 	Countries []string `toml:"countries"`
 }
 
-// MusicBrainz controls how long lookup-cache responses are reused.
+// MusicBrainz controls release cache refreshes.
 type MusicBrainz struct {
-	// CacheHours is how old a cached lookup or search may be for import.
-	CacheHours int `toml:"cache_hours"`
-	// RefreshCacheHours is how old a cached release may be for refresh.
-	RefreshCacheHours int `toml:"refresh_cache_hours"`
+	// RefreshAfter is how old a cached release must be before
+	// fix --refresh fetches it again.
+	RefreshAfter Duration `toml:"refresh_after"`
 }
 
-// Policy holds house metadata rules.
-type Policy struct {
-	// FeaturedArtists moves featured artists from ARTIST into the title,
-	// as beets' ftintitle did, formatted by FeaturedInTitle.
-	FeaturedArtists bool   `toml:"featured_artists"`
-	FeaturedInTitle string `toml:"featured_in_title"`
+// Duration is a TOML string such as "90d", "36h", or "1h30m": a day count
+// or a Go duration.
+type Duration time.Duration
+
+// UnmarshalText parses a duration.
+func (d *Duration) UnmarshalText(b []byte) error {
+	s := string(b)
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil {
+			return fmt.Errorf("invalid duration %q", s)
+		}
+		*d = Duration(time.Duration(n) * 24 * time.Hour)
+		return nil
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil {
+		return fmt.Errorf("invalid duration %q", s)
+	}
+	*d = Duration(v)
+	return nil
 }
 
 // Analysis controls loudness measurement.
@@ -87,49 +104,53 @@ func (r Replace) Regexp() (*regexp.Regexp, error) {
 	return regexp.Compile(r.Pattern)
 }
 
-// Art holds cover art policy.
+// Art holds cover art policy. The master cover file keeps its original
+// image; EmbedMax bounds the copy embedded in master tracks.
 type Art struct {
-	MasterMax   int      `toml:"master_max"`
 	EmbedMax    int      `toml:"embed_max"`
 	JPEGQuality int      `toml:"jpeg_quality"`
 	CoverNames  []string `toml:"cover_names"`
 }
 
-// Sidecars holds the glob patterns for non-audio files in a rip.
+// Sidecars selects the non-audio files that travel with an album, by glob
+// over paths relative to the album directory.
 type Sidecars struct {
-	Copy    []string `toml:"copy"`
-	Pair    []string `toml:"pair"`
+	Enable  bool     `toml:"enable"`
+	Include []string `toml:"include"`
 	Exclude []string `toml:"exclude"`
 }
 
-// Profile is a derived output tree.
-type Profile struct {
-	Root        string   `toml:"root"`
-	EncoderArgs []string `toml:"encoder_args"`
-	ArtMax      int      `toml:"art_max"`
+// Mirror is a derived tree built from the library.
+type Mirror struct {
+	Root    string   `toml:"root"`
+	Format  string   `toml:"format"`
+	Encoder []string `toml:"encoder"`
+	Art     []string `toml:"art"`
+	ArtMax  int      `toml:"art_max"`
+	Include []string `toml:"include"`
+	Exclude []string `toml:"exclude"`
 }
 
-// Profile defaults, ported from the beets alternatives and convert config.
-var (
-	defaultEncoderArgs = []string{"-V0"}
-	defaultArtMax      = 500
-)
-
-// Root kinds, as recorded in root markers and the catalog.
+// Mirror formats and art outputs.
 const (
-	MasterKind    = "master"
-	profilePrefix = "profile:"
+	FormatMP3   = "mp3"
+	FormatFLAC  = "flac"
+	ArtCover    = "cover"
+	ArtEmbedded = "embedded"
 )
 
-// ProfileKind returns the root kind of a named profile.
-func ProfileKind(name string) string { return profilePrefix + name }
+// mirrorDefaults fills the keys a [mirrors.NAME] table leaves out.
+var mirrorDefaults = Mirror{
+	Format:  FormatMP3,
+	Encoder: []string{"-V0"},
+	Art:     []string{ArtCover, ArtEmbedded},
+	ArtMax:  512,
+}
 
 // Root is a configured tree that Turnip manages.
 type Root struct {
 	// Key is the config key that set it, e.g. "library.master".
-	Key string
-	// Kind is MasterKind or a ProfileKind.
-	Kind string
+	Key  string
 	Path string
 }
 
@@ -212,14 +233,20 @@ func Parse(data []byte) (*Config, error) {
 		return nil, err
 	}
 
-	for name, p := range cfg.Profiles {
-		if p.EncoderArgs == nil {
-			p.EncoderArgs = append([]string(nil), defaultEncoderArgs...)
+	for name, m := range cfg.Mirrors {
+		if m.Format == "" {
+			m.Format = mirrorDefaults.Format
 		}
-		if p.ArtMax == 0 {
-			p.ArtMax = defaultArtMax
+		if m.Encoder == nil {
+			m.Encoder = slices.Clone(mirrorDefaults.Encoder)
 		}
-		cfg.Profiles[name] = p
+		if m.Art == nil {
+			m.Art = slices.Clone(mirrorDefaults.Art)
+		}
+		if m.ArtMax == 0 {
+			m.ArtMax = mirrorDefaults.ArtMax
+		}
+		cfg.Mirrors[name] = m
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -263,23 +290,36 @@ func (c *Config) validate() error {
 	if c.Library.Master == "" {
 		add("library.master: required")
 	}
-	for _, name := range slices.Sorted(maps.Keys(c.Profiles)) {
-		if c.Profiles[name].Root == "" {
-			add("profiles.%s.root: required", name)
+	globs := func(key string, patterns []string) {
+		for _, p := range patterns {
+			if err := glob.Validate(p); err != nil {
+				add("%s: %w", key, err)
+			}
 		}
-		if c.Profiles[name].ArtMax < 0 {
-			add("profiles.%s.art_max: must be positive", name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Mirrors)) {
+		m := c.Mirrors[name]
+		key := "mirrors." + name
+		if m.Root == "" {
+			add("%s.root: required", key)
 		}
+		if m.Format != FormatMP3 && m.Format != FormatFLAC {
+			add("%s.format: must be %q or %q", key, FormatMP3, FormatFLAC)
+		}
+		for _, a := range m.Art {
+			if a != ArtCover && a != ArtEmbedded {
+				add("%s.art: %q is not %q or %q", key, a, ArtCover, ArtEmbedded)
+			}
+		}
+		if m.ArtMax < 0 {
+			add("%s.art_max: must be positive", key)
+		}
+		globs(key+".include", m.Include)
+		globs(key+".exclude", m.Exclude)
 	}
 
-	if c.MB.CacheHours < 1 {
-		add("musicbrainz.cache_hours: must be at least 1")
-	}
-	if c.MB.RefreshCacheHours < 1 {
-		add("musicbrainz.refresh_cache_hours: must be at least 1")
-	}
-	if !strings.Contains(c.Policy.FeaturedInTitle, "{}") {
-		add("policy.featured_in_title: must contain {}")
+	if c.MB.RefreshAfter < 0 {
+		add("musicbrainz.refresh_after: must not be negative")
 	}
 
 	if len(c.Paths.Album) == 0 {
@@ -291,9 +331,6 @@ func (c *Config) validate() error {
 		}
 	}
 
-	if c.Art.MasterMax <= 0 {
-		add("art.master_max: must be positive")
-	}
 	if c.Art.EmbedMax <= 0 {
 		add("art.embed_max: must be positive")
 	}
@@ -301,26 +338,17 @@ func (c *Config) validate() error {
 		add("art.jpeg_quality: must be between 1 and 100")
 	}
 
-	for key, patterns := range map[string][]string{
-		"sidecars.copy":    c.Sidecars.Copy,
-		"sidecars.pair":    c.Sidecars.Pair,
-		"sidecars.exclude": c.Sidecars.Exclude,
-	} {
-		for _, p := range patterns {
-			if _, err := filepath.Match(p, ""); err != nil {
-				add("%s: %q: %w", key, p, err)
-			}
-		}
-	}
+	globs("sidecars.include", c.Sidecars.Include)
+	globs("sidecars.exclude", c.Sidecars.Exclude)
 
 	return errors.Join(errs...)
 }
 
-// Roots lists the master root followed by each profile root, by name.
+// Roots lists the master root followed by each mirror root, by name.
 func (c *Config) Roots() []Root {
-	roots := []Root{{Key: "library.master", Kind: MasterKind, Path: c.Library.Master}}
-	for _, name := range slices.Sorted(maps.Keys(c.Profiles)) {
-		roots = append(roots, Root{Key: "profiles." + name + ".root", Kind: ProfileKind(name), Path: c.Profiles[name].Root})
+	roots := []Root{{Key: "library.master", Path: c.Library.Master}}
+	for _, name := range slices.Sorted(maps.Keys(c.Mirrors)) {
+		roots = append(roots, Root{Key: "mirrors." + name + ".root", Path: c.Mirrors[name].Root})
 	}
 	return roots
 }

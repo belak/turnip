@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,8 +26,8 @@ func defaultRenderer(t *testing.T) *Renderer {
 
 // album builds a derived album. Each track is "disc.number title // artist";
 // the artist defaults to the albumartist.
-func album(albumartist, title, date string, tracks ...string) *meta.Album {
-	a := &meta.Album{Album: title, AlbumArtist: albumartist, Date: date}
+func album(albumartist, title, date string, tracks ...string) []meta.Values {
+	var out []meta.Values
 	for _, spec := range tracks {
 		var disc, number int
 		pos, rest, _ := strings.Cut(spec, " ")
@@ -35,16 +36,25 @@ func album(albumartist, title, date string, tracks ...string) *meta.Album {
 		if !ok {
 			artist = albumartist
 		}
-		a.Tracks = append(a.Tracks, &meta.Track{Disc: disc, Number: number, Title: trackTitle, Artist: artist})
+		v := meta.Values{}
+		v.Set("album", title)
+		v.Set("albumartist", albumartist)
+		v.Set("date", date)
+		v.Set("title", trackTitle)
+		v.Set("artist", artist)
+		v.Set("disc", strconv.Itoa(disc))
+		v.Set("number", strconv.Itoa(number))
+		if albumartist == meta.VariousArtists {
+			v.Set("compilation", "1")
+		}
+		out = append(out, v)
 	}
-	a.Derive()
-	return a
+	return meta.Derive(out, 0)
 }
 
 type goldenCase struct {
-	name    string
-	album   *meta.Album
-	edition string
+	name  string
+	album []meta.Values
 }
 
 func goldenCases() []goldenCase {
@@ -53,7 +63,7 @@ func goldenCases() []goldenCase {
 		"1.2 Stomp // Jonathan Doyle Sextet",
 		"1.3 Blues // Count Basie")
 	compFlag := album("Bob's Label", "Label Sampler", "2010", "1.1 One // Greg Ruby Quartet")
-	compFlag.Compilation = true
+	compFlag[0].Set("compilation", "1")
 
 	cases := []goldenCase{
 		{name: "single disc", album: album("Miles Davis", "Kind of Blue", "1959-08-17",
@@ -67,8 +77,7 @@ func goldenCases() []goldenCase {
 		{name: "Various Artists without MusicBrainz", album: album("Various Artists", "Tagged Only", "",
 			"1.1 Song // Someone")},
 		{name: "missing year", album: album("Artist", "Undated", "", "1.1 Song")},
-		{name: "existing aunique suffix", album: album("Artist", "Same Title", "2014", "1.1 Song"), edition: " [2014]"},
-		{name: "same title other edition", album: album("Artist", "Same Title", "2014", "1.1 Song"), edition: " [Deluxe]"},
+		{name: "unknown artist and album", album: album("", "", "", "1.1 Song")},
 	}
 
 	// Every replace rule, ported and built in.
@@ -121,7 +130,7 @@ func TestGolden(t *testing.T) {
 	var b strings.Builder
 	for _, c := range goldenCases() {
 		fmt.Fprintf(&b, "== %s\n", c.name)
-		out := r.Album(c.album, c.edition, ".flac")
+		out := r.Album(c.album, ".flac")
 		for i, p := range out.Tracks {
 			if err := out.TrackErrs[i]; err != nil {
 				fmt.Fprintf(&b, "error: %v\n", err)
@@ -162,7 +171,7 @@ func TestBareRenderer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := album("X", tt.album, "", "1.1 Song")
-			got, err := r.Track(a, a.Tracks[0], "", ".flac")
+			got, err := r.Track(a[0], ".flac")
 			if tt.wantErr != "" {
 				assert.Error(t, err)
 				assert.Contains(t, err.Error(), tt.wantErr)
@@ -181,12 +190,12 @@ func TestASCII(t *testing.T) {
 	assert.NoError(t, err)
 
 	a := album("Sigur Rós", "Ágætis byrjun", "1999", "1.1 Svefn-g-englar", "1.2 Straße ½ // 椎名林檎")
-	got, err := r.Track(a, a.Tracks[1], "", ".flac")
+	got, err := r.Track(a[1], ".flac")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join("Sigur Ros", "Agaetis byrjun (1999)", "02. Strasse 1_2.flac"), got)
 
 	// Without the option the real text stays.
-	got, err = defaultRenderer(t).Track(a, a.Tracks[1], "", ".flac")
+	got, err = defaultRenderer(t).Track(a[1], ".flac")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join("Sigur Rós", "Ágætis byrjun (1999)", "02. Straße ½.flac"), got)
 }

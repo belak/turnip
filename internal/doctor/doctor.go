@@ -18,10 +18,8 @@ import (
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db"
-	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/helper"
 	"github.com/belak/turnip/internal/lock"
-	"github.com/belak/turnip/internal/roots"
 )
 
 // Helpers are the executables Turnip runs, in check order.
@@ -124,7 +122,7 @@ func isMountPoint(dir string) (bool, error) {
 	return a.Dev != b.Dev, nil
 }
 
-// Database checks the catalog file's integrity, opened read-only. A
+// Database checks the library database file's integrity, opened read-only. A
 // missing database is not a failure; nothing has created it yet.
 func Database(ctx context.Context, path string) Check {
 	c := Check{Kind: "database", Name: path}
@@ -159,41 +157,6 @@ func Database(ctx context.Context, path string) Check {
 		return c
 	}
 	c.Detail = "integrity ok"
-	return c
-}
-
-// Marker checks a root's marker against the catalog's roots. known is nil
-// when there is no catalog yet.
-func Marker(r config.Root, known []dbq.Root) Check {
-	c := Check{Kind: "marker", Name: r.Key}
-	m, err := roots.ReadMarker(r.Path)
-	var want *dbq.Root
-	for i := range known {
-		if known[i].Kind == r.Kind {
-			want = &known[i]
-		}
-	}
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		c.Detail = fmt.Sprintf("no marker; run: turnip doctor --init-root %q", r.Path)
-		c.Status = Fail
-		if r.Kind != config.MasterKind {
-			c.Status = Info
-			c.Detail += " (needed by export)"
-		}
-	case err != nil:
-		c.Status, c.Detail = Fail, err.Error()
-	case m.Kind != r.Kind:
-		c.Status, c.Detail = Fail, fmt.Sprintf("marked as a %s root", m.Kind)
-	case want == nil:
-		c.Status = Fail
-		c.Detail = fmt.Sprintf("root %s is not in the catalog; run: turnip doctor --init-root %q", m.ID, r.Path)
-	case want.ID != m.ID:
-		c.Status = Fail
-		c.Detail = fmt.Sprintf("root %s, but the catalog expects %s (last at %s)", m.ID, want.ID, want.Path)
-	default:
-		c.Detail = "root " + m.ID
-	}
 	return c
 }
 
