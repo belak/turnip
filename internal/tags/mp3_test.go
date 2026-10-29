@@ -39,7 +39,7 @@ func TestMP3Fidelity(t *testing.T) {
 		"REPLAYGAIN_ALBUM_GAIN": {"-6.50 dB"}, "REPLAYGAIN_ALBUM_PEAK": {"0.999000"},
 	}
 	cover := fixture.JPEG(t, 40, 40)
-	assert.NoError(t, WriteOutput(path, want, cover))
+	assert.NoError(t, Write(path, want, cover))
 	f, err := Read(path)
 	assert.NoError(t, err)
 	assert.Equal(t, want, f.Tags)
@@ -51,7 +51,7 @@ func TestMP3Fidelity(t *testing.T) {
 
 	// A second write replaces everything, including the picture.
 	fewer := map[string][]string{"TITLE": {"Other"}, "TRACKNUMBER": {"2"}}
-	assert.NoError(t, WriteOutput(path, fewer, nil))
+	assert.NoError(t, Write(path, fewer, nil))
 	f, err = Read(path)
 	assert.NoError(t, err)
 	assert.Equal(t, fewer, f.Tags)

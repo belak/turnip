@@ -28,8 +28,12 @@ the redesign commits; port from it rather than starting over.
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/db` - migrations (`migrations/`), sqlc queries (`queries/`),
   generated code in `dbq/` (`just generate`)
-- `internal/catalog` - loads albums with their cached release, effective
-  values, and overrides
+- `internal/catalog` - loads and records albums with their cached
+  release, effective values, and overrides
+- `internal/fix` - plans and applies `fix` for one album: tags, art,
+  ReplayGain, renames, missing albums, recovery from interrupted moves
+- `internal/review` - the change screen: grouping, word diff, code-point
+  notes, colors; golden output in `testdata/screen.golden`
 - `internal/encode` - the fixed probe, format gate, decode, encode stages,
   encode keys, WAV reading, and the decoded-duration check
 - `internal/mp3` - the MPEG frame hash that proves a retag kept the audio

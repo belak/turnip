@@ -11,10 +11,19 @@ vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
-Phase 1 of the redesign is done: the database schema, config, and
-metadata model. The only command so far is `doctor`; `import`, `fix`,
-`edit`, and `mirror` come in the following phases.
+Phases 1 and 2 of the redesign are done: the database schema, config,
+metadata model, and `fix`. `import`, `edit`, and `mirror` come in the
+following phases, so for now nothing adds albums to the library.
 
+- `fix [-n] [PATH...]` makes each album's files match the database: tags
+  written exactly (every other tag removed), files and the album directory
+  renamed to the template, the front cover embedded from `cover.jpg` or
+  `cover.png` (at most 1024×1024), and ReplayGain measured for tracks
+  without it. Other files in the album directory move with it. An album
+  whose files are gone shows as missing, and applying drops it. A PATH is
+  an album directory or any file in it; none means the whole library.
+  Each album with changes shows the change screen and waits for `[a]
+  apply`, `[q] quit`, or `[v] show all`; `-n` shows the screens only.
 - `doctor` checks helpers, roots, NFS options, the writer lock, and the
   database.
 

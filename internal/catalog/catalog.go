@@ -300,3 +300,47 @@ func DecodeValue(s string) ([]string, error) {
 func Now() string {
 	return time.Now().UTC().Format(time.RFC3339Nano)
 }
+
+// NewAlbum is an album to record.
+type NewAlbum struct {
+	// ReleaseID is "" for a local album; otherwise the release must be
+	// cached.
+	ReleaseID string
+	Path      string
+	Tracks    []NewTrack
+}
+
+// NewTrack is a track to record.
+type NewTrack struct {
+	File           string
+	ReleaseTrackID string
+	AudioID        string
+	Length         time.Duration
+	SampleRate     int
+	BitDepth       int
+	Channels       int
+	Fields         map[string]Field
+}
+
+// AddAlbum records an album with its tracks and fields, returning its ID.
+func AddAlbum(ctx context.Context, q *dbq.Queries, a NewAlbum) (int64, error) {
+	release := sql.NullString{String: a.ReleaseID, Valid: a.ReleaseID != ""}
+	id, err := q.InsertAlbum(ctx, dbq.InsertAlbumParams{ReleaseID: release, Path: a.Path, AddedAt: Now()})
+	if err != nil {
+		return 0, fmt.Errorf("record album %s: %w", a.Path, err)
+	}
+	for _, t := range a.Tracks {
+		tid, err := q.InsertTrack(ctx, dbq.InsertTrackParams{
+			AlbumID: id, File: t.File, ReleaseTrackID: t.ReleaseTrackID, AudioID: t.AudioID,
+			LengthMs: t.Length.Milliseconds(), SampleRate: int64(t.SampleRate),
+			BitDepth: int64(t.BitDepth), Channels: int64(t.Channels),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("record %s: %w", path.Join(a.Path, t.File), err)
+		}
+		if err := SaveFields(ctx, q, tid, t.Fields); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
+}

@@ -52,7 +52,51 @@ Go duration (`"36h"`).
 syntax per segment plus `**`; a pattern without a slash matches the file
 name anywhere.
 
+**Fix reads every file** (5. Fix). There is no cached observation of the
+files: each `fix` reads the tags, pictures, and audio identity of every
+selected track. A whole-library run reads every file once.
+
+**Approval per album** (5. Fix, 6. Change screen). Each album with
+changes gets its own screen and prompt; `q` stops the run, leaving later
+albums unchanged. Albums with nothing to change are counted, not shown.
+
+**Missing tracks** (5. Fix). An album whose tracks are all gone is
+missing, even if its directory still holds other files. One track gone
+while others remain is an error for that album: restore the file, or
+delete the album directory.
+
+**Additional files in fix** (5. Fix). `fix` moves the album directory
+whole, so every other file goes with it; `[sidecars]` filters only what
+import copies.
+
+**Cover at fix** (9. Art). The largest `cover.jpg`, `cover.jpeg`, or
+`cover.png` in the album directory is the cover. With none, the largest
+embedded front cover across the tracks is written out as the cover file,
+which then supplies the embedded copy. Choosing among a rip's cover file,
+embedded art, and the Cover Art Archive stays with import.
+
+**Interrupted moves** (5. Fix). Moves are recorded after they happen. An
+album directory not at its recorded path is looked for at its template
+path, and accepted there when every track is found by audio identity; a
+track file not at its recorded name is looked for at its template name
+the same way. The next `fix` then only records the move.
+
+**ReplayGain per album** (5. Fix). When any track lacks gain for its
+current audio, the whole album is measured, since album gain depends on
+every track.
+
+**Change screen details** (6. Change screen). The screen goes to stdout and
+prompts to stderr, so `fix -n` can be piped. Colors are used when stdout
+is a terminal and `NO_COLOR` is unset. Besides `MB`, `override`, and `not in
+library`, reasons include `derived` (DISCTOTAL, TRACKTOTAL), `gain`, and
+`art`; the front cover and other embedded pictures show as `(front cover)`
+and `(other pictures)`. `[e] edit` joins the keys with edit in phase 4.
+
 ### Open
+
+**Approving a whole library** (6. Change screen). After the in-place
+import, the first `fix` of the master asks once per album, about 200
+times. An "apply to all remaining" key may be worth adding.
 
 **Lyrics** (7. Edit, 12. Non-goals). Lyrics are multi-line, which edit
 leaves out, but a rip's lyrics are lost on import unless kept with `e`.

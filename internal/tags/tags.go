@@ -102,8 +102,8 @@ func (f *File) Values(field meta.Field) []string {
 	return meta.TagValues(f.Tags, field.Tags)
 }
 
-// Unmanaged returns the names of tags outside the registry, which a
-// Turnip write strips.
+// Unmanaged returns the names of tags outside the registry, which fix
+// removes.
 func (f *File) Unmanaged() []string {
 	var out []string
 	for _, tag := range slices.Sorted(maps.Keys(f.Tags)) {
@@ -112,35 +112,6 @@ func (f *File) Unmanaged() []string {
 		}
 	}
 	return out
-}
-
-// Write replaces every tag in the file at path with tags, and sets its
-// front cover to front (a JPEG), or removes it when front is nil. Other
-// embedded pictures are left alone. frontIndex is the current front cover's
-// position from Read, or -1.
-func Write(path string, tags map[string][]string, front []byte, frontIndex int) error {
-	if err := taglib.WriteTags(path, tags, taglib.Clear); err != nil {
-		return fmt.Errorf("write tags to %s: %w", path, err)
-	}
-	switch {
-	case front != nil:
-		idx := frontIndex
-		if idx < 0 {
-			props, err := taglib.ReadProperties(path)
-			if err != nil {
-				return fmt.Errorf("read properties from %s: %w", path, err)
-			}
-			idx = len(props.Images)
-		}
-		if err := taglib.WriteImageOptions(path, front, idx, FrontCoverType, "", "image/jpeg"); err != nil {
-			return fmt.Errorf("write cover to %s: %w", path, err)
-		}
-	case frontIndex >= 0:
-		if err := taglib.WriteImageOptions(path, nil, frontIndex, "", "", ""); err != nil {
-			return fmt.Errorf("remove cover from %s: %w", path, err)
-		}
-	}
-	return nil
 }
 
 // ReadAudio reads only a file's stream format.
@@ -155,10 +126,10 @@ func ReadAudio(path string) (Audio, error) {
 	}, nil
 }
 
-// WriteOutput replaces every tag and picture in a derived output file:
-// tags become exactly tags, and the only picture is front (a JPEG) as the
-// front cover, or none when front is nil.
-func WriteOutput(path string, tags map[string][]string, front []byte) error {
+// Write replaces every tag and picture in a file: tags become exactly
+// tags, and the only picture is front (a JPEG) as the front cover, or none
+// when front is nil.
+func Write(path string, tags map[string][]string, front []byte) error {
 	if err := taglib.WriteTags(path, tags, taglib.Clear); err != nil {
 		return fmt.Errorf("write tags to %s: %w", path, err)
 	}

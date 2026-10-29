@@ -45,9 +45,14 @@ var errPartial = errors.New("completed with errors")
 type app struct {
 	ctx        context.Context
 	stdin      *bufio.Reader
+	lines      chan lineResult
+	wants      chan struct{}
+	reading    bool
+	eof        bool
 	stdout     io.Writer
 	stderr     io.Writer
 	tty        bool
+	color      bool
 	configPath string
 	dbPath     string
 	// editorIn and editorOut are the terminal $EDITOR runs on.
@@ -58,12 +63,14 @@ type app struct {
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
-// are terminals, which allows prompting.
+// are terminals, which allows prompting; Color whether stdout takes ANSI
+// colors.
 type IO struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
 	TTY    bool
+	Color  bool
 	// EditorIn and EditorOut are the terminal streams $EDITOR runs on;
 	// nil gives it none.
 	EditorIn  io.Reader
@@ -92,6 +99,7 @@ func Main(ctx context.Context, args []string) int {
 		Stdout:    os.Stdout,
 		Stderr:    os.Stderr,
 		TTY:       isTerminal(os.Stdin) && isTerminal(os.Stderr),
+		Color:     isTerminal(os.Stdout) && os.Getenv("NO_COLOR") == "",
 		EditorIn:  os.Stdin,
 		EditorOut: editorOut,
 	})
@@ -111,7 +119,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	}
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
-		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY,
+		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
 		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
 
@@ -125,6 +133,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		ShortHelp: "manage a FLAC master library and its mirrors",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
+			a.fixCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},
@@ -201,4 +210,8 @@ func (a *app) resolveDBPath() (string, error) {
 		return env, nil
 	}
 	return config.DefaultDatabasePath()
+}
+
+func (a *app) warn(format string, args ...any) {
+	fmt.Fprintf(a.stderr, "turnip: "+format+"\n", args...)
 }

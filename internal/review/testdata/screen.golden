@@ -1,0 +1,80 @@
+== changes
+Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935    5 files → 5 tracks
+rips/kind-of-blue/  →  Miles Davis/Kind of Blue (1997)/
+
+ALBUM (every track)
+  ALBUMARTIST   Miles Davis Sextet  →  Miles Davis  MB
+                            ------
+  ORIGINALDATE                      +  1959-08-17   MB
+
+TRACKS
+  1  01 So What.flac            →  01. So What.flac                   9:22 / 9:25
+  2  02. Freddie Freeloader.flac                                      9:46 / 9:46
+  3  03 Blue in Green.flac      →  03. Blue in Green.flac             5:37 / 5:37
+     TITLE  Blue In Green  →  Blue in Green  MB
+                 ~~                ~~
+  4  04 All Blues.flac          →  04. All Blues.flac                 11:33 / 11:22 !
+     ARTIST  Miles Davis Sextet  →  Miles Davis  override
+                         ------
+  5  05 Flamenco Sketches.flac  →  05. Flamenco Sketches.flac         9:26 / 9:26
+     TITLE  Flamenco Sketches’  →  Flamenco Sketches'  MB
+                     ~~~~~~~~~              ~~~~~~~~~
+                             ^ ’ U+2019 becomes ' U+0027
+
+REMOVED (every track)
+  COMMENT  EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that …  not in library
+  GENRE    Jazz                                      ! no MusicBrainz value; lost unless kept (e)
+
+ReplayGain: measured for 5 tracks before writing
+
+5 tracks · album moved · 4 renamed · 2 album fields · 2 titles rewritten · 1 artist rewritten · 2 tags removed
+== show all
+Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935    5 files → 5 tracks
+rips/kind-of-blue/  →  Miles Davis/Kind of Blue (1997)/
+
+ALBUM (every track)
+  ALBUMARTIST   Miles Davis Sextet  →  Miles Davis   MB
+                            ------
+  ORIGINALDATE                      +  1959-08-17    MB
+  ALBUM         Kind of Blue        =  Kind of Blue  MB
+
+TRACKS
+  1  01 So What.flac            →  01. So What.flac                   9:22 / 9:25
+  2  02. Freddie Freeloader.flac                                      9:46 / 9:46
+  3  03 Blue in Green.flac      →  03. Blue in Green.flac             5:37 / 5:37
+     TITLE  Blue In Green  →  Blue in Green  MB
+                 ~~                ~~
+  4  04 All Blues.flac          →  04. All Blues.flac                 11:33 / 11:22 !
+     ARTIST  Miles Davis Sextet  →  Miles Davis  override
+                         ------
+  5  05 Flamenco Sketches.flac  →  05. Flamenco Sketches.flac         9:26 / 9:26
+     TITLE  Flamenco Sketches’  →  Flamenco Sketches'  MB
+                     ~~~~~~~~~              ~~~~~~~~~
+                             ^ ’ U+2019 becomes ' U+0027
+
+REMOVED (every track)
+  COMMENT  EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that …  not in library
+  GENRE    Jazz                                      ! no MusicBrainz value; lost unless kept (e)
+
+ReplayGain: measured for 5 tracks before writing
+
+5 tracks · album moved · 4 renamed · 2 album fields · 2 titles rewritten · 1 artist rewritten · 2 tags removed
+== missing
+Gone · Someone · 2001
+Someone/Gone (2001)/
+
+MISSING  Someone/Gone (2001)/ and its 2 tracks are gone; apply drops the album from the library
+
+missing · 2 tracks dropped
+== multi-disc, no rename
+Two · Band · 2014                                           3 files → 3 tracks
+Band/Two (2014)/
+
+TRACKS
+  1-1  1.01. A.flac                                                   1:01
+  1-2  1.02. B.flac                                                   1:02
+  2-1  2.01. C.flac                                                   1:03
+       COMPOSER  Jo  →  Jo Smith  MB
+                           +++++
+
+3 tracks
