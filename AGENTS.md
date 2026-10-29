@@ -20,8 +20,8 @@ the redesign commits; port from it rather than starting over.
 
 - `cmd/turnip` - entrypoint
 - `internal/cli` - ff/v4 commands, prompts, exit codes; end-to-end tests,
-  including SIGKILL crash tests that re-run the test binary as turnip
-  (`TestMain` in `helpers_test.go`)
+  including SIGKILL crash tests that re-run the test binary as turnip,
+  and as `$EDITOR` for `edit` (`TestMain` in `helpers_test.go`)
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/glob` - `**` path globs for sidecar and mirror filters
 - `internal/meta` - field registry and per-track field values: from
@@ -41,7 +41,10 @@ the redesign commits; port from it rather than starting over.
 - `internal/mp3` - the MPEG frame hash that proves a retag kept the audio
 - `internal/helper` - helper lookup and versions
 - `internal/importer` - import discovery, release choice and track
-  mapping, cover choice, in-place records, and copying through staging
+  mapping, cover choice, in-place records, copying through staging, and
+  applying edits and rematches (`rematch.go`)
+- `internal/editdoc` - the `edit` TOML document; golden output in
+  `testdata/doc.golden`
 - `internal/mb` - MusicBrainz client, Cover Art Archive fronts, rate
   limiter, and release JSON
 - `internal/match` - track mapping, filename hints, candidate ranking

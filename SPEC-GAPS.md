@@ -90,7 +90,7 @@ prompts to stderr, so `fix -n` can be piped. Colors are used when stdout
 is a terminal and `NO_COLOR` is unset. Besides `MB`, `override`, and `not in
 library`, reasons include `derived` (DISCTOTAL, TRACKTOTAL), `gain`, and
 `art`; the front cover and other embedded pictures show as `(front cover)`
-and `(other pictures)`. `[e] edit` joins the keys with edit in phase 4.
+and `(other pictures)`.
 
 **Batches** (3. Import). Each DIR is walked: every directory holding FLAC
 files is one album, so `turnip import ~/rips` or the master root imports
@@ -138,6 +138,32 @@ a collision, or a failed write.
 import looks a release up in the library's cache first and records it
 there with the album.
 
+**Edit document fields** (7. Edit). The document shows the registry's
+editable fields: album, albumartist, albumartist_sort, genre, date,
+original_date, compilation, title, artist, composer, composer_sort, disc,
+and number. MusicBrainz IDs follow `release` and are not shown. Numbers
+are TOML integers (strings of digits are accepted), compilation a TOML
+boolean, and dates strings (a bare TOML date is accepted). An album-level
+`# MB:` reads `(varies)` when the tracks' MusicBrainz values differ.
+Tracks are found by `file`, so their order does not matter, but none can
+be added or removed.
+
+**Making an album local** (7. Edit). `release = ""` keeps every value,
+all as overrides. Read literally, the rematch rule would drop every value
+that came from MusicBrainz, since none differs from it.
+
+**Approving an edit** (7. Edit). Nothing is recorded until the change
+screen's `[a] apply`, which records the album's fields (and release)
+together and then fixes its files. With several albums, each changed one
+gets its own screen; `[e]` reopens the document as last saved, `[q]`
+stops, leaving later albums unrecorded. An unchanged document is compared
+with the one first opened.
+
+**`[e]` outside edit** (6. Change screen). In `fix`, it opens the edit
+document for that album and continues the run afterwards. In import's
+review, it edits the album before anything is written, and the rip's
+values about to be lost appear as commented-out lines to uncomment.
+
 ### Open
 
 **Approving a whole library** (6. Change screen). After the in-place
@@ -145,9 +171,10 @@ import, the first `fix` of the master asks once per album, about 200
 times. An "apply to all remaining" key may be worth adding.
 
 **Lyrics** (7. Edit, 12. Non-goals). Lyrics are multi-line, which edit
-leaves out, but a rip's lyrics are lost on import unless kept with `e`.
-Undecided whether lyrics are kept from the rip as an override automatically,
-editable as a TOML multi-line string, or dropped.
+leaves out, so the document does not show them, and import's `[e]` cannot
+keep a rip's lyrics. A library value is kept as it is. Undecided whether
+lyrics are kept from the rip as an override automatically, editable as a
+TOML multi-line string, or dropped.
 
 **Multi-valued composer** (7. Edit). The edit mockup shows the MusicBrainz
 composer as an array. The registry still joins composers with ", " into

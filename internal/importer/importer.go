@@ -62,6 +62,9 @@ type Candidate struct {
 	Cached  bool
 	Mapping match.Mapping
 	Local   bool
+	// Want, when set, holds each track's values as edited in review;
+	// otherwise tracks take the release's values, or the rip's for local.
+	Want []meta.Values
 	// Plan is the change screen's plan once a release or local is chosen.
 	Plan *fix.Plan
 }
@@ -214,16 +217,9 @@ func ParseReleaseID(s string) (string, error) {
 // ChooseRelease matches the rip to a release, from the library's cache or
 // MusicBrainz. Every file must map to a track, and every track to a file.
 func (im *Importer) ChooseRelease(ctx context.Context, c *Candidate, id string) error {
-	r, _, err := catalog.CachedRelease(ctx, im.DB.Q, id)
+	r, data, cached, err := im.lookup(ctx, id)
 	if err != nil {
 		return err
-	}
-	var data []byte
-	cached := r != nil
-	if r == nil {
-		if r, data, err = im.MB.Release(ctx, id); err != nil {
-			return fmt.Errorf("release %s: %w", id, err)
-		}
 	}
 	m := match.Map(r, c.Locals)
 	var problems []string
@@ -236,7 +232,7 @@ func (im *Importer) ChooseRelease(ctx context.Context, c *Candidate, id string) 
 	if len(problems) > 0 {
 		return &FitError{Release: r, Problems: problems}
 	}
-	c.Release, c.ReleaseJSON, c.Cached, c.Mapping, c.Local = r, data, cached, m, false
+	c.Release, c.ReleaseJSON, c.Cached, c.Mapping, c.Local, c.Want = r, data, cached, m, false, nil
 	return im.prepare(ctx, c)
 }
 
@@ -253,7 +249,7 @@ func (e *FitError) Error() string {
 // ChooseLocal takes the rip without a release: every field comes from its
 // tags, as overrides.
 func (im *Importer) ChooseLocal(ctx context.Context, c *Candidate) error {
-	c.Release, c.ReleaseJSON, c.Cached, c.Mapping, c.Local = nil, nil, false, match.Mapping{}, true
+	c.Release, c.ReleaseJSON, c.Cached, c.Mapping, c.Local, c.Want = nil, nil, false, match.Mapping{}, true, nil
 	return im.prepare(ctx, c)
 }
 
@@ -272,13 +268,16 @@ func (c *Candidate) Album() *catalog.Album {
 			File: filepath.Base(f.Path), AudioID: c.Audio[i], Length: f.Audio.Length,
 			SampleRate: f.Audio.SampleRate, BitDepth: f.Audio.BitDepth, Channels: f.Audio.Channels,
 		}
+		mbv, want := meta.Values{}, c.Files.Values[i]
 		if c.Release != nil {
 			t.ReleaseTrackID = c.Mapping.Tracks[i]
-			v, _ := meta.FromRelease(c.Release, t.ReleaseTrackID)
-			t.Fields = catalog.Classify(v, v)
-		} else {
-			t.Fields = catalog.Classify(meta.Values{}, c.Files.Values[i])
+			mbv, _ = meta.FromRelease(c.Release, t.ReleaseTrackID)
+			want = mbv
 		}
+		if c.Want != nil {
+			want = c.Want[i]
+		}
+		t.Fields = catalog.Classify(mbv, want)
 		a.Tracks = append(a.Tracks, t)
 	}
 	return a
@@ -418,4 +417,35 @@ func (im *Importer) RemoveSource(c *Candidate) ([]string, error) {
 		return nil, os.RemoveAll(c.Dir)
 	}
 	return left, nil
+}
+
+// Edit applies values edited in review. release is the document's release
+// field: unchanged, "" for local (keeping every value), or another release
+// to rematch, keeping the edited values that differ from the old one.
+func (im *Importer) Edit(ctx context.Context, c *Candidate, release string, want []meta.Values) error {
+	id := ""
+	if release != "" {
+		var err error
+		if id, err = ParseReleaseID(release); err != nil {
+			return err
+		}
+	}
+	cur := c.Album()
+	switch {
+	case c.Release != nil && id == c.Release.ID, c.Release == nil && id == "":
+	case id == "":
+		if err := im.ChooseLocal(ctx, c); err != nil {
+			return err
+		}
+	default:
+		if err := im.ChooseRelease(ctx, c, id); err != nil {
+			return err
+		}
+		next := c.Album()
+		for i, t := range cur.Tracks {
+			want[i] = catalog.Rematch(cur.MB(t), next.MB(next.Tracks[i]), want[i])
+		}
+	}
+	c.Want = want
+	return im.prepare(ctx, c)
 }

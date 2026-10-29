@@ -3,11 +3,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -27,6 +29,9 @@ import (
 // TestMain lets the test binary act as turnip in a subprocess, so tests
 // can kill it with SIGKILL at a crash point.
 func TestMain(m *testing.M) {
+	if len(os.Args) == 4 && os.Args[1] == "--turnip-test-editor" {
+		os.Exit(testEditor(os.Args[2], os.Args[3]))
+	}
 	if os.Getenv("TURNIP_TEST_MAIN") == "1" {
 		if point := os.Getenv("TURNIP_TEST_CRASH"); point != "" {
 			crash.SetHook(func(p string) {
@@ -193,3 +198,85 @@ func (e *env) exists(rel string) bool {
 }
 
 func removeAll(path string) error { return os.RemoveAll(path) }
+
+// editStep is what the test editor does on one invocation: apply each
+// replacement once, failing when its text is not in the document.
+type editStep struct {
+	Replace [][2]string `json:"replace"`
+}
+
+// editor makes $EDITOR the test binary, which applies one step per
+// invocation and keeps a copy of each document it was given. It returns
+// a function for the document seen at invocation n (from 0), or "" if the
+// editor did not run that often.
+func editor(t *testing.T, steps ...editStep) func(n int) string {
+	t.Helper()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "steps.json")
+	data, err := json.Marshal(steps)
+	assert.NoError(t, err)
+	assert.NoError(t, os.WriteFile(file, data, 0o644))
+	t.Setenv("EDITOR", fmt.Sprintf("'%s' --turnip-test-editor '%s'", os.Args[0], file))
+	return func(n int) string {
+		data, err := os.ReadFile(fmt.Sprintf("%s.seen.%d", file, n))
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+}
+
+// replace is one editStep.
+func replace(pairs ...string) editStep {
+	var s editStep
+	for i := 0; i+1 < len(pairs); i += 2 {
+		s.Replace = append(s.Replace, [2]string{pairs[i], pairs[i+1]})
+	}
+	return s
+}
+
+// testEditor is the test binary acting as $EDITOR on doc.
+func testEditor(stepsFile, doc string) int {
+	var steps []editStep
+	data, err := os.ReadFile(stepsFile)
+	if err == nil {
+		err = json.Unmarshal(data, &steps)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 3
+	}
+	n := 0
+	if data, err := os.ReadFile(stepsFile + ".n"); err == nil {
+		n, _ = strconv.Atoi(string(data))
+	}
+	if err := os.WriteFile(stepsFile+".n", []byte(strconv.Itoa(n+1)), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 3
+	}
+	text, err := os.ReadFile(doc)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 3
+	}
+	if err := os.WriteFile(fmt.Sprintf("%s.seen.%d", stepsFile, n), text, 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 3
+	}
+	if n >= len(steps) {
+		return 0
+	}
+	out := string(text)
+	for _, r := range steps[n].Replace {
+		if !strings.Contains(out, r[0]) {
+			fmt.Fprintf(os.Stderr, "test editor: document lacks %q\n", r[0])
+			return 3
+		}
+		out = strings.Replace(out, r[0], r[1], 1)
+	}
+	if err := os.WriteFile(doc, []byte(out), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 3
+	}
+	return 0
+}

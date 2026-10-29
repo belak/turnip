@@ -84,3 +84,12 @@ func TestLoad(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Zero(t, got)
 }
+
+func TestRematch(t *testing.T) {
+	oldMB := meta.Values{"title": {"Old"}, "album": {"A"}, "mb_trackid": {"r1"}}
+	newMB := meta.Values{"title": {"New"}, "album": {"B"}, "mb_trackid": {"r2"}}
+	want := meta.Values{"title": {"Old"}, "album": {"Mine"}, "genre": {"Jazz"}, "mb_trackid": {"r1"}}
+	assert.Equal(t, meta.Values{
+		"title": {"New"}, "album": {"Mine"}, "genre": {"Jazz"}, "mb_trackid": {"r2"},
+	}, Rematch(oldMB, newMB, want))
+}

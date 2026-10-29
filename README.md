@@ -11,13 +11,14 @@ vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
-Phases 1 to 3 of the redesign are done: the database schema, config,
-metadata model, `import`, and `fix`. `edit`, `mirror`, and `fix
---refresh` come in the following phases.
+Phases 1 to 4 of the redesign are done: the database schema, config,
+metadata model, `import`, `fix`, and `edit`. `mirror` and `fix --refresh`
+come in the following phases.
 
 ```sh
 turnip import /path/to/master        # take in the existing master in place
 turnip import ~/rips/kind-of-blue    # match, review, copy in, fix
+turnip edit ~/music/Artist/Album     # correct metadata in $EDITOR
 turnip fix                           # make every file match the library
 ```
 
@@ -27,10 +28,11 @@ turnip fix                           # make every file match the library
   `MUSICBRAINZ_ALBUMID` its files agree on, else a prompt for a release ID
   or URL (or `l` local, `s` skip). Tags come from MusicBrainz and the rip's
   are discarded, with values about to be lost flagged on the change
-  screen; `--local` takes every field from the rip's tags instead. The
+  screen and can be kept with `[e]`; `--local` takes every field from the
+  rip's tags instead. The
   cover is the largest of the rip's cover file, its embedded front cover,
   and the Cover Art Archive's. The change screen waits for `[a] apply`,
-  `[d] different match`, `[l] local`, `[s] skip`, or `[v] show all`. An
+  `[e] edit tags`, `[d] different match`, `[l] local`, `[s] skip`, or `[v] show all`. An
   approved rip is copied whole (filtered by `[sidecars]`) through staging
   to its template path, recorded, and fixed; the source is never changed,
   and `--move` removes it afterwards. A DIR under the master is imported
@@ -38,6 +40,18 @@ turnip fix                           # make every file match the library
   imported are skipped. Without a terminal, only albums with a release ID
   where every file maps are imported.
 
+- `edit PATH...` opens the selected albums as one TOML document in
+  `$EDITOR`. A field equal on every track is shown once for the album,
+  one that varies is listed per track. A value that differs from
+  MusicBrainz is an override, marked `# MB:` with the value it replaces;
+  delete the line or set it back to drop it, and `""` clears a field.
+  Changing `release` rematches the album, keeping overrides that still
+  differ from the new release; `release = ""` makes it local. Errors
+  reopen the editor with them at the top. On save, each changed album
+  shows the change screen; `[a] apply` records the edit and fixes the
+  files, `[e]` edits again, and `[q]` quits without recording anything.
+  The same document opens from `[e]` in `fix` and in import's review,
+  where the rip's values about to be lost are offered as comments.
 - `fix [-n] [PATH...]` makes each album's files match the database: tags
   written exactly (every other tag removed), files and the album directory
   renamed to the template, the front cover embedded from `cover.jpg` or
@@ -46,7 +60,8 @@ turnip fix                           # make every file match the library
   whose files are gone shows as missing, and applying drops it. A PATH is
   an album directory or any file in it; none means the whole library.
   Each album with changes shows the change screen and waits for `[a]
-  apply`, `[q] quit`, or `[v] show all`; `-n` shows the screens only.
+  apply`, `[e] edit`, `[q] quit`, or `[v] show all`; `-n` shows the
+  screens only.
 - `doctor` checks helpers, roots, NFS options, the writer lock, and the
   database.
 

@@ -61,7 +61,7 @@ func TestImportCopy(t *testing.T) {
 	} {
 		assert.Contains(t, stdout, want)
 	}
-	assert.Contains(t, stderr, "[a] apply  [d] different match  [l] local  [s] skip  [v] show all")
+	assert.Contains(t, stderr, "[a] apply  [e] edit tags  [d] different match  [l] local  [s] skip  [v] show all")
 
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
 	assert.True(t, e.exists(imported+"/rip.log"))

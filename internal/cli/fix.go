@@ -8,10 +8,8 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/fix"
-	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -31,8 +29,9 @@ func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 			"shown as missing, and applying drops it from the library.\n\n" +
 			"A PATH is an album directory or any file in it; no PATH means the\n" +
 			"whole library. Each album with changes shows the change screen and\n" +
-			"waits for approval, so fix needs a terminal; -n shows the screens\n" +
-			"and changes nothing.",
+			"waits for [a] apply, [e] edit (as turnip edit), [q] quit, or [v]\n" +
+			"show all, so fix needs a terminal; -n shows the screens and changes\n" +
+			"nothing.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			return a.fix(ctx, args, *dryRun)
@@ -58,15 +57,8 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	others := map[string]int64{}
-	for _, al := range all {
-		others[paths.Fold(al.Path)] = al.ID
-	}
-	pl := &fix.Planner{
-		Root: s.master, Renderer: s.renderer, Art: art.FromConfig(s.cfg.Art),
-		ReplayGain: s.cfg.Analysis.ReplayGain, Others: others,
-	}
-	ex := &fix.Executor{Root: s.master, DB: s.db}
+	w := a.newWriters(s, all)
+	pl, ex := w.pl, w.ex
 
 	var fixed, unchanged, failed int
 	quit := false
@@ -90,9 +82,17 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool) error {
 			a.screen(p.Review(), false)
 			continue
 		}
-		switch a.approve(p.Review()) {
+		switch a.approve(p.Review(), []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}}) {
 		case "q", "":
 			quit = true
+		case "e":
+			n, q, err := a.editLibrary(ctx, w, []*catalog.Album{al})
+			if err != nil {
+				failed++
+				a.warn("%s: %v", al.Path, err)
+			}
+			fixed += n
+			quit = q
 		case "a":
 			if err := ex.Apply(ctx, p); err != nil {
 				failed++
@@ -136,20 +136,6 @@ func (a *app) screen(ra *review.Album, all bool) {
 	var b strings.Builder
 	review.Render(&b, ra, review.Options{All: all, Color: a.color})
 	fmt.Fprint(a.stdout, b.String()+"\n")
-}
-
-// approve shows the change screen and asks what to do: "a" to apply, "q"
-// or "" to stop. v shows every field and asks again.
-func (a *app) approve(ra *review.Album) string {
-	all := false
-	for {
-		a.screen(ra, all)
-		key := a.ask([]choice{{"a", "apply"}, {"q", "quit"}, {"v", "show all"}})
-		if key != "v" {
-			return key
-		}
-		all = !all
-	}
 }
 
 func plural(n int, one, many string) string {

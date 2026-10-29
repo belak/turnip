@@ -33,7 +33,7 @@ func TestFixApply(t *testing.T) {
 
 	code, stdout, stderr := e.answer(t, "v\na\n", "fix", filepath.Join(e.master, "rips/a/01 song1.flac"))
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
-	assert.Contains(t, stderr, "[a] apply  [q] quit  [v] show all")
+	assert.Contains(t, stderr, "[a] apply  [e] edit  [q] quit  [v] show all")
 	assert.Contains(t, stdout, "ALBUM        Album   =  Album   override")
 	assert.Contains(t, stdout, "1 album fixed, 0 albums unchanged")
 	assert.True(t, e.exists("Artist/Album (2000)/01. Song 1.flac"))

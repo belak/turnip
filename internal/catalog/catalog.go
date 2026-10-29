@@ -344,3 +344,18 @@ func AddAlbum(ctx context.Context, q *dbq.Queries, a NewAlbum) (int64, error) {
 	}
 	return id, nil
 }
+
+// Rematch works out a track's values when its album moves to another
+// release: a field whose wanted value differs from the old release's is an
+// override and stays; every other field takes the new release's value.
+func Rematch(oldMB, newMB, want meta.Values) meta.Values {
+	out := meta.Values{}
+	for _, f := range meta.StoredFields() {
+		if !meta.Equal(want[f.Name], oldMB[f.Name]) {
+			out.Set(f.Name, want[f.Name]...)
+		} else {
+			out.Set(f.Name, newMB[f.Name]...)
+		}
+	}
+	return out
+}

@@ -9,10 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db"
+	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/fsafe"
+	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/lock"
 	"github.com/belak/turnip/internal/paths"
 )
@@ -142,4 +145,26 @@ func (s *session) masterRel(arg string) (string, error) {
 		return "", fmt.Errorf("%s is not inside the master root %s", arg, s.master.Path)
 	}
 	return filepath.ToSlash(rel), nil
+}
+
+// newWriters builds the planner, executor, and importer for a session,
+// with every album in the library known for collision checks.
+func (a *app) newWriters(s *session, albums []*catalog.Album) *writers {
+	others := map[string]int64{}
+	for _, al := range albums {
+		others[paths.Fold(al.Path)] = al.ID
+	}
+	pl := &fix.Planner{
+		Root: s.master, Renderer: s.renderer, Art: art.FromConfig(s.cfg.Art),
+		ReplayGain: s.cfg.Analysis.ReplayGain, Others: others,
+	}
+	return &writers{
+		s:  s,
+		pl: pl,
+		ex: &fix.Executor{Root: s.master, DB: s.db},
+		im: &importer.Importer{
+			Master: s.master, DB: s.db, MB: a.musicBrainz(), Planner: pl,
+			Art: art.FromConfig(s.cfg.Art), Sidecars: s.cfg.Sidecars,
+		},
+	}
 }

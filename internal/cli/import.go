@@ -8,7 +8,6 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/importer"
@@ -40,11 +39,12 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"from MusicBrainz; the rip's own tags are discarded, and any value\n" +
 			"about to be lost is shown. --local takes every field from the files'\n" +
 			"tags instead.\n\n" +
-			"The change screen always waits for approval: [a] apply, [d]\n" +
-			"different match, [l] local, [s] skip, [v] show all. On approval the\n" +
-			"album is recorded and, unless DIR is already under the master root,\n" +
-			"copied whole to its template path through staging; the source is\n" +
-			"never modified, and --move removes it after the import. Then the\n" +
+			"The change screen always waits for approval: [a] apply, [e] edit\n" +
+			"tags (as turnip edit, offering the rip's values that would be lost),\n" +
+			"[d] different match, [l] local, [s] skip, [v] show all. On approval\n" +
+			"the album is recorded and, unless DIR is already under the master\n" +
+			"root, copied whole to its template path through staging; the source\n" +
+			"is never modified, and --move removes it after the import. Then the\n" +
 			"album is fixed. A template path that exists is an error. Albums\n" +
 			"already imported are skipped. Without a terminal, only albums with a\n" +
 			"release ID where every file maps are imported.",
@@ -80,18 +80,8 @@ func (a *app) importDirs(ctx context.Context, args []string, o importOpts) error
 	if err != nil {
 		return failureErr(err)
 	}
-	others := map[string]int64{}
-	for _, al := range albums {
-		others[paths.Fold(al.Path)] = al.ID
-	}
-	pl := &fix.Planner{
-		Root: s.master, Renderer: s.renderer, Art: art.FromConfig(s.cfg.Art),
-		ReplayGain: s.cfg.Analysis.ReplayGain, Others: others,
-	}
-	im := &importer.Importer{
-		Master: s.master, DB: s.db, MB: a.musicBrainz(), Planner: pl,
-		Art: art.FromConfig(s.cfg.Art), Sidecars: s.cfg.Sidecars,
-	}
+	w := a.newWriters(s, albums)
+	pl, im := w.pl, w.im
 
 	var cands []*importer.Candidate
 	failed := 0
@@ -112,7 +102,7 @@ func (a *app) importDirs(ctx context.Context, args []string, o importOpts) error
 		return usageErr(fmt.Errorf("--release names one release, but %d albums were found", len(cands)))
 	}
 
-	ex := &fix.Executor{Root: s.master, DB: s.db}
+	ex := w.ex
 	imported, skipped := 0, 0
 	for _, c := range cands {
 		if ctx.Err() != nil {
@@ -222,6 +212,11 @@ func (a *app) importOne(ctx context.Context, im *importer.Importer, pl *fix.Plan
 		switch key {
 		case "a":
 			return a.commit(ctx, im, pl, ex, c, o)
+		case "e":
+			if err := a.editCandidate(ctx, im, c); err != nil {
+				a.warn("%s: %v", label, err)
+				return outcomeFailed
+			}
 		case "d":
 			if !a.chooseRelease(ctx, im, c) {
 				return outcomeSkipped
@@ -239,20 +234,11 @@ func (a *app) importOne(ctx context.Context, im *importer.Importer, pl *fix.Plan
 
 // reviewImport shows an import's change screen until it gets an answer.
 func (a *app) reviewImport(c *importer.Candidate) string {
-	all := false
-	for {
-		a.screen(c.Plan.Review(), all)
-		choices := []choice{{"a", "apply"}, {"d", "different match"}}
-		if !c.Local {
-			choices = append(choices, choice{"l", "local"})
-		}
-		choices = append(choices, choice{"s", "skip"}, choice{"v", "show all"})
-		key := a.ask(choices)
-		if key != "v" {
-			return key
-		}
-		all = !all
+	choices := []choice{{"a", "apply"}, {"e", "edit tags"}, {"d", "different match"}}
+	if !c.Local {
+		choices = append(choices, choice{"l", "local"})
 	}
+	return a.approve(c.Plan.Review(), append(choices, choice{"s", "skip"}))
 }
 
 // chooseRelease asks for a release ID or URL, local, or skip, until one
