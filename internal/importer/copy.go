@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/belak/turnip/internal/art"
@@ -121,9 +122,9 @@ func isCoverName(name string) bool {
 
 // copy builds the album in staging (its audio, its sidecars, and the
 // chosen cover), verifies every audio file, and publishes the directory at
-// dir in the master without replacing anything. A directory there that
-// already holds this rip's audio, left by an interrupted import, is taken
-// as published.
+// dir in the master without replacing anything. A directory there that is
+// an exact copy of this rip, left by an interrupted import, is taken as
+// published.
 func (im *Importer) copy(ctx context.Context, c *Candidate, dir string) error {
 	dst, err := im.Master.Abs(dir)
 	if err != nil {
@@ -132,10 +133,7 @@ func (im *Importer) copy(ctx context.Context, c *Candidate, dir string) error {
 	if ok, err := fsafe.Exists(dst); err != nil {
 		return err
 	} else if ok {
-		if im.holdsRip(ctx, c, dst) {
-			return nil
-		}
-		return fmt.Errorf("%s/ already exists", dir)
+		return im.checkEarlierCopy(ctx, c, dir)
 	}
 
 	stage, err := im.Master.Stage()
@@ -196,29 +194,94 @@ func (im *Importer) copy(ctx context.Context, c *Candidate, dir string) error {
 	return nil
 }
 
-// holdsRip reports whether dir holds every audio file of the rip, by name
-// and audio identity, and nothing the library already records.
-func (im *Importer) holdsRip(ctx context.Context, c *Candidate, dir string) bool {
-	for i, f := range c.Files.Files {
-		id, err := flac.AudioIdentity(ctx, filepath.Join(dir, filepath.Base(f.Path)))
-		if err != nil || id != c.Audio[i] {
-			return false
-		}
-	}
-	rel, ok := im.Master.Rel(dir)
-	if !ok {
-		return false
+// checkEarlierCopy accepts the existing directory at dir as this rip's
+// copy left by an interrupted import: no album records it, and it holds
+// exactly the files a copy would place. Otherwise it returns an error,
+// listing the files that differ.
+func (im *Importer) checkEarlierCopy(ctx context.Context, c *Candidate, dir string) error {
+	dst, err := im.Master.Abs(dir)
+	if err != nil {
+		return err
 	}
 	albums, err := im.DB.Q.ListAlbums(ctx)
 	if err != nil {
-		return false
+		return err
 	}
 	for _, a := range albums {
-		if a.Path == filepath.ToSlash(rel) {
-			return false
+		if a.Path == filepath.ToSlash(dir) {
+			return fmt.Errorf("%s/ already exists", dir)
 		}
 	}
-	return true
+	diff, err := copyDiff(ctx, c, dst)
+	if err != nil {
+		return err
+	}
+	if len(diff) > 0 {
+		return fmt.Errorf("%s/ already exists and differs from this rip: %s", dir, strings.Join(diff, ", "))
+	}
+	return nil
+}
+
+// copyDiff compares dir with the copy of the rip that copy would make,
+// listing each file as missing, extra, or different. Audio is compared by
+// audio identity, every other file by its bytes.
+func copyDiff(ctx context.Context, c *Candidate, dir string) ([]string, error) {
+	same := map[string]func(path string) bool{}
+	for i, f := range c.Files.Files {
+		id := c.Audio[i]
+		same[filepath.Base(f.Path)] = func(path string) bool {
+			got, err := flac.AudioIdentity(ctx, path)
+			return err == nil && got == id
+		}
+	}
+	sameHash := func(want string) func(string) bool {
+		return func(path string) bool {
+			got, _, err := fsafe.Hash(path)
+			return err == nil && got == want
+		}
+	}
+	for _, rel := range c.Other {
+		if c.Plan.Cover != nil && isCoverName(rel) {
+			continue
+		}
+		want, _, err := fsafe.Hash(filepath.Join(c.Dir, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, err
+		}
+		same[rel] = sameHash(want)
+	}
+	if cv := c.Plan.Cover; cv != nil {
+		same[cv.Name] = sameHash(fsafe.HashBytes(cv.Data))
+	}
+
+	var diff []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		check, ok := same[rel]
+		switch {
+		case !ok:
+			diff = append(diff, "extra "+rel)
+		case !d.Type().IsRegular() || !check(path):
+			diff = append(diff, "different "+rel)
+		}
+		delete(same, rel)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for rel := range same {
+		diff = append(diff, "missing "+rel)
+	}
+	slices.Sort(diff)
+	return diff, nil
 }
 
 // writeCover adds the chosen cover to an in-place album, never replacing

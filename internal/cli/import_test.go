@@ -13,6 +13,7 @@ import (
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/fixture"
+	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/tags"
 )
 
@@ -237,4 +238,59 @@ func TestImportCrashAfterPublish(t *testing.T) {
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	assert.True(t, e.exists(imported+"/01. Track 1.flac"))
 	assert.Equal(t, 1, len(e.albums(t)))
+}
+
+// earlierCopy writes a one-track rip with notes.txt, and a copy of its
+// audio at the import's template path, as an interrupted import leaves
+// it before the notes are added.
+func earlierCopy(t *testing.T, e *env) (src, dst string) {
+	t.Helper()
+	src = e.rip(t, "a", 1)
+	fixture.WriteFile(t, filepath.Join(src, "notes.txt"), []byte("notes"))
+	dst = filepath.Join(e.master, imported)
+	assert.NoError(t, os.MkdirAll(dst, 0o755))
+	assert.NoError(t, fsafe.Copy(filepath.Join(src, "01 song1.flac"), filepath.Join(dst, "01 song1.flac")))
+	return src, dst
+}
+
+func TestImportEarlierCopy(t *testing.T) {
+	t.Run("exact", func(t *testing.T) {
+		e := newEnv(t)
+		src, dst := earlierCopy(t, e)
+		fixture.WriteFile(t, filepath.Join(dst, "notes.txt"), []byte("notes"))
+		code, stdout, stderr := e.cmd(t, "import", "--local", "--move", src)
+		assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+		assert.Equal(t, 1, len(e.albums(t)))
+		assert.True(t, e.exists(imported+"/notes.txt"))
+		_, err := os.Stat(src)
+		assert.True(t, os.IsNotExist(err))
+	})
+
+	for _, tt := range []struct {
+		name  string
+		setup func(t *testing.T, dst string)
+		want  string
+	}{
+		{"missing", func(t *testing.T, dst string) {}, "missing notes.txt"},
+		{"different", func(t *testing.T, dst string) {
+			fixture.WriteFile(t, filepath.Join(dst, "notes.txt"), []byte("other"))
+		}, "different notes.txt"},
+		{"extra", func(t *testing.T, dst string) {
+			fixture.WriteFile(t, filepath.Join(dst, "notes.txt"), []byte("notes"))
+			fixture.WriteFile(t, filepath.Join(dst, "extra.txt"), []byte("x"))
+		}, "extra extra.txt"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			src, dst := earlierCopy(t, e)
+			tt.setup(t, dst)
+			before, master := hashTree(t, src), e.snapshot(t)
+			code, stdout, stderr := e.cmd(t, "import", "--local", "--move", src)
+			assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout, stderr)
+			assert.Contains(t, stderr, imported+"/ already exists and differs from this rip: "+tt.want)
+			assert.Equal(t, before, hashTree(t, src))
+			assert.Equal(t, master, e.snapshot(t))
+			assert.Equal(t, 0, len(e.albums(t)))
+		})
+	}
 }

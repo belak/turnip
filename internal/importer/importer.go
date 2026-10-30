@@ -307,17 +307,19 @@ func (im *Importer) prepare(ctx context.Context, c *Candidate) error {
 }
 
 // resume lets an import continue whose copy was published before a crash:
-// the destination then holds this rip, and is not a collision.
+// the destination then is an exact copy of this rip, and is not a
+// collision. Any other directory there stays an error.
 func (im *Importer) resume(ctx context.Context, c *Candidate) {
 	exists := fmt.Sprintf("%s/ already exists", c.Plan.Dir)
 	i := slices.Index(c.Plan.Errs, exists)
 	if i < 0 {
 		return
 	}
-	dst, err := im.Master.Abs(c.Plan.Dir)
-	if err == nil && im.holdsRip(ctx, c, dst) {
-		c.Plan.Errs = slices.Delete(c.Plan.Errs, i, i+1)
+	if err := im.checkEarlierCopy(ctx, c, c.Plan.Dir); err != nil {
+		c.Plan.Errs[i] = err.Error()
+		return
 	}
+	c.Plan.Errs = slices.Delete(c.Plan.Errs, i, i+1)
 }
 
 // Label names the rip on the change screen: its master-relative path in

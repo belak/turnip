@@ -114,9 +114,13 @@ copy's `cover.*` files (never the source's). An in-place import never
 replaces a file, so it only adds a cover to an album with no `cover.*`.
 
 **Interrupted copy** (3. Import). The copy is published, then recorded.
-When an import finds its template path holding every audio file of the
-rip, by name and audio identity, and no album records it, it takes the
-copy as already published and records it.
+When an import finds its template path holding an exact copy of the rip,
+and no album records it, it takes the copy as already published and
+records it. An exact copy holds the same set of files a copy would place
+(audio, sidecars, and the chosen cover): audio with the same audio
+identity, every other file with the same bytes. Any other directory there
+stops the album with an error listing each file that is missing, extra, or
+different; nothing is written and the source is left alone.
 
 **`--move`** (3. Import). Removes the files that were copied, then the
 source directory if nothing else is left; files import did not copy (an
