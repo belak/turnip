@@ -108,24 +108,25 @@ func TestImportPromptsForRelease(t *testing.T) {
 	assert.True(t, e.exists("Artist/Right (2000)/01. Track 1.flac"))
 }
 
-func TestImportNoTerminal(t *testing.T) {
+func TestImportDryRunNoTerminal(t *testing.T) {
 	e := newEnv(t)
 	mbs := newMBServer(t)
 	mbs.add(release(1, relOpts{}))
 	e.rip(t, "tagged", 2, "MUSICBRAINZ_ALBUMID", mbid(1))
 	untagged := e.rip(t, "untagged", 2, "ALBUM", "Other")
 
-	code, stdout, stderr := e.cmd(t, "import", filepath.Join(e.dir, "rips"))
+	code, stdout, stderr := e.cmd(t, "import", "-n", filepath.Join(e.dir, "rips"))
 	assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout, stderr)
-	assert.Contains(t, stdout, "imported "+imported+"/")
+	assert.Contains(t, stdout, "→  "+imported+"/")
 	assert.Contains(t, stdout, "skipped "+untagged+": no release ID in its tags")
-	assert.Contains(t, stdout, "1 album imported, 0 albums skipped, 1 album not imported")
+	assert.Contains(t, stdout, "1 album skipped, 1 album not imported")
+	assert.Equal(t, 0, len(e.albums(t)))
 }
 
 func TestImportLocal(t *testing.T) {
 	e := newEnv(t)
 	src := e.rip(t, "a", 1, "ALBUMARTIST", "", "ALBUM", "", "GENRE", "Jazz")
-	code, stdout, stderr := e.cmd(t, "import", "--local", src)
+	code, stdout, stderr := e.answer(t, "a\n", "import", "--local", src)
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	rel := "Unknown Artist/Unknown Album (2000)/01. Song 1.flac"
 	assert.True(t, e.exists(rel), stdout)
@@ -134,24 +135,25 @@ func TestImportLocal(t *testing.T) {
 	assert.True(t, albums[0].Local())
 	assert.True(t, albums[0].Tracks[0].Fields["genre"].Override)
 
-	// A second unknown album collides.
+	// A second unknown album collides, and is skipped.
 	other := e.rip(t, "b", 1, "ALBUMARTIST", "", "ALBUM", "", "TITLE", "Other")
-	code, _, stderr = e.cmd(t, "import", "--local", other)
-	assert.Equal(t, exitFailure, code)
+	code, stdout, stderr = e.answer(t, "s\n", "import", "--local", other)
+	assert.Equal(t, exitOK, code)
 	assert.Contains(t, stderr, other+": Unknown Artist/Unknown Album (2000)/ is another album's path")
+	assert.Contains(t, stdout, "1 album skipped")
 }
 
 func TestImportMove(t *testing.T) {
 	e := newEnv(t)
 	src := e.rip(t, "a", 1)
 	fixture.WriteFile(t, filepath.Join(src, "list.m3u"), []byte("x"))
-	code, _, stderr := e.cmd(t, "import", "--local", "--move", src)
+	code, _, stderr := e.answer(t, "a\n", "import", "--local", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, stderr, "left in place, not imported: list.m3u")
 	assert.Equal(t, map[string]string{"list.m3u": hashTree(t, src)["list.m3u"]}, hashTree(t, src))
 
 	src2 := e.rip(t, "b", 1, "ALBUM", "B")
-	code, _, stderr = e.cmd(t, "import", "--local", "--move", src2)
+	code, _, stderr = e.answer(t, "a\n", "import", "--local", "--move", src2)
 	assert.Equal(t, exitOK, code, stderr)
 	_, err := os.Stat(src2)
 	assert.True(t, os.IsNotExist(err))
@@ -194,7 +196,7 @@ func TestImportNested(t *testing.T) {
 	e := newEnv(t)
 	src := e.rip(t, "multi/CD1", 1)
 	fixture.WriteFile(t, filepath.Join(filepath.Dir(src), "00 intro.flac"), nil)
-	code, stdout, _ := e.cmd(t, "import", "--local", filepath.Dir(src))
+	code, stdout, _ := e.answer(t, "a\n", "import", "--local", filepath.Dir(src))
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stdout, "audio in subdirectories (CD1); an album is one directory")
 }
@@ -208,7 +210,7 @@ func TestImportCover(t *testing.T) {
 	mbs.add(release(1, relOpts{tracks: 1}))
 	fixture.WriteJPEG(t, filepath.Join(src, "folder.jpg"), 300, 300)
 
-	code, stdout, stderr := e.cmd(t, "import", src)
+	code, stdout, stderr := e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 	assert.Contains(t, stdout, "cover.jpg: written from the Cover Art Archive (1200×1200 JPEG")
 	data, err := os.ReadFile(filepath.Join(e.master, imported, "cover.jpg"))
@@ -258,7 +260,7 @@ func TestImportEarlierCopy(t *testing.T) {
 		e := newEnv(t)
 		src, dst := earlierCopy(t, e)
 		fixture.WriteFile(t, filepath.Join(dst, "notes.txt"), []byte("notes"))
-		code, stdout, stderr := e.cmd(t, "import", "--local", "--move", src)
+		code, stdout, stderr := e.answer(t, "a\n", "import", "--local", "--move", src)
 		assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 		assert.Equal(t, 1, len(e.albums(t)))
 		assert.True(t, e.exists(imported+"/notes.txt"))
@@ -285,8 +287,8 @@ func TestImportEarlierCopy(t *testing.T) {
 			src, dst := earlierCopy(t, e)
 			tt.setup(t, dst)
 			before, master := hashTree(t, src), e.snapshot(t)
-			code, stdout, stderr := e.cmd(t, "import", "--local", "--move", src)
-			assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout, stderr)
+			code, stdout, stderr := e.answer(t, "s\n", "import", "--local", "--move", src)
+			assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 			assert.Contains(t, stderr, imported+"/ already exists and differs from this rip: "+tt.want)
 			assert.Equal(t, before, hashTree(t, src))
 			assert.Equal(t, master, e.snapshot(t))

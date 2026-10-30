@@ -16,7 +16,8 @@ type choice struct {
 
 // ask prints the choices as "[k] label" on stderr and reads one line from
 // stdin until it names a choice. It returns "" at end of input or when
-// cancelled.
+// cancelled; callers check ctx.Err() to tell a cancel, which must exit
+// nonzero, from end of input.
 func (a *app) ask(choices []choice) string {
 	var opts []string
 	for _, c := range choices {

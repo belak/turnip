@@ -67,6 +67,9 @@ func (a *app) edit(ctx context.Context, args []string) error {
 	if _, _, err := a.editLibrary(ctx, w, selected); err != nil {
 		return failureErr(err)
 	}
+	if ctx.Err() != nil {
+		return failureErr(fix.ErrInterrupted)
+	}
 	return nil
 }
 

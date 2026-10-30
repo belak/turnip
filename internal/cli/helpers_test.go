@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,6 +145,38 @@ func (e *env) answer(t *testing.T, input string, args ...string) (int, string, s
 	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
 		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
 	return code, stdout.String(), stderr.String()
+}
+
+// cancelAt runs turnip in process as if on a terminal whose input never
+// arrives, and cancels its context once stderr shows prompt, as Ctrl-C at
+// that prompt would.
+func (e *env) cancelAt(t *testing.T, prompt string, args ...string) (int, string, string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stdin, input := io.Pipe()
+	t.Cleanup(func() { _ = input.Close() })
+	var stdout bytes.Buffer
+	stderr := &cancelWriter{at: prompt, cancel: cancel}
+	code := Run(ctx, append([]string{"--config", e.config}, args...),
+		IO{Stdin: stdin, Stdout: &stdout, Stderr: stderr, TTY: true, MusicBrainz: mbService})
+	assert.Contains(t, stderr.buf.String(), prompt, "the prompt was never shown")
+	return code, stdout.String(), stderr.buf.String()
+}
+
+// cancelWriter collects output and calls cancel once it contains at.
+type cancelWriter struct {
+	buf    bytes.Buffer
+	at     string
+	cancel func()
+}
+
+func (w *cancelWriter) Write(p []byte) (int, error) {
+	w.buf.Write(p)
+	if strings.Contains(w.buf.String(), w.at) {
+		w.cancel()
+	}
+	return len(p), nil
 }
 
 // local writes an album of n tracks under the master at rel, named and

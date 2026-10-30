@@ -146,6 +146,9 @@ func (a *app) mirror(ctx context.Context, name string, dryRun bool) error {
 			all = !all
 			continue
 		}
+		if ctx.Err() != nil {
+			return failureErr(mirror.ErrInterrupted)
+		}
 		if key != "a" {
 			return nil
 		}

@@ -104,8 +104,12 @@ the files and tracks left over and offers `[d]`, `[l]`, or `[s]`.
 **Release ID in tags** (3. Import). Used only when every file has the same
 `MUSICBRAINZ_ALBUMID`.
 
-**`--local` without a terminal** (3. Import). Allowed: like `--release`,
-it is an explicit choice, so it imports without prompting.
+**Writing needs a terminal** (2, 3). Decided with Kaleb: `import`, `edit`,
+`fix`, and `mirror NAME` refuse to run without a terminal (exit 2), since
+section 2 says there is no unattended mode. This overrides section 3's
+"Without a terminal" rule: import never runs unattended, even with a
+release ID or `--local`. `-n` runs without a terminal.
+Ctrl-C at a prompt or in the editor exits 1, keeping what was applied.
 
 **Cover at import** (3, 9). Candidates are the rip's cover file (by
 `cover_names`, top level only), the first embedded front cover, and the
@@ -130,8 +134,9 @@ excluded `.m3u`) stay and are reported.
 
 **Import exit code** (3. Import). Exit 1 when an album could not be
 imported for a reason other than being skipped by choice or already
-imported: no release ID without a terminal, a release that does not fit,
-a collision, or a failed write.
+imported: an album directory that cannot be taken, a failed write, or,
+under `-n` without a terminal, no release ID or a release that does not
+fit.
 
 **MusicBrainz cache** (8). The MusicBrainz client keeps no response cache;
 import looks a release up in the library's cache first and records it
@@ -202,7 +207,7 @@ that album. When the new data changes no value, it is recorded at once,
 since nothing is written to files, so a long refresh resumes where it
 stopped; `-n` records nothing.
 
-**Dry runs** (2. Commands). Decided with Kaleb: `-n` and mirror listing
+**Dry runs** (2. Commands). Decided: `-n` and mirror listing
 take the writer lock, so nothing writes while they read, but change
 nothing else. They open the database read-only and clear no staging
 directory. With no database yet, they preview against an empty one in

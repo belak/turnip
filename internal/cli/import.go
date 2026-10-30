@@ -46,8 +46,8 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"root, copied whole to its template path through staging; the source\n" +
 			"is never modified, and --move removes it after the import. Then the\n" +
 			"album is fixed. A template path that exists is an error. Albums\n" +
-			"already imported are skipped. Without a terminal, only albums with a\n" +
-			"release ID where every file maps are imported.",
+			"already imported are skipped. Import needs a terminal; -n shows the\n" +
+			"change screens and changes nothing.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			return a.importDirs(ctx, args, o)
@@ -69,6 +69,9 @@ func (a *app) importDirs(ctx context.Context, args []string, o importOpts) error
 			return usageErr(err)
 		}
 		releaseID = id
+	}
+	if !o.dryRun && !a.tty {
+		return usageErr(errors.New("not a terminal; import shows each album for approval (-n previews)"))
 	}
 	s, err := a.openSession(ctx, o.dryRun)
 	if err != nil {
@@ -151,14 +154,12 @@ func (a *app) importOne(ctx context.Context, im *importer.Importer, pl *fix.Plan
 	c *importer.Candidate, o importOpts, releaseID string,
 ) outcome {
 	label := c.Label()
-	auto := false
 	switch {
 	case o.local:
 		if err := im.ChooseLocal(ctx, c); err != nil {
 			a.warn("%s: %v", label, err)
 			return outcomeFailed
 		}
-		auto = true
 	default:
 		id := releaseID
 		if id == "" {
@@ -170,12 +171,11 @@ func (a *app) importOne(ctx context.Context, im *importer.Importer, pl *fix.Plan
 				if !a.tty {
 					return outcomeFailed
 				}
-			} else {
-				auto = true
 			}
 		}
 	}
 
+	// Only -n runs without a terminal: show what is decided, ask nothing.
 	if !a.tty {
 		if !c.Decided() {
 			fmt.Fprintf(a.stdout, "skipped %s: no release ID in its tags; pass --release or --local, or run on a terminal\n", label)
@@ -186,10 +186,7 @@ func (a *app) importOne(ctx context.Context, im *importer.Importer, pl *fix.Plan
 			return outcomeFailed
 		}
 		a.screen(c.Plan.Review(), false)
-		if o.dryRun || !auto {
-			return outcomeSkipped
-		}
-		return a.commit(ctx, im, pl, ex, c, o)
+		return outcomeSkipped
 	}
 
 	for {

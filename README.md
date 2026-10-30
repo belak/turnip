@@ -40,8 +40,7 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   to its template path, recorded, and fixed; the source is never changed,
   and `--move` removes it afterwards. A DIR under the master is imported
   in place. A template path that exists is an error, and albums already
-  imported are skipped. Without a terminal, only albums with a release ID
-  where every file maps are imported.
+  imported are skipped. `-n` shows the change screens only.
 
 - `edit PATH...` opens the selected albums as one TOML document in
   `$EDITOR`. A field equal on every track is shown once for the album,
@@ -85,6 +84,10 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   listed. An interrupted run resumes.
 - `doctor` checks helpers, roots, NFS options, the writer lock, and the
   database.
+
+`import`, `edit`, `fix`, and `mirror NAME` need a terminal: there is no
+unattended mode. `-n` previews without one. Ctrl-C exits nonzero and keeps
+whatever was already applied.
 
 The database lives at `$XDG_DATA_HOME/turnip/turnip.db`, or wherever
 `--db` or `TURNIP_DB` points. Runs with `-n` and `mirror` with no NAME
