@@ -80,6 +80,24 @@ func TestWalkAlbumRoot(t *testing.T) {
 	assert.Equal(t, root, res.Albums[0].Dir)
 }
 
+func TestWalkSkipsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	touch(t, outside, "Album/01. Outside.flac")
+	touch(t, root, "Artist/Album (2020)/01. One.flac")
+	// A link out of the root, a loop back to it, and a linked track.
+	assert.NoError(t, os.Symlink(filepath.Join(outside, "Album"), filepath.Join(root, "Linked")))
+	assert.NoError(t, os.Symlink(root, filepath.Join(root, "Artist/Loop")))
+	assert.NoError(t, os.Symlink(filepath.Join(outside, "Album/01. Outside.flac"),
+		filepath.Join(root, "Artist/Album (2020)/02. Link.flac")))
+
+	res := Walk(root)
+	assert.Equal(t, 0, len(res.Errs))
+	assert.Equal(t, []albumSummary{
+		{Dir: "Artist/Album (2020)", Tracks: []string{"01. One.flac"}},
+	}, summarize(t, root, res))
+}
+
 func TestWalkMissing(t *testing.T) {
 	res := Walk(filepath.Join(t.TempDir(), "nope"))
 	assert.Equal(t, 1, len(res.Errs))

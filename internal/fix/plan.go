@@ -185,17 +185,30 @@ func (pl *Planner) PlanSource(ctx context.Context, a *catalog.Album, src Source)
 
 // locate finds the album directory: where the library says, or, after an
 // interrupted move, at its new path. An album found in neither is missing.
+// Only absence counts: a symlink, a file, or an error checking either path
+// fails the album instead.
 func (pl *Planner) locate(ctx context.Context, p *Plan, rendered []string) bool {
-	if isDir(p.src, p.From) {
+	info, err := lstat(p.src, p.From)
+	switch {
+	case err == nil && info.IsDir():
 		return true
-	}
-	if p.outside {
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		p.fail("%v", err)
+		return false
+	case err == nil || p.outside:
 		p.fail("%s is not a directory", p.From)
 		return false
 	}
-	if p.Dir != p.From && isDir(pl.Root, p.Dir) && pl.holdsTracks(ctx, p, rendered) {
-		p.From = p.Dir
-		return true
+	if p.Dir != p.From {
+		info, err := lstat(pl.Root, p.Dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			p.fail("%v", err)
+			return false
+		}
+		if err == nil && info.IsDir() && pl.holdsTracks(ctx, p, rendered) {
+			p.From = p.Dir
+			return true
+		}
 	}
 	p.Missing = true
 	return false
@@ -223,13 +236,13 @@ func (pl *Planner) holdsTracks(ctx context.Context, p *Plan, rendered []string) 
 	return true
 }
 
-func isDir(root fsafe.Root, rel string) bool {
+// lstat stats rel inside root, refusing a symlink anywhere on the path.
+func lstat(root fsafe.Root, rel string) (fs.FileInfo, error) {
 	abs, err := root.Abs(rel)
 	if err != nil {
-		return false
+		return nil, err
 	}
-	info, err := os.Lstat(abs)
-	return err == nil && info.IsDir()
+	return os.Lstat(abs)
 }
 
 // read reads one track's file, at its recorded name or, after an

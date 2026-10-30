@@ -56,7 +56,9 @@ albums unchanged. Albums with nothing to change are counted, not shown.
 **Missing tracks** (5. Fix). An album whose tracks are all gone is
 missing, even if its directory still holds other files. One track gone
 while others remain is an error for that album: restore the file, or
-delete the album directory.
+delete the album directory. Only absence makes an album missing: a
+symlink, a file, or a path that cannot be read where its directory
+belongs is an error, and the album stays in the library.
 
 **Additional files in fix** (5. Fix). `fix` moves the album directory
 whole, so every other file goes with it; `[sidecars]` filters only what
