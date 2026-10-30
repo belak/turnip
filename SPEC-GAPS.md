@@ -203,9 +203,10 @@ for the MPEG frame hash when deciding a retag kept the audio.
 fetched within `refresh_after`; `--refresh=all` refetches every selected
 one. The new data is matched to the album's tracks the way an edit's
 rematch is, so a release whose track list no longer fits is an error for
-that album. When the new data changes no value, it is recorded at once,
-since nothing is written to files, so a long refresh resumes where it
-stopped; `-n` records nothing.
+that album. When the new data changes no value, the change screen still
+shows the album, with a line saying the fetch time is recorded, and the
+data is recorded only on `[a] apply` like any other change; `-n` records
+nothing.
 
 **Dry runs** (2. Commands). Decided: `-n` and mirror listing
 take the writer lock, so nothing writes while they read, but change

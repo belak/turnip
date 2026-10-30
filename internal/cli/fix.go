@@ -124,13 +124,6 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			}
 			if ed.Changed {
 				target = ed.Album
-			} else if !dryRun {
-				// Nothing changed upstream: keep the new data, so the next
-				// refresh skips it.
-				if err := w.im.Record(ctx, ed); err != nil {
-					return failureErr(err)
-				}
-				ed = nil
 			}
 		}
 		p := pl.Plan(ctx, target)
@@ -141,15 +134,20 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			}
 			continue
 		}
-		if !p.HasWork() && (ed == nil || !ed.Changed) {
+		if !p.HasWork() && ed == nil {
 			unchanged++
 			continue
 		}
+		ra := p.Review()
+		if ed != nil && !ed.Changed {
+			// Recording the new data lets the next refresh skip the album.
+			ra.Notes = append(ra.Notes, "release: refreshed with no changed values; its fetch time is recorded")
+		}
 		if dryRun {
-			a.screen(p.Review(), false)
+			a.screen(ra, false)
 			continue
 		}
-		switch a.approve(p.Review(), []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}}) {
+		switch a.approve(ra, []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}}) {
 		case "q", "":
 			quit = true
 		case "e":
@@ -161,7 +159,7 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			fixed += n
 			quit = q
 		case "a":
-			if ed != nil && ed.Changed {
+			if ed != nil {
 				if err := w.im.Record(ctx, ed); err != nil {
 					return failureErr(err)
 				}
