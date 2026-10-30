@@ -87,7 +87,8 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   database.
 
 The database lives at `$XDG_DATA_HOME/turnip/turnip.db`, or wherever
-`--db` or `TURNIP_DB` points.
+`--db` or `TURNIP_DB` points. Runs with `-n` and `mirror` with no NAME
+only read it, and never create or migrate it.
 
 ## Configuration
 

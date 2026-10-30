@@ -70,7 +70,7 @@ func (a *app) importDirs(ctx context.Context, args []string, o importOpts) error
 		}
 		releaseID = id
 	}
-	s, err := a.openWriter(ctx)
+	s, err := a.openSession(ctx, o.dryRun)
 	if err != nil {
 		return err
 	}

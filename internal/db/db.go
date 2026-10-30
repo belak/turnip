@@ -28,8 +28,12 @@ var migrations embed.FS
 // busyTimeout bounds how long a read waits for the writer's lock.
 const busyTimeout = 10 * time.Second
 
-// ErrNotFound is returned by OpenExisting when there is no database yet.
+// ErrNotFound is returned by OpenExisting and OpenReadOnly when there is no
+// database yet.
 var ErrNotFound = errors.New("no library database")
+
+// ErrPending is returned by OpenReadOnly when the database needs migrations.
+var ErrPending = errors.New("the library database needs migrations; run a writing command first")
 
 // DB is an open library database.
 type DB struct {
@@ -57,6 +61,51 @@ func OpenExisting(ctx context.Context, path string) (*DB, error) {
 	return open(ctx, path)
 }
 
+// OpenReadOnly opens the existing database at path without writing to it.
+// It returns ErrNotFound when there is none, and ErrPending rather than
+// migrating it.
+func OpenReadOnly(ctx context.Context, path string) (*DB, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNotFound
+	} else if err != nil {
+		return nil, err
+	}
+	q := url.Values{}
+	q.Set("mode", "ro")
+	q.Add("_pragma", "foreign_keys(1)")
+	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
+	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: q.Encode()}).String()
+	sqlDB, err := sql.Open("sqlite3", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	pending, err := Pending(ctx, sqlDB)
+	if err != nil {
+		sqlDB.Close()
+		return nil, fmt.Errorf("read migrations of %s: %w", path, err)
+	}
+	if len(pending) > 0 {
+		sqlDB.Close()
+		return nil, ErrPending
+	}
+	return &DB{DB: sqlDB, Q: dbq.New(sqlDB)}, nil
+}
+
+// OpenMemory opens an empty, migrated database in memory.
+func OpenMemory(ctx context.Context) (*DB, error) {
+	sqlDB, err := sql.Open("sqlite3", "file::memory:?_pragma=foreign_keys(1)")
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	// Each connection would get its own empty database.
+	sqlDB.SetMaxOpenConns(1)
+	if err := migrateDB(ctx, sqlDB); err != nil {
+		sqlDB.Close()
+		return nil, fmt.Errorf("migrate in-memory database: %w", err)
+	}
+	return &DB{DB: sqlDB, Q: dbq.New(sqlDB)}, nil
+}
+
 func open(ctx context.Context, path string) (*DB, error) {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
@@ -69,22 +118,27 @@ func open(ctx context.Context, path string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	m := migrate.New(migrate.NewDriver(sqlDB, migrate.SQLiteDialect{}),
-		migrate.WithLayers(migrate.Layer{Name: "turnip", FS: migrations}),
-		migrate.WithDirectory("migrations"))
-	if _, err := m.Migrate(ctx); err != nil {
+	if err := migrateDB(ctx, sqlDB); err != nil {
 		sqlDB.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)
 	}
 	return &DB{DB: sqlDB, Q: dbq.New(sqlDB)}, nil
 }
 
-// Pending lists migrations the database at path has not applied.
-func Pending(ctx context.Context, sqlDB *sql.DB) ([]string, error) {
-	m := migrate.New(migrate.NewDriver(sqlDB, migrate.SQLiteDialect{}),
+func migrator(sqlDB *sql.DB) *migrate.Migrator {
+	return migrate.New(migrate.NewDriver(sqlDB, migrate.SQLiteDialect{}),
 		migrate.WithLayers(migrate.Layer{Name: "turnip", FS: migrations}),
 		migrate.WithDirectory("migrations"))
-	return m.Pending(ctx)
+}
+
+func migrateDB(ctx context.Context, sqlDB *sql.DB) error {
+	_, err := migrator(sqlDB).Migrate(ctx)
+	return err
+}
+
+// Pending lists migrations the database has not applied.
+func Pending(ctx context.Context, sqlDB *sql.DB) ([]string, error) {
+	return migrator(sqlDB).Pending(ctx)
 }
 
 // Tx runs fn in one write transaction, committing when it returns nil.

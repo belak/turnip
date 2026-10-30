@@ -74,17 +74,25 @@ func (l *Lock) Release() error {
 }
 
 // Holder reports the PID holding the lock at path, or 0 when it is free.
-// It briefly takes the lock to find out.
+// It briefly takes the lock to find out, without creating or writing the
+// file.
 func Holder(path string) (int, error) {
-	l, err := Acquire(path)
-	var held *HeldError
-	if errors.As(err, &held) {
-		return held.PID, nil
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("open lock: %w", err)
 	}
-	return 0, l.Release()
+	defer f.Close()
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return readPID(path), nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("lock %s: %w", path, err)
+	}
+	return 0, nil
 }
 
 func readPID(path string) int {

@@ -20,7 +20,7 @@ import (
 	"github.com/belak/turnip/internal/paths"
 )
 
-// session is an opened config and database for one writing command.
+// session is an opened config and database for one command.
 type session struct {
 	cfg      *config.Config
 	db       *db.DB
@@ -38,10 +38,18 @@ func (s *session) Close() {
 	}
 }
 
-// openWriter loads the config, checks the roots and the helpers the
-// master needs, takes the writer lock, opens the database, and clears the
-// master's staging directory.
+// openWriter opens a session for a writing run.
 func (a *app) openWriter(ctx context.Context) (*session, error) {
+	return a.openSession(ctx, false)
+}
+
+// openSession loads the config, checks the roots and the helpers the
+// master needs, and takes the writer lock. A writing run then opens the
+// database, creating and migrating it as needed, and clears the master's
+// staging directory. A read-only run (-n, or listing) opens the database
+// read-only, or an empty one in memory when there is none, and clears
+// nothing.
+func (a *app) openSession(ctx context.Context, readOnly bool) (*session, error) {
 	cfg, _, err := a.loadConfig(true)
 	if err != nil {
 		return nil, err
@@ -70,6 +78,17 @@ func (a *app) openWriter(ctx context.Context) (*session, error) {
 	s := &session{cfg: cfg, master: master, renderer: r}
 	if s.lock, err = lock.Acquire(lock.Path(dbPath)); err != nil {
 		return nil, failureErr(err)
+	}
+	if readOnly {
+		s.db, err = db.OpenReadOnly(ctx, dbPath)
+		if errors.Is(err, db.ErrNotFound) {
+			s.db, err = db.OpenMemory(ctx)
+		}
+		if err != nil {
+			s.Close()
+			return nil, failureErr(err)
+		}
+		return s, nil
 	}
 	if s.db, err = db.Open(ctx, dbPath); err != nil {
 		s.Close()

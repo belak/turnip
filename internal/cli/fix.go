@@ -91,7 +91,7 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 	if !dryRun && !a.tty {
 		return usageErr(errors.New("not a terminal; fix shows each change for approval (-n previews)"))
 	}
-	s, err := a.openWriter(ctx)
+	s, err := a.openSession(ctx, dryRun)
 	if err != nil {
 		return err
 	}

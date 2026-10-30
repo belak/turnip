@@ -202,6 +202,13 @@ that album. When the new data changes no value, it is recorded at once,
 since nothing is written to files, so a long refresh resumes where it
 stopped; `-n` records nothing.
 
+**Dry runs** (2. Commands). Decided with Kaleb: `-n` and mirror listing
+take the writer lock, so nothing writes while they read, but change
+nothing else. They open the database read-only and clear no staging
+directory. With no database yet, they preview against an empty one in
+memory; a database that needs migrations is an error until a writing
+command runs. `doctor` reads the lock without creating or writing it.
+
 **Length limits** (Path expression environment). Decided: the 200-byte
 limit counts UTF-8 bytes of each component, with the extension on the
 filename, as beets' `truncate_path` does. The 240-character budget counts
