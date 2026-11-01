@@ -210,7 +210,7 @@ shows the album, with a line saying the fetch time is recorded, and the
 data is recorded only on `[a] apply` like any other change; `-n` records
 nothing.
 
-**Dry runs** (2. Commands). Decided: `-n` and mirror listing
+**Dry runs** (2. Commands). Decided with Kaleb: `-n` and mirror listing
 take the writer lock, so nothing writes while they read, but change
 nothing else. They open the database read-only and clear no staging
 directory. With no database yet, they preview against an empty one in
@@ -240,6 +240,11 @@ each field's canonical tag is written.
 `LYRICS`, then `UNSYNCEDLYRICS`; writes use `LYRICS`. Synced lyrics (ID3
 `SYLT`, LRC) are out of scope.
 
+**Lyrics at import** (3. Import, 7. Edit). Decided with Kaleb: lyrics are
+not kept. A matched import drops the rip's lyrics like its other tags, and
+the change screen marks them lost without offering `[e]`, since edit leaves
+multi-line values out. Keeping them waits until lyrics are wanted.
+
 **COMPILATION false** (Field registry). beets wrote `COMPILATION=0` on every
 track. Decided: write `COMPILATION=1` only when true and omit it otherwise,
 per Picard, so `fix` strips the zeros.
@@ -268,12 +273,12 @@ never written.
 Linux, `renamex_np(RENAME_EXCL)` on macOS). Where the filesystem lacks it,
 as Linux NFS does, Turnip checks that the destination is free and then
 does a plain rename. Turnip holds the writer lock, so only another program
-could fill the destination in between, and that window is accepted. A
+could fill the destination in between; Kaleb accepted that window. A
 rename error is checked against the files, since NFS can report one for a
 rename that happened. Only a staged replacement of turnip's own file uses
 a replacing rename.
 
-**Rename swaps and cycles** (5. Fix, 10. Mirror). Decided: every file
+**Rename swaps and cycles** (5. Fix, 10. Mirror). Decided with Kaleb: every file
 being renamed in an album first moves to a temporary name in its own
 directory, `.turnip-move-<id><ext>` (the track's or mirror file's database
 ID), then on to its new name, so swaps, cycles, chains, and case-only
@@ -333,12 +338,6 @@ and `albums.release_id` is UNIQUE.
 **Approving a whole library** (6. Change screen). After the in-place
 import, the first `fix` of the master asks once per album, about 200
 times. An "apply to all remaining" key may be worth adding.
-
-**Lyrics** (7. Edit, 12. Non-goals). Lyrics are multi-line, which edit
-leaves out, so the document does not show them, and import's `[e]` cannot
-keep a rip's lyrics. A library value is kept as it is. Undecided whether
-lyrics are kept from the rip as an override automatically, editable as a
-TOML multi-line string, or dropped.
 
 **Multi-valued composer** (7. Edit). The edit mockup shows the MusicBrainz
 composer as an array. The registry still joins composers with ", " into
