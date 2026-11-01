@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/crash"
+	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/mp3"
 	"github.com/belak/turnip/internal/tags"
@@ -134,6 +136,76 @@ func TestMirrorDeletes(t *testing.T) {
 	assert.Equal(t, exitOK, code)
 	assert.Contains(t, stdout, "(1 file, left the filter)")
 	assert.False(t, fileExists(root, "Other"))
+}
+
+// mirrorAlbumWithCover mirrors a two-track album with a cover and returns
+// the mirror root and the album's mirror files.
+func mirrorAlbumWithCover(t *testing.T, e *env) (string, []string) {
+	t.Helper()
+	root := e.withMirror(t, "mp3", "")
+	e.local(t, "Artist/Album (2000)", 2)
+	fixture.WriteJPEG(t, filepath.Join(e.master, "Artist/Album (2000)/cover.jpg"), 800, 800)
+	code, stdout, stderr := e.answer(t, "a\n", "mirror", "mp3")
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	files := []string{mp3Path, "Artist/Album (2000)/02. Song 2.mp3", "Artist/Album (2000)/cover.jpg"}
+	for _, f := range files {
+		assert.True(t, fileExists(root, f), f)
+	}
+	return root, files
+}
+
+func TestMirrorErroredAlbumKeepsFiles(t *testing.T) {
+	e := newEnv(t)
+	root, files := mirrorAlbumWithCover(t, e)
+
+	// A master track away from its recorded path is an error; the album's
+	// mirror files stay, cover included.
+	master := filepath.Join(e.master, "Artist/Album (2000)/01 song1.flac")
+	assert.NoError(t, os.Rename(master, filepath.Join(e.dir, "moved.flac")))
+	code, stdout, _ := e.cmd(t, "mirror", "-n", "mp3")
+	assert.Equal(t, exitFailure, code, stdout)
+	assert.Contains(t, stdout, "master file missing")
+	assert.NotContains(t, stdout, "delete")
+
+	code, stdout, stderr := e.answer(t, "a\n", "mirror", "mp3")
+	assert.Equal(t, exitFailure, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	for _, f := range files {
+		assert.True(t, fileExists(root, f), f)
+	}
+}
+
+func TestMirrorSkippedAlbumKeepsFiles(t *testing.T) {
+	e := newEnv(t)
+	root, files := mirrorAlbumWithCover(t, e)
+
+	// A format the MP3 encoder does not take leaves the album out; its
+	// mirror files stay.
+	d, err := db.Open(context.Background(), filepath.Join(e.dir, "data", "turnip", "turnip.db"))
+	assert.NoError(t, err)
+	_, err = d.Exec("UPDATE tracks SET sample_rate = 96000")
+	assert.NoError(t, err)
+	assert.NoError(t, d.Close())
+
+	code, stdout, stderr := e.answer(t, "a\n", "mirror", "mp3")
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.Contains(t, stdout, "unsupported audio format")
+	assert.NotContains(t, stdout, "delete")
+	for _, f := range files {
+		assert.True(t, fileExists(root, f), f)
+	}
+}
+
+func TestMirrorRemovedAlbumDeletesFiles(t *testing.T) {
+	e := newEnv(t)
+	root, _ := mirrorAlbumWithCover(t, e)
+
+	assert.NoError(t, os.RemoveAll(filepath.Join(e.master, "Artist")))
+	code, _, stderr := e.answer(t, "a\n", "fix")
+	assert.Equal(t, exitOK, code, stderr)
+	code, stdout, stderr := e.answer(t, "a\n", "mirror", "mp3")
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.Contains(t, stdout, "Artist/Album (2000)/  (3 files, left the library)")
+	assert.False(t, fileExists(root, "Artist"))
 }
 
 func fileExists(root, rel string) bool {

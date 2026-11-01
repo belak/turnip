@@ -238,7 +238,7 @@ func (pl *Planner) Plan(albums []*catalog.Album, rows []dbq.MirrorFile, gains []
 			plan.Albums = append(plan.Albums, p)
 		}
 	}
-	if err := pl.strays(plan); err != nil {
+	if err := pl.strays(plan, rows); err != nil {
 		return nil, err
 	}
 	return plan, nil
@@ -551,27 +551,23 @@ func (pl *Planner) planTags(p *AlbumPlan) {
 }
 
 // strays adds every file in the mirror root that is not one of the
-// mirror's files to the deletes. The root is managed whole.
-func (pl *Planner) strays(plan *Plan) error {
+// mirror's files to the deletes. The root is managed whole. Every recorded
+// file is the mirror's, even for an album left out, as is a recorded file
+// found intact at its new path.
+func (pl *Planner) strays(plan *Plan, rows []dbq.MirrorFile) error {
 	owned := map[string]bool{}
+	for _, r := range rows {
+		owned[r.Path] = true
+	}
 	for _, p := range plan.Albums {
 		for _, t := range p.Tracks {
-			if t.Row != nil {
-				owned[t.Row.Path] = true
-				if t.obs.intact {
-					owned[t.obs.path] = true
-				}
+			if t.obs.intact {
+				owned[t.obs.path] = true
 			}
 		}
-		if c := p.Cover; c != nil && c.Row != nil {
-			owned[c.Row.Path] = true
-			if c.obs.intact {
-				owned[c.obs.path] = true
-			}
+		if c := p.Cover; c != nil && c.obs.intact {
+			owned[c.obs.path] = true
 		}
-	}
-	for _, d := range plan.Deletes {
-		owned[d.Path] = true
 	}
 	root := pl.Mirror.Root.Path
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
