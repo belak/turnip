@@ -11,10 +11,11 @@ CREATE TABLE releases (
 ) STRICT;
 
 -- path is the album directory relative to the master root. release_id is
--- NULL for a local album.
+-- NULL for a local album; at most one album uses a release, since the
+-- release cache is shared.
 CREATE TABLE albums (
     id         INTEGER PRIMARY KEY,
-    release_id TEXT REFERENCES releases (id),
+    release_id TEXT UNIQUE REFERENCES releases (id),
     path       TEXT NOT NULL UNIQUE,
     added_at   TEXT NOT NULL
 ) STRICT;

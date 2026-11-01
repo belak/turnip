@@ -303,6 +303,15 @@ func (im *Importer) prepare(ctx context.Context, c *Candidate) error {
 	if !c.InPlace() {
 		im.resume(ctx, c)
 	}
+	if c.Release != nil {
+		used, err := im.releaseUsed(ctx, c.Release.ID)
+		if err != nil {
+			return err
+		}
+		if used != "" {
+			c.Plan.Errs = append(c.Plan.Errs, used)
+		}
+	}
 	return nil
 }
 
@@ -440,6 +449,13 @@ func (im *Importer) Edit(ctx context.Context, c *Candidate, release string, want
 			return err
 		}
 	default:
+		used, err := im.releaseUsed(ctx, id)
+		if err != nil {
+			return err
+		}
+		if used != "" {
+			return errors.New(used)
+		}
 		if err := im.ChooseRelease(ctx, c, id); err != nil {
 			return err
 		}

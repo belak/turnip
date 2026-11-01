@@ -39,8 +39,9 @@ turnip mirror mp3                    # bring the MP3 mirror up to date
   approved rip is copied whole (filtered by `[sidecars]`) through staging
   to its template path, recorded, and fixed; the source is never changed,
   and `--move` removes it afterwards. A DIR under the master is imported
-  in place. A template path that exists is an error, and albums already
-  imported are skipped. `-n` shows the change screens only.
+  in place. A template path that exists is an error, as is a release
+  another album already uses (a second rip of it imports local), and
+  albums already imported are skipped. `-n` shows the change screens only.
 
 - `edit PATH...` opens the selected albums as one TOML document in
   `$EDITOR`. A field equal on every track is shown once for the album,

@@ -319,6 +319,15 @@ much of that itself (it treats `Straße` and `Strasse` as one name), so
 there the exact-path check fires first; the folded check matters on
 case-sensitive filesystems such as freya's NFS share.
 
+**One album per release** (1. Model, 3. Import). The spec does not say
+whether two albums may use one release. Decided with Kaleb: no. The
+release cache is shared, so refreshing one album would move the other's
+MusicBrainz baseline, turning its values into overrides it never chose.
+Import reports a release another album uses as an error naming that
+album, offering `[d]`, `[l]`, and `[s]`, so a second rip of a release
+imports local. `edit` refuses a document that moves an album onto one,
+and `albums.release_id` is UNIQUE.
+
 ## Open
 
 **Approving a whole library** (6. Change screen). After the in-place
