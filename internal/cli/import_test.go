@@ -226,6 +226,90 @@ func TestImportCover(t *testing.T) {
 	assert.Equal(t, 1024, info.Width)
 }
 
+// assertArt checks that the imported album's cover.jpg is width pixels
+// wide, and that it and the embedded front art are what the screen showed.
+func assertArt(t *testing.T, e *env, stdout, track string, width int) {
+	t.Helper()
+	cover, err := os.ReadFile(filepath.Join(e.master, imported, "cover.jpg"))
+	assert.NoError(t, err)
+	info, err := art.Inspect(cover)
+	assert.NoError(t, err)
+	assert.Equal(t, width, info.Width)
+	assert.Contains(t, stdout, fsafe.HashBytes(cover)[:8], "the screen shows the cover written")
+	f, err := tags.Read(filepath.Join(e.master, imported, track))
+	assert.NoError(t, err)
+	assert.NotZero(t, f.Front)
+	assert.Contains(t, stdout, fsafe.HashBytes(f.Front)[:8], "the screen shows the art embedded")
+}
+
+// The rip's cover file is a cover candidate whatever the sidecar filter
+// says, and is placed when chosen.
+func TestImportCoverIgnoresSidecars(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		config string
+	}{
+		{"disabled", "[sidecars]\nenable = false\n"},
+		{"excluded", "[sidecars]\nexclude = [\"*.jpg\"]\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.writeConfig(t, tt.config)
+			src := e.rip(t, "a", 1)
+			fixture.WriteJPEG(t, filepath.Join(src, "cover.jpg"), 500, 500)
+
+			code, stdout, stderr := e.answer(t, "a\n", "import", "--local", src)
+			assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+			assert.Contains(t, stdout, "cover.jpg: written from cover.jpg (500×500 JPEG")
+			assertArt(t, e, stdout, "01. Song 1.flac", 500)
+		})
+	}
+}
+
+func TestImportCoverEmbedded(t *testing.T) {
+	e := newEnv(t)
+	src := e.rip(t, "a", 1)
+	fixture.FLAC{
+		Tags: fixture.Tags("ALBUMARTIST", "Artist", "ALBUM", "Album", "DATE", "2000",
+			"TITLE", "Song 1", "ARTIST", "Artist", "TRACKNUMBER", "1"),
+		Tone: 337, CoverWidth: 600,
+	}.Write(t, filepath.Join(src, "01 song1.flac"))
+
+	code, stdout, stderr := e.answer(t, "a\n", "import", "--local", src)
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.Contains(t, stdout, "cover.jpg: written from the embedded front cover (600×600 JPEG")
+	assertArt(t, e, stdout, "01. Song 1.flac", 600)
+}
+
+// A larger Cover Art Archive front wins over the rip's cover.jpg, which is
+// then not copied.
+func TestImportCoverArchiveOverRipCover(t *testing.T) {
+	e := newEnv(t)
+	mbs := newMBServer(t)
+	mbs.add(release(1, relOpts{tracks: 1}))
+	mbs.cover(mbid(1), fixture.JPEG(t, 800, 800))
+	src := e.rip(t, "a", 1, "MUSICBRAINZ_ALBUMID", mbid(1))
+	fixture.WriteJPEG(t, filepath.Join(src, "cover.jpg"), 300, 300)
+
+	code, stdout, stderr := e.answer(t, "a\n", "import", src)
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.Contains(t, stdout, "cover.jpg: written from the Cover Art Archive (800×800 JPEG")
+	assertArt(t, e, stdout, "01. Track 1.flac", 800)
+}
+
+func TestImportCoverInPlaceSidecarsDisabled(t *testing.T) {
+	e := newEnv(t)
+	e.writeConfig(t, "[sidecars]\nenable = false\n")
+	writeAlbum(t, filepath.Join(e.master, "old/a"), 1)
+	fixture.WriteJPEG(t, filepath.Join(e.master, "old/a/folder.jpg"), 400, 400)
+
+	code, stdout, stderr := e.answer(t, "a\n", "import", "--local", e.master)
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.Contains(t, stdout, "cover.jpg: written from folder.jpg (400×400 JPEG")
+	assertArt(t, e, stdout, "01. Song 1.flac", 400)
+	assert.True(t, e.exists(imported+"/folder.jpg"), "an in-place import keeps the album's files")
+}
+
 func TestImportCrashAfterPublish(t *testing.T) {
 	e := newEnv(t)
 	mbs := newMBServer(t)

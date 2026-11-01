@@ -114,10 +114,12 @@ Ctrl-C at a prompt or in the editor exits 1, keeping what was applied.
 **Cover at import** (3, 9). Candidates are the rip's cover file (by
 `cover_names`, top level only), the first embedded front cover, and the
 Cover Art Archive front for the release; the largest by pixel count
-wins, earlier on a tie. Unless it already is the rip's `cover.jpg` or
-`cover.png`, it is written into the copy as `cover.<ext>`, replacing the
-copy's `cover.*` files (never the source's). An in-place import never
-replaces a file, so it only adds a cover to an album with no `cover.*`.
+wins, earlier on a tie. The rip's cover file is a candidate whatever
+`[sidecars]` says. Unless it is the rip's `cover.jpg` or `cover.png` and
+copied as a sidecar, it is written into the copy as `cover.<ext>`,
+replacing the copy's `cover.*` files (never the source's). An in-place
+import never replaces a file, so it only adds a cover to an album with no
+`cover.*`.
 
 **Interrupted copy** (3. Import). The copy is published, then recorded.
 When an import finds its template path holding an exact copy of the rip,

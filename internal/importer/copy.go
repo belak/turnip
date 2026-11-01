@@ -30,8 +30,9 @@ func sidecar(s config.Sidecars, rel string) bool {
 
 // chooseCover picks the album's cover: the largest, by pixel count, of the
 // rip's cover file, its first embedded front cover, and the release's
-// Cover Art Archive front. It returns nil when the album keeps the cover
-// file it already has, or has no cover at all.
+// Cover Art Archive front. The rip's images are candidates whatever the
+// sidecar filter says. It returns nil when the album keeps the cover file
+// it already has, or has no cover at all.
 func (im *Importer) chooseCover(ctx context.Context, c *Candidate) (*fix.Cover, error) {
 	type option struct {
 		data []byte
@@ -40,10 +41,15 @@ func (im *Importer) chooseCover(ctx context.Context, c *Candidate) (*fix.Cover, 
 	}
 	var opts []option
 
+	entries, err := os.ReadDir(c.Dir)
+	if err != nil {
+		return nil, err
+	}
 	var cands []art.Candidate
 	data := map[string][]byte{}
-	for _, rel := range c.Other {
-		if strings.Contains(rel, "/") || !art.IsImageName(rel) {
+	for _, e := range entries {
+		rel := e.Name()
+		if !e.Type().IsRegular() || !art.IsImageName(rel) {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(c.Dir, rel))
@@ -92,7 +98,8 @@ func (im *Importer) chooseCover(ctx context.Context, c *Candidate) (*fix.Cover, 
 	}
 	info, _ := art.Inspect(best.data)
 	name := art.CoverStem + art.Ext(info.Format)
-	if best.file == name {
+	if best.file == name && slices.Contains(c.Other, name) {
+		// The rip's own cover file is copied with its sidecars.
 		return nil, nil
 	}
 	if c.InPlace() && hasCoverFile(c.Dir) {
