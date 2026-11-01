@@ -35,8 +35,14 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv("TURNIP_TEST_MAIN") == "1" {
 		if point := os.Getenv("TURNIP_TEST_CRASH"); point != "" {
+			// point@n kills at the nth time the point is reached.
+			point, nth, _ := strings.Cut(point, "@")
+			left, _ := strconv.Atoi(nth)
 			crash.SetHook(func(p string) {
-				if p == point {
+				if p != point {
+					return
+				}
+				if left--; left <= 0 {
 					_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
 				}
 			})
@@ -58,7 +64,8 @@ func TestMain(m *testing.M) {
 var mbService = &MusicBrainz{URL: "http://127.0.0.1:1", CoverArtURL: "http://127.0.0.1:1"}
 
 // crashAt runs turnip in a subprocess that is killed with SIGKILL at a
-// crash point, and checks that it died there.
+// crash point, and checks that it died there. A point of "name@n" kills
+// at the nth time name is reached.
 func (e *env) crashAt(t *testing.T, point, input string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
@@ -183,12 +190,19 @@ func (w *cancelWriter) Write(p []byte) (int, error) {
 // tagged as a rip might be, and records it as a local album.
 func (e *env) local(t *testing.T, rel string, n int, extra ...string) {
 	t.Helper()
+	e.record(t, rel, writeAlbum(t, filepath.Join(e.master, rel), n, extra...))
+}
+
+// record records the named files under the master at rel as a local
+// album, with the values their tags give.
+func (e *env) record(t *testing.T, rel string, names []string) {
+	t.Helper()
 	ctx := context.Background()
 	d, err := db.Open(ctx, filepath.Join(e.dir, "data", "turnip", "turnip.db"))
 	assert.NoError(t, err)
 	defer d.Close()
 	na := catalog.NewAlbum{Path: rel}
-	for _, name := range writeAlbum(t, filepath.Join(e.master, rel), n, extra...) {
+	for _, name := range names {
 		abs := filepath.Join(e.master, rel, name)
 		f, err := tags.Read(abs)
 		assert.NoError(t, err)

@@ -9,7 +9,7 @@ import (
 
 var errNoReplaceUnsupported = errors.New("no-replace rename unsupported")
 
-func renameNoReplace(src, dst string) error {
+func platformRenameNoReplace(src, dst string) error {
 	err := unix.Renameat2(unix.AT_FDCWD, src, unix.AT_FDCWD, dst, unix.RENAME_NOREPLACE)
 	switch {
 	case errors.Is(err, unix.EINVAL), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.ENOTSUP):

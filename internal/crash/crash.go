@@ -10,7 +10,10 @@ const (
 	Staged = "staged"
 	// ContentRenamed follows renaming a retagged file over a master file.
 	ContentRenamed = "content-renamed"
-	// PathRenamed follows moving a master album directory or file.
+	// TempRenamed follows moving a master file to its temporary name.
+	TempRenamed = "temp-renamed"
+	// PathRenamed follows moving a master album directory, or a file from
+	// its temporary name to its new one.
 	PathRenamed = "path-renamed"
 	// EditorClosed follows the editor exiting during an edit.
 	EditorClosed = "editor-closed"
@@ -28,8 +31,11 @@ const (
 	// OutputPublished follows putting a mirror file in place, before its
 	// stat is recorded.
 	OutputPublished = "output-published"
-	// OutputMoved follows moving a mirror file, before the move is
-	// recorded.
+	// OutputTempMoved follows moving a mirror file to its temporary name,
+	// before the move is recorded.
+	OutputTempMoved = "output-temp-moved"
+	// OutputMoved follows moving a mirror file from its temporary name to
+	// its new path, before the move is recorded.
 	OutputMoved = "output-moved"
 	// OutputPruned follows deleting a mirror file, before its record is
 	// removed.

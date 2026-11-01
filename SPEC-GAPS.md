@@ -266,10 +266,24 @@ never written.
 
 **No-clobber publication** (File safety). Decided: moves, copies, and new cover files publish with a no-replace rename (`renameat2(RENAME_NOREPLACE)` on
 Linux, `renamex_np(RENAME_EXCL)` on macOS). Where the filesystem lacks it,
-as Linux NFS does, Turnip creates a hard link, which fails atomically if
-the destination exists, then removes the old name; a crash between the two
-leaves two names on one file, and the next run removes the old one. Only a
-staged replacement of turnip's own file uses a replacing rename.
+as Linux NFS does, Turnip checks that the destination is free and then
+does a plain rename. Turnip holds the writer lock, so only another program
+could fill the destination in between, and that window is accepted. A
+rename error is checked against the files, since NFS can report one for a
+rename that happened. Only a staged replacement of turnip's own file uses
+a replacing rename.
+
+**Rename swaps and cycles** (5. Fix, 10. Mirror). Decided: every file
+being renamed in an album first moves to a temporary name in its own
+directory, `.turnip-move-<id><ext>` (the track's or mirror file's database
+ID), then on to its new name, so swaps, cycles, chains, and case-only
+renames all find the new name free. Each step is recorded as it
+completes, so the library never records a track at a name that holds
+another track's file. After a crash, the next run finds a file at its new
+or temporary name by its audio identity (mirror: its recorded hash) and
+finishes the move. A master file at a track's temporary name with other
+audio is reported and left alone. In a mirror, writes happen between the
+two passes, so a new file can take a moved file's old path.
 
 **Staging behind symlinks** (File safety). Decided: staging is
 opened component by component with `O_NOFOLLOW`, and cleared with

@@ -246,7 +246,8 @@ func lstat(root fsafe.Root, rel string) (fs.FileInfo, error) {
 }
 
 // read reads one track's file, at its recorded name or, after an
-// interrupted rename, at its desired name. It reports a missing file.
+// interrupted rename, at its new or temporary name. It reports a missing
+// file.
 func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bool) {
 	abs, err := p.src.Abs(path.Join(p.From, tp.From))
 	if err != nil {
@@ -254,11 +255,15 @@ func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bo
 		return false
 	}
 	info, err := os.Lstat(abs)
-	if errors.Is(err, fs.ErrNotExist) && tp.To != tp.From && !p.outside {
-		alt, aerr := p.src.Abs(path.Join(p.From, tp.To))
-		if aerr == nil {
-			if id, ierr := flac.AudioIdentity(ctx, alt); ierr == nil && id == tp.Track.AudioID {
-				tp.From, abs = tp.To, alt
+	if errors.Is(err, fs.ErrNotExist) && !p.outside {
+		name, ferr := pl.findMoved(ctx, p, tp)
+		if ferr != nil {
+			p.fail("%v", ferr)
+			return false
+		}
+		if name != "" {
+			tp.From = name
+			if abs, err = p.src.Abs(path.Join(p.From, name)); err == nil {
 				info, err = os.Lstat(abs)
 			}
 		}
@@ -285,7 +290,39 @@ func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bo
 		return false
 	}
 	tp.AudioChanged = tp.Audio != tp.Track.AudioID
+	if tp.AudioChanged && fsafe.IsTempName(tp.From) {
+		p.fail("%s: %s does not hold this track's audio; move it aside", p.From, tp.From)
+	}
 	return false
+}
+
+// findMoved looks for a track's file that an interrupted rename left at
+// its new name or its temporary one, by its audio identity, and returns
+// that name, or "" if it is at neither. A file at the temporary name with
+// other audio is an error: it is not the track, and turnip will not
+// touch it.
+func (pl *Planner) findMoved(ctx context.Context, p *Plan, tp *TrackPlan) (string, error) {
+	temp := fsafe.TempName(tp.Track.ID, path.Ext(tp.To))
+	for _, name := range []string{tp.To, temp} {
+		if name == tp.From {
+			continue
+		}
+		abs, err := p.src.Abs(path.Join(p.From, name))
+		if err != nil {
+			return "", err
+		}
+		if _, err := os.Lstat(abs); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		id, err := flac.AudioIdentity(ctx, abs)
+		if err == nil && id == tp.Track.AudioID {
+			return name, nil
+		}
+		if name == temp {
+			return "", fmt.Errorf("%s: %s does not hold this track's audio; move it aside", p.From, temp)
+		}
+	}
+	return "", nil
 }
 
 // checkCollisions refuses a destination that belongs to anything else: a
@@ -332,9 +369,17 @@ func (pl *Planner) checkCollisions(p *Plan) {
 		if tp.To == tp.From {
 			continue
 		}
+		temp := fsafe.TempName(tp.Track.ID, path.Ext(tp.To))
 		for _, e := range entries {
-			if paths.Fold(e.Name()) == paths.Fold(tp.To) && !own[paths.Fold(e.Name())] {
+			name := paths.Fold(e.Name())
+			if own[name] {
+				continue
+			}
+			if name == paths.Fold(tp.To) {
 				p.fail("%s: %s is already taken by a file that is not a track", tp.From, tp.To)
+			}
+			if name == paths.Fold(temp) {
+				p.fail("%s: %s is in the way of the rename; move it aside", tp.From, e.Name())
 			}
 		}
 	}

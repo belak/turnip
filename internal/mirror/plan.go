@@ -375,14 +375,20 @@ func (pl *Planner) observe(r *dbq.MirrorFile, rel string) (obs, error) {
 }
 
 // locate observes a file at its recorded path and, when that is missing,
-// at its new path, where a move that was not recorded left it.
+// at its new or temporary path, where a move that was not recorded left
+// it. Only a file intact there counts; anything else is a stray.
 func (pl *Planner) locate(r *dbq.MirrorFile, to string) (obs, error) {
 	o, err := pl.observe(r, r.Path)
-	if err != nil || !o.missing || to == "" || to == r.Path {
+	if err != nil || !o.missing {
 		return o, err
 	}
-	if moved, err := pl.observe(r, to); err == nil && moved.intact {
-		return moved, nil
+	for _, alt := range []string{to, tempPath(r.ID, r.Path)} {
+		if alt == "" || alt == r.Path {
+			continue
+		}
+		if moved, err := pl.observe(r, alt); err == nil && moved.intact {
+			return moved, nil
+		}
 	}
 	return o, nil
 }

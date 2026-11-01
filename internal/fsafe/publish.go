@@ -5,59 +5,68 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"syscall"
+	"strings"
 )
 
 // ErrExists reports that Publish found something at the destination.
 var ErrExists = errors.New("destination exists")
 
-// Publish moves src to dst without ever replacing an existing dst: it uses
-// the platform's no-replace rename, or, where the filesystem lacks one (as
-// NFS does), a hard link followed by removing src. A crash between those
-// two steps leaves both names on one file; Settle finishes the move.
-// Replacing a catalog-owned file is a plain os.Rename, not Publish.
+// renameNoReplace is the platform's no-replace rename; tests swap it out.
+var renameNoReplace = platformRenameNoReplace
+
+// TempPrefix starts the temporary name a file takes while turnip renames
+// it: TempName(id, ext), in the file's own directory.
+const TempPrefix = ".turnip-move-"
+
+// TempName is the temporary name of the file recorded with id while it is
+// being renamed.
+func TempName(id int64, ext string) string {
+	return fmt.Sprintf("%s%d%s", TempPrefix, id, ext)
+}
+
+// IsTempName reports whether a file name is one TempName makes.
+func IsTempName(name string) bool { return strings.HasPrefix(name, TempPrefix) }
+
+// Publish moves src to dst without replacing an existing dst, using the
+// platform's no-replace rename. Where the filesystem lacks one (as NFS
+// does), it checks that dst is free and then does a plain rename; only
+// another process could fill dst in between, since turnip holds the
+// writer lock. A rename error is checked against the files, since NFS can
+// report one for a rename that happened. Replacing a catalog-owned file
+// is a plain os.Rename, not Publish.
 func Publish(src, dst string) error {
 	err := renameNoReplace(src, dst)
+	if errors.Is(err, errNoReplaceUnsupported) {
+		err = renameIfFree(src, dst)
+	}
 	switch {
 	case err == nil:
 		return nil
+	case renamed(src, dst):
+		return nil
 	case errors.Is(err, fs.ErrExist):
 		return fmt.Errorf("%s: %w", dst, ErrExists)
-	case !errors.Is(err, errNoReplaceUnsupported):
+	}
+	return fmt.Errorf("publish %s: %w", dst, err)
+}
+
+// renameIfFree renames src to dst when nothing is at dst.
+func renameIfFree(src, dst string) error {
+	_, err := os.Lstat(dst)
+	if err == nil {
+		return fs.ErrExist
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return publishByLink(src, dst)
+	return os.Rename(src, dst)
 }
 
-// publishByLink is Publish for filesystems without a no-replace rename:
-// creating the link fails atomically if dst exists.
-func publishByLink(src, dst string) error {
-	if err := os.Link(src, dst); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("%s: %w", dst, ErrExists)
-		}
-		return fmt.Errorf("publish %s: %w", dst, err)
-	}
-	return os.Remove(src)
-}
-
-// Linked reports whether src and dst are two names for one file, as a
-// crash in Publish's link fallback leaves them. A case-only name on a
-// case-insensitive filesystem is the same file with a single link.
-func Linked(src, dst string) (same, extraLink bool, err error) {
-	a, err := os.Lstat(src)
-	if err != nil {
-		return false, false, err
-	}
-	b, err := os.Lstat(dst)
-	if err != nil {
-		return false, false, err
-	}
-	if !os.SameFile(a, b) {
-		return false, false, nil
-	}
-	st, ok := a.Sys().(*syscall.Stat_t)
-	return true, ok && st.Nlink > 1, nil
+// renamed reports whether src is gone and dst is there, as after a rename.
+func renamed(src, dst string) bool {
+	_, serr := os.Lstat(src)
+	_, derr := os.Lstat(dst)
+	return errors.Is(serr, fs.ErrNotExist) && derr == nil
 }
 
 // PublishDir moves the directory src to dst without replacing anything
