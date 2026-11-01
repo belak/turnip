@@ -78,3 +78,16 @@ TRACKS
                            +++++
 
 3 tracks
+== long values
+Long · Band · 2020
+Band/Long (2020)/
+
+ALBUM (every track)
+  TITLE    … aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaOLD  →  … aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaNEW  MB
+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  COMMENT  first line\nsecond OLD                    →  first line\nsecond NEW                    MB
+
+TRACKS
+  1  1.flac                                                           0:00
+
+1 track · 2 album fields · 1 title rewritten
