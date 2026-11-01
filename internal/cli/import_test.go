@@ -266,6 +266,25 @@ func TestImportCoverIgnoresSidecars(t *testing.T) {
 	}
 }
 
+// A cover.jpg that is neither a cover name nor copied is left behind, and
+// the screen promises no art from it.
+func TestImportCoverNotChosenNotCopied(t *testing.T) {
+	e := newEnv(t)
+	e.writeConfig(t, "[art]\ncover_names = [\"front\"]\n\n[sidecars]\nexclude = [\"*.jpg\"]\n")
+	src := e.rip(t, "a", 1)
+	fixture.WriteJPEG(t, filepath.Join(src, "cover.jpg"), 500, 500)
+
+	code, stdout, stderr := e.answer(t, "a\n", "import", "--local", src)
+	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.NotContains(t, stdout, "(front cover)")
+	assert.NotContains(t, stdout, "cover.jpg")
+	_, err := os.Stat(filepath.Join(e.master, imported, "cover.jpg"))
+	assert.True(t, os.IsNotExist(err), "no cover file: %v", err)
+	f, err := tags.Read(filepath.Join(e.master, imported, "01. Song 1.flac"))
+	assert.NoError(t, err)
+	assert.Zero(t, f.Front)
+}
+
 func TestImportCoverEmbedded(t *testing.T) {
 	e := newEnv(t)
 	src := e.rip(t, "a", 1)

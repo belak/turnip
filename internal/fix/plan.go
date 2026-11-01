@@ -79,6 +79,9 @@ type Source struct {
 	Label string
 	// Cover, when set, is the cover chosen for the album.
 	Cover *Cover
+	// Copied lists the rip's non-audio files that an import copies. Only
+	// these count as its cover file.
+	Copied []string
 }
 
 // TrackPlan is one track's work.
@@ -174,7 +177,7 @@ func (pl *Planner) PlanSource(ctx context.Context, a *catalog.Album, src Source)
 		return p
 	}
 	pl.checkCollisions(p)
-	pl.planArt(p, src.Cover)
+	pl.planArt(p, src)
 	pl.planGain(p)
 	for _, tp := range p.Tracks {
 		tp.Tags = pl.tags(tp)
@@ -414,13 +417,18 @@ func foldedSibling(root fsafe.Root, dir string) string {
 // planArt picks the album's front cover: the one chosen for an import,
 // else the largest cover.jpg or cover.png, else the largest embedded front
 // cover, written out as the cover file. The embedded copy derives from it.
-func (pl *Planner) planArt(p *Plan, chosen *Cover) {
+// An import reads only a cover file it copies.
+func (pl *Planner) planArt(p *Plan, src Source) {
+	keep := func(string) bool { return true }
+	if p.outside {
+		keep = func(name string) bool { return slices.Contains(src.Copied, name) }
+	}
 	var cover []byte
-	if chosen != nil {
-		p.Cover, cover = chosen, chosen.Data
+	if src.Cover != nil {
+		p.Cover, cover = src.Cover, src.Cover.Data
 	} else {
 		var err error
-		if cover, err = CoverFile(p.src, p.From); err != nil {
+		if cover, err = coverFile(p.src, p.From, keep); err != nil {
 			p.fail("cover: %v", err)
 			return
 		}
@@ -458,6 +466,11 @@ func (pl *Planner) planArt(p *Plan, chosen *Cover) {
 // CoverFile reads an album's cover file: the largest image named cover
 // with an image extension, or nil when there is none.
 func CoverFile(root fsafe.Root, dir string) ([]byte, error) {
+	return coverFile(root, dir, func(string) bool { return true })
+}
+
+// coverFile is CoverFile over only the file names keep accepts.
+func coverFile(root fsafe.Root, dir string, keep func(name string) bool) ([]byte, error) {
 	abs, err := root.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -470,7 +483,7 @@ func CoverFile(root fsafe.Root, dir string) ([]byte, error) {
 	bestPixels := 0
 	for _, e := range entries {
 		name := e.Name()
-		if !e.Type().IsRegular() || !art.IsImageName(name) ||
+		if !e.Type().IsRegular() || !keep(name) || !art.IsImageName(name) ||
 			!strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), art.CoverStem) {
 			continue
 		}

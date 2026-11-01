@@ -286,7 +286,7 @@ func (c *Candidate) Album() *catalog.Album {
 // prepare chooses the cover and plans the change screen.
 func (im *Importer) prepare(ctx context.Context, c *Candidate) error {
 	a := c.Album()
-	src := fix.Source{Label: c.Label()}
+	src := fix.Source{Label: c.Label(), Copied: c.Other}
 	if !c.InPlace() {
 		root, err := fsafe.NewRoot(filepath.Dir(c.Dir))
 		if err != nil {
