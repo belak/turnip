@@ -10,6 +10,7 @@ release       = "7e2d1c3a-0000-4000-8000-000000000001"
 album         = "Kind of Blue"
 albumartist   = "Miles Davis"
 genre         = "Jazz"                                  # MB: (none)
+# from the rip: "Modal Jazz"; to keep it, replace the value above
 date          = "1997"
 original_date = "1959-08-17"
 disc          = 1
@@ -25,6 +26,7 @@ number   = 1
 file     = "03. Blue in Green.flac"  # read-only
 title    = "Blue in Green"
 composer = "Bill Evans"              # MB: "Miles Davis; Bill Evans"
+# from the rip: "Bill Evans, Miles Davis"; to keep it, replace the value above
 number   = 3
 
 [[album]]

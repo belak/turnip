@@ -42,7 +42,7 @@ func TestImportCopy(t *testing.T) {
 	e := newEnv(t)
 	mbs := newMBServer(t)
 	mbs.add(release(1, relOpts{}))
-	src := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1), "GENRE", "Jazz", "COMMENT", "EAC")
+	src := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1), "GENRE", "Jazz", "COMMENT", "EAC", "LYRICS", "words")
 	fixture.WriteFile(t, filepath.Join(src, "rip.log"), []byte("log"))
 	fixture.WriteFile(t, filepath.Join(src, "list.m3u"), []byte("x"))
 	before := hashTree(t, src)
@@ -55,7 +55,8 @@ func TestImportCopy(t *testing.T) {
 		"→  " + imported + "/",
 		"01 song1.flac  →  01. Track 1.flac",
 		"Song 1  →  Track 1  MB",
-		"GENRE    Jazz  " + "! no MusicBrainz value; lost unless kept (e)",
+		"GENRE    Jazz   " + "! no MusicBrainz value; lost unless kept (e)",
+		"LYRICS   words  " + "! no MusicBrainz value; lost\n",
 		"ReplayGain: measured for 2 tracks",
 		"imported " + imported + "/",
 		"1 album imported, 0 albums skipped",

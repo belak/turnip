@@ -40,7 +40,8 @@ func kindOfBlue() Album {
 		a.Tracks[i].Values.Set("genre", "Jazz")
 	}
 	a.Tracks[1].Values.Set("composer", "Bill Evans")
-	a.Tracks[0].Rip = v("comment", "x", "artist", "Miles Davis Sextet")
+	a.Tracks[0].Rip = v("comment", "x", "artist", "Miles Davis Sextet", "genre", "Modal Jazz")
+	a.Tracks[1].Rip = v("composer", "Bill Evans, Miles Davis", "genre", "Modal Jazz")
 	return a
 }
 
@@ -118,6 +119,21 @@ func TestParseEdits(t *testing.T) {
 		assert.Equal(t, "Miles Davis Sextet", res[0].Want[0].Get("artist"))
 	})
 
+	t.Run("rip value under an existing field", func(t *testing.T) {
+		assert.Contains(t, doc, "\ncomposer = \"Bill Evans\"              # MB: \"Miles Davis; Bill Evans\"\n"+
+			"# from the rip: \"Bill Evans, Miles Davis\"; to keep it, replace the value above\n")
+		assert.Contains(t, doc, "\n# from the rip: \"Modal Jazz\"; to keep it, replace the value above\n")
+		out := edit(
+			`composer = "Bill Evans"`, `composer = "Bill Evans, Miles Davis"`,
+			`genre         = "Jazz"`, `genre = "Modal Jazz"`,
+		)
+		res, errs := Parse(out, []Album{a})
+		assert.Equal(t, 0, len(errs), "%v", errs)
+		assert.Equal(t, "Bill Evans, Miles Davis", res[0].Want[1].Get("composer"))
+		assert.Equal(t, "Modal Jazz", res[0].Want[0].Get("genre"))
+		assert.Equal(t, "Modal Jazz", res[0].Want[1].Get("genre"))
+	})
+
 	for name, tt := range map[string]struct{ doc, want string }{
 		"bad toml":      {edit(`album         = "Kind of Blue"`, `album = "Kind`), "line "},
 		"unknown field": {edit(`genre         = "Jazz"`, `mood = "blue"`), `unknown field "mood"`},
@@ -126,6 +142,7 @@ func TestParseEdits(t *testing.T) {
 		"type":          {edit(`album         = "Kind of Blue"`, `album = 3`), "album: want a string"},
 		"number":        {edit(`number   = 1`, `number = "one"`), "want a number"},
 		"not editable":  {edit(`genre         = "Jazz"`, `mb_albumid = "x"`), `unknown field "mb_albumid"`},
+		"duplicate key": {edit(`composer = "Bill Evans"`, "composer = \"a\"\ncomposer = \"b\""), `, column 1: toml: key composer is already defined`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, errs := Parse(tt.doc, []Album{a})

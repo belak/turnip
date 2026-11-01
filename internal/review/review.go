@@ -26,6 +26,9 @@ const (
 // LostFlag marks a removed tag the library has no value for.
 const LostFlag = "! no MusicBrainz value; lost unless kept (e)"
 
+// LostUneditableFlag is LostFlag for a field edit cannot set (lyrics).
+const LostUneditableFlag = "! no MusicBrainz value; lost"
+
 // DurationGap is how far a file's duration may be from its release
 // track's before the screen highlights it.
 const DurationGap = 3 * time.Second

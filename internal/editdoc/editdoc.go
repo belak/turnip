@@ -95,6 +95,7 @@ func render(albums []Album) string {
 }
 
 type line struct {
+	// key is empty for a note: a comment on its own line.
 	key, value, comment string
 	// commented is a line offered as a comment, to uncomment.
 	commented bool
@@ -109,6 +110,7 @@ func renderAlbum(b *strings.Builder, a Album) {
 		lines[1].comment = "local"
 	}
 	shared := map[string]bool{}
+	ripShared := map[string]bool{}
 	for _, f := range Fields() {
 		v, ok := common(a.Tracks, func(t Track) []string { return t.Values[f.Name] })
 		if !ok {
@@ -116,21 +118,19 @@ func renderAlbum(b *strings.Builder, a Album) {
 		}
 		shared[f.Name] = true
 		override := slices.ContainsFunc(a.Tracks, func(t Track) bool { return !meta.Equal(t.Values[f.Name], t.MB[f.Name]) })
-		if len(v) == 0 && !override {
-			continue
+		shown := len(v) > 0 || override
+		if shown {
+			l := line{key: f.Name, value: value(f, v)}
+			if override {
+				l.comment = "MB: " + mbComment(f, a.Tracks)
+			}
+			lines = append(lines, l)
 		}
-		l := line{key: f.Name, value: value(f, v)}
-		if override {
-			l.comment = "MB: " + mbComment(f, a.Tracks)
-		}
-		lines = append(lines, l)
-	}
-	ripShared := map[string]bool{}
-	for _, f := range Fields() {
-		v, ok := common(a.Tracks, func(t Track) []string { return t.Rip[f.Name] })
-		if ok && len(v) > 0 {
+		// A rip value goes on the album only when the tracks do not list
+		// the field, so keeping it is not undone by a track line.
+		if rip, ok := common(a.Tracks, func(t Track) []string { return t.Rip[f.Name] }); ok && len(rip) > 0 {
 			ripShared[f.Name] = true
-			lines = append(lines, ripLine(f, v))
+			lines = append(lines, ripLine(f, rip, shown))
 		}
 	}
 	writeLines(b, lines)
@@ -141,7 +141,8 @@ func renderAlbum(b *strings.Builder, a Album) {
 		for _, f := range Fields() {
 			v := t.Values[f.Name]
 			override := !meta.Equal(v, t.MB[f.Name])
-			if !shared[f.Name] && (len(v) > 0 || override) {
+			shown := !shared[f.Name] && (len(v) > 0 || override)
+			if shown {
 				l := line{key: f.Name, value: value(f, v)}
 				if override {
 					l.comment = "MB: " + mbValue(f, t.MB[f.Name])
@@ -149,14 +150,20 @@ func renderAlbum(b *strings.Builder, a Album) {
 				tl = append(tl, l)
 			}
 			if rip := t.Rip[f.Name]; len(rip) > 0 && !ripShared[f.Name] {
-				tl = append(tl, ripLine(f, rip))
+				tl = append(tl, ripLine(f, rip, shown))
 			}
 		}
 		writeLines(b, tl)
 	}
 }
 
-func ripLine(f meta.Field, v []string) line {
+// ripLine offers a rip value. When the table already has the field, the
+// value goes in a note under that line, since uncommenting a second line
+// for the same key would not parse.
+func ripLine(f meta.Field, v []string, shown bool) line {
+	if shown {
+		return line{comment: "from the rip: " + value(f, v) + "; to keep it, replace the value above"}
+	}
 	return line{key: f.Name, value: value(f, v), comment: "from the rip; uncomment to keep", commented: true}
 }
 
@@ -197,6 +204,10 @@ func writeLines(b *strings.Builder, lines []line) {
 		valW = max(valW, min(utf8.RuneCountInString(l.value), 40))
 	}
 	for _, l := range lines {
+		if l.key == "" {
+			b.WriteString("# " + l.comment + "\n")
+			continue
+		}
 		s := l.key + strings.Repeat(" ", keyW-len(l.key)) + " = " + l.value
 		if l.commented {
 			s = "# " + s
