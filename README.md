@@ -1,138 +1,101 @@
 # Turnip
 
-Turnip manages a FLAC master library and its mirrors. It replaces beets
-for one specific library: one SQLite database holds every track's metadata,
-with each field marked as following MusicBrainz or overridden, and the
-files on disk are written from it.
+Turnip tags, names, and tidies FLAC albums one album directory at a time.
+It replaces beets for one library, but keeps no library of its own: no
+database, no lock, no registry. What matters lives in or beside the files.
 
-It is being reworked against the redesign spec in the ai-research repo
-(`composable-music-tools/turnip-redesign-handoff-spec.md`). This project is
-vibecoded and meant for personal use, so support is limited.
+It is being rebuilt against the v2 spec (`docs/handoff/turnip-v2-spec.md`,
+not checked in). This project is vibecoded and meant for personal use, so
+support is limited.
 
 ## Status
 
-The redesign is implemented except release search, which is post-MVP:
-an album without a release ID in its tags is matched by pasting a release
-ID or URL.
+Built so far: `tag` and `doctor`. `rename`, `gain`, `art`, `fix`, and
+`import` come next.
 
 ```sh
-turnip import /path/to/master        # take in the existing master in place
-turnip import ~/rips/kind-of-blue    # match, review, copy in, fix
-turnip edit ~/music/Artist/Album     # correct metadata in $EDITOR
-turnip fix                           # make every file match the library
-turnip fix --refresh                 # pick up MusicBrainz edits
-turnip mirror                        # how far behind each mirror is
-turnip mirror mp3                    # bring the MP3 mirror up to date
+turnip tag ~/rips/kind-of-blue                 # release from the tags, or asked for
+turnip tag --release URL ~/music/Artist/Album  # tag against another release
+turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
+turnip tag --refresh -n DIR                    # exit 3 when MusicBrainz changed it
 ```
 
-- `import [--release ID|URL] [--local] [--move] [-n] DIR...` imports each
-  album directory at or under DIR. An album is one directory whose FLAC
-  files each map to a track of one release: `--release`, else the
-  `MUSICBRAINZ_ALBUMID` its files agree on, else a prompt for a release ID
-  or URL (or `l` local, `s` skip). Tags come from MusicBrainz and the rip's
-  are discarded, with values about to be lost flagged on the change
-  screen and can be kept with `[e]`; `--local` takes every field from the
-  rip's tags instead. The
-  cover is the largest of the rip's cover file, its embedded front cover,
-  and the Cover Art Archive's. The change screen waits for `[a] apply`,
-  `[e] edit tags`, `[d] different match`, `[l] local`, `[s] skip`, or `[v] show all`. An
-  approved rip is copied whole (filtered by `[sidecars]`) through staging
-  to its template path, recorded, and fixed; the source is never changed,
-  and `--move` removes it afterwards. A DIR under the master is imported
-  in place. A template path that exists is an error, and albums already
-  imported are skipped. Without a terminal, only albums with a release ID
-  where every file maps are imported.
+Every command takes one `DIR`: an album directory, or any file in one. Work
+across many albums is a shell loop. Every write is shown first and waits
+for approval on a terminal; `-n` shows the change screen and stops. Exit
+status is 0 for success or nothing to do, 1 for a failure, 2 for a usage
+error, and 3 when `-n` found changes.
 
-- `edit PATH...` opens the selected albums as one TOML document in
-  `$EDITOR`. A field equal on every track is shown once for the album,
-  one that varies is listed per track. A value that differs from
-  MusicBrainz is an override, marked `# MB:` with the value it replaces;
-  delete the line or set it back to drop it, and `""` clears a field.
-  Changing `release` rematches the album, keeping overrides that still
-  differ from the new release; `release = ""` makes it local. Errors
-  reopen the editor with them at the top. On save, each changed album
-  shows the change screen; `[a] apply` records the edit and fixes the
-  files, `[e]` edits again, and `[q]` quits without recording anything.
-  The same document opens from `[e]` in `fix` and in import's review,
-  where the rip's values about to be lost are offered as comments.
-- `fix [-n] [--refresh[=all]] [PATH...]` makes each album's files match the database: tags
-  written exactly (every other tag removed), files and the album directory
-  renamed to the template, the front cover embedded from `cover.jpg` or
-  `cover.png` (at most 1024×1024), and ReplayGain measured for tracks
-  without it. Other files in the album directory move with it. An album
-  whose files are gone shows as missing, and applying drops it. A PATH is
-  an album directory or any file in it; none means the whole library.
-  Each album with changes shows the change screen and waits for `[a]
-  apply`, `[e] edit`, `[q] quit`, or `[v] show all`; `-n` shows the
-  screens only. `--refresh` first refetches each album's release, one
-  request a second, skipping those fetched within
-  `musicbrainz.refresh_after` (`--refresh=all` skips none); the change
-  screen then shows what MusicBrainz changed, overrides stay, and the new
-  data is recorded only when the album is applied.
-- `mirror [-n] [NAME]` lists the configured mirrors and how far behind
-  each is, or brings NAME up to date. Tags come from the database, audio
-  and the cover from the master. Each track gets the cheapest operation:
-  encode (or, for `format = "flac"`, copy) when its audio or the encoder
-  settings changed, retag when only tags or art did, move when only its
-  path did, and delete when it left the library or the include/exclude
-  filter. The cover is a baseline JPEG at most `art_max` on a side,
-  written as `cover.jpg` and embedded as `art` chooses. ReplayGain is
-  measured on the mirror's files. The mirror root is managed whole: any
-  other file there is deleted. The summary lists counts per operation and
-  every deletion, and waits for `[a] apply`, `[v] show every file`, or
-  `[q] quit`; `-n` shows it only. Albums the MP3 encoder cannot take
-  (anything but stereo 44.1 or 48 kHz, 16- or 24-bit) are left out and
-  listed. An interrupted run resumes.
-- `doctor` checks helpers, roots, NFS options, the writer lock, and the
-  database.
+- `tag [--release ID|URL] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
+  makes the album's text tags match its effective fields. The release is
+  `--release`, else `mb_release` in `turnip.toml`, else the
+  `MUSICBRAINZ_ALBUMID` every file has, else a prompt that searches
+  MusicBrainz (pick `1-9`, `/` to search again, paste an ID or URL, `l`
+  local, `s` skip). Files map to release tracks by their
+  `MUSICBRAINZ_RELEASETRACKID`, else by recording, number, and duration.
+  Each field is the file's own `[track]` value in `turnip.toml`, else the
+  `[album]` value, else MusicBrainz's. Only `tags.fields` are written and
+  every other tag is removed, except the ReplayGain tags and pictures,
+  which `tag` leaves alone. `--keep genre,lyrics` seeds overrides from the
+  current tags. The change screen waits for `[a] apply`, `[e] edit` (the
+  proposed `turnip.toml`, re-planned when saved), `[q] quit`, or `[v] show
+  all`.
+- `doctor` checks the config and that `flac` and `rsgain` run.
 
-The database lives at `$XDG_DATA_HOME/turnip/turnip.db`, or wherever
-`--db` or `TURNIP_DB` points.
+## turnip.toml
+
+The album's intent, in the album directory, edited by hand. Tracks are
+keyed by audio identity (the FLAC STREAMINFO MD5), so renames and retags
+need no bookkeeping. On a released album a commented line is the
+MusicBrainz value; uncomment and change it to override it.
+
+```toml
+mb_release = "7e2d1c3a-..."
+
+[album]
+# albumartist = "Miles Davis"
+genre = "Jazz"                     # MB: (none)
+
+[track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green.flac
+composer = "Bill Evans"            # MB: "Miles Davis"
+```
+
+A local album (`mb_release = ""`) holds every value, and a deleted line
+clears its tag. `gain` and `art` (`"album"` or `"track"`) set the modes
+for those tools. Turnip rewrites the file only on creation, a refresh
+that changes its commented lines, a rematch, or `--keep`, and backs up a
+file it rewrites to `$XDG_STATE_HOME/turnip/backups/` first.
+
+Releases are cached under `$XDG_CACHE_HOME/turnip/` and never expire;
+`--refresh` fetches again.
 
 ## Configuration
 
-The config lives at `$XDG_CONFIG_HOME/turnip/config.toml`, or wherever
-`--config` or `TURNIP_CONFIG` points. It is strict TOML: unknown keys are
-errors. The file is read over built-in defaults that port the beets rules
-(`internal/config/default.toml`), so a minimal config is:
+`$XDG_CONFIG_HOME/turnip/config.toml`, or `--config` (`TURNIP_CONFIG`).
+It is optional and strict: unknown keys are errors, and the file is read
+over built-in defaults (`internal/config/default.toml`) that port the
+beets rules. Any key it sets replaces the default; a list replaces the
+whole list.
 
 ```toml
-schema = 1
+[paths]
+root = "~/music"          # where rename, fix, and import put albums
 
-[library]
-master = "/mnt/amarant/media/Music Lossless"
+[tags]
+fields = ["album", "albumartist", "title", "artist", "date"]  # the keep list
+
+[helpers]
+flac = "flac"             # a name on PATH, or a path
+rsgain = "rsgain"
 ```
 
-Any key the file sets replaces the default. A list replaces the whole
-default list, so setting `[[paths.replace]]` means writing out every
-replace rule you want.
-
-`paths.ascii = true` transliterates every path component to ASCII (`é`
-becomes `e`, `你好` becomes `Ni Hao`) in the master and every mirror.
-Tags keep the real text. Names that fold to the same ASCII are collisions
-to resolve by hand.
-
-Cached MusicBrainz releases never expire on their own;
-`musicbrainz.refresh_after` (`"90d"`) sets how old one must be before a
-refresh fetches it again.
-
-A mirror needs only its root:
-
-```toml
-[mirrors.mp3]
-root = "/srv/music-mp3"
-# format = "mp3"                 # or "flac": copy audio as-is
-# encoder = ["-V0"]              # passed to lame
-# art = ["cover", "embedded"]
-# art_max = 512
-# include = ["**"]               # path globs, library-relative
-# exclude = []
-```
+`paths.ascii = true` transliterates every path component to ASCII. Every
+flag also reads `TURNIP_<FLAG>` from the environment.
 
 ## Development
 
-The Nix dev shell (loaded by direnv) provides Go, sqlc, sqlite, and the
-helpers Turnip runs: `flac`, `lame`, and `rsgain`.
+The Nix dev shell (loaded by direnv) provides Go and the helpers Turnip
+runs: `flac` and `rsgain`.
 
 ```sh
 just build   # tmp/turnip

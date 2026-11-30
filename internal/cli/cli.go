@@ -1,4 +1,5 @@
-// Package cli implements the turnip command line.
+// Package cli implements the turnip command line: flags, config loading,
+// the prompts, and exit codes. It wires the adapters to the stages.
 package cli
 
 import (
@@ -11,10 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/belak/x/versionx"
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
 
 	"github.com/belak/turnip/internal/config"
+	"github.com/belak/turnip/internal/mb"
 )
 
 // Exit codes.
@@ -22,6 +25,8 @@ const (
 	exitOK      = 0
 	exitFailure = 1
 	exitUsage   = 2
+	// exitPending is -n finding changes it would apply.
+	exitPending = 3
 )
 
 // exitError carries an exit code with its error.
@@ -37,9 +42,11 @@ func (e *exitError) Unwrap() error { return e.err }
 func usageErr(err error) error   { return &exitError{code: exitUsage, err: err} }
 func failureErr(err error) error { return &exitError{code: exitFailure, err: err} }
 
-// errPartial reports that a command finished but something was skipped or
-// failed; the details are already on stderr.
-var errPartial = errors.New("completed with errors")
+// errPending ends a -n run that found changes; nothing more is printed.
+var errPending = &exitError{code: exitPending, err: errors.New("changes pending")}
+
+// errShown ends a run whose errors are already on the screen.
+var errShown = &exitError{code: exitFailure, err: errors.New("not applied")}
 
 // app holds what every command shares.
 type app struct {
@@ -54,12 +61,12 @@ type app struct {
 	tty        bool
 	color      bool
 	configPath string
-	dbPath     string
 	// editorIn and editorOut are the terminal $EDITOR runs on.
 	editorIn  io.Reader
 	editorOut io.Writer
 	// mbService overrides the MusicBrainz service, for tests.
 	mbService *MusicBrainz
+	now       func() time.Time
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
@@ -122,29 +129,25 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
 		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
-		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
+		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz, now: time.Now,
 	}
 
 	rootFlags := ff.NewFlagSet("turnip")
-	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $TURNIP_CONFIG, then $XDG_CONFIG_HOME/turnip/config.toml)")
-	rootFlags.StringVar(&a.dbPath, 0, "db", "", "library database (default $TURNIP_DB, then $XDG_DATA_HOME/turnip/turnip.db)")
+	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $XDG_CONFIG_HOME/turnip/config.toml)")
 
 	root := &ff.Command{
 		Name:      "turnip",
 		Usage:     "turnip [FLAGS] <SUBCOMMAND> ...",
-		ShortHelp: "manage a FLAC master library and its mirrors",
+		ShortHelp: "tag, name, and tidy FLAC albums one directory at a time",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
-			a.importCommand(rootFlags),
-			a.editCommand(rootFlags),
-			a.fixCommand(rootFlags),
-			a.mirrorCommand(rootFlags),
+			a.tagCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},
 	}
 
-	err := root.Parse(args)
+	err := root.Parse(args, ff.WithEnvVarPrefix("TURNIP"))
 	switch {
 	case errors.Is(err, ff.ErrHelp):
 		fmt.Fprint(stdout, ffhelp.Command(root.GetSelected()))
@@ -163,8 +166,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	if err == nil {
 		return exitOK
 	}
-
-	if !errors.Is(err, errPartial) {
+	if err != errPending && err != errShown {
 		fmt.Fprintf(stderr, "turnip: %v\n", err)
 	}
 	if ee, ok := errors.AsType[*exitError](err); ok {
@@ -173,50 +175,47 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	return exitFailure
 }
 
-// loadConfig loads the config and checks gate 1: syntax, schema, and
-// rules, plus the roots unless checkRoots is false. Failures are usage
-// errors (exit 2).
-func (a *app) loadConfig(checkRoots bool) (*config.Config, string, error) {
-	path, err := a.resolveConfigPath()
-	if err != nil {
-		return nil, "", usageErr(err)
+// loadConfig loads the config: --config, else $TURNIP_CONFIG (through the
+// flag's environment variable), else the default path, which may be
+// missing. Failures are usage errors.
+func (a *app) loadConfig() (*config.Config, string, error) {
+	path, optional := a.configPath, false
+	if path == "" {
+		p, err := config.DefaultPath()
+		if err != nil {
+			return nil, "", usageErr(err)
+		}
+		path, optional = p, true
 	}
-	cfg, err := config.Load(path)
+	cfg, err := config.Load(path, optional)
 	if err != nil {
 		return nil, path, usageErr(err)
-	}
-	if checkRoots {
-		var errs []error
-		for _, e := range config.CheckRoots(cfg.Roots()) {
-			errs = append(errs, e)
-		}
-		if err := errors.Join(errs...); err != nil {
-			return nil, path, usageErr(fmt.Errorf("%s: %w", path, err))
-		}
 	}
 	return cfg, path, nil
 }
 
-func (a *app) resolveConfigPath() (string, error) {
-	if a.configPath != "" {
-		return a.configPath, nil
+// musicBrainz returns a client with requests spaced at the rate limit.
+func (a *app) musicBrainz(cfg *config.Config) *mb.Client {
+	c := &mb.Client{
+		BaseURL:     mb.DefaultURL,
+		CoverArtURL: mb.DefaultCoverArtURL,
+		UserAgent:   "turnip/" + versionx.Get(Version) + " ( " + cfg.MB.Contact + " )",
+		Limiter:     mb.NewLimiter(mb.Interval),
 	}
-	if env := os.Getenv("TURNIP_CONFIG"); env != "" {
-		return env, nil
+	if s := a.mbService; s != nil {
+		c.BaseURL, c.CoverArtURL = s.URL, s.CoverArtURL
+		c.Limiter = mb.NewLimiter(s.Interval)
 	}
-	return config.DefaultPath()
-}
-
-func (a *app) resolveDBPath() (string, error) {
-	if a.dbPath != "" {
-		return a.dbPath, nil
-	}
-	if env := os.Getenv("TURNIP_DB"); env != "" {
-		return env, nil
-	}
-	return config.DefaultDatabasePath()
+	return c
 }
 
 func (a *app) warn(format string, args ...any) {
 	fmt.Fprintf(a.stderr, "turnip: "+format+"\n", args...)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

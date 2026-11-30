@@ -140,7 +140,7 @@ func FromTags(fileTags map[string][]string) Values {
 // Derive returns copies of an album's tracks with the derived fields set:
 // year from date, discs as the highest disc number (at least media, the
 // release's medium count), and disc_tracks as the number of tracks on each
-// track's disc.
+// track's disc, for tracks with a number.
 func Derive(tracks []Values, media int) []Values {
 	discs := media
 	perDisc := map[int]int{}
@@ -153,7 +153,9 @@ func Derive(tracks []Values, media int) []Values {
 		d := t.Clone()
 		d.Set("year", formatInt(yearOf(t.Get("date"))))
 		d.Set("discs", formatInt(discs))
-		d.Set("disc_tracks", formatInt(perDisc[t.Int("disc")]))
+		if t.Int("number") > 0 {
+			d.Set("disc_tracks", formatInt(perDisc[t.Int("disc")]))
+		}
 		out[i] = d
 	}
 	return out

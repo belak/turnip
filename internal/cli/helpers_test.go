@@ -16,18 +16,14 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
-	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/crash"
-	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/fixture"
-	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/fsafe"
-	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/tags"
 )
 
 // TestMain lets the test binary act as turnip in a subprocess, so tests
-// can kill it with SIGKILL at a crash point.
+// can kill it with SIGKILL at a crash point, and as $EDITOR.
 func TestMain(m *testing.M) {
 	if len(os.Args) == 4 && os.Args[1] == "--turnip-test-editor" {
 		os.Exit(testEditor(os.Args[2], os.Args[3]))
@@ -56,13 +52,59 @@ func TestMain(m *testing.M) {
 // tests that need releases start a fake one with newMBServer.
 var mbService = &MusicBrainz{URL: "http://127.0.0.1:1", CoverArtURL: "http://127.0.0.1:1"}
 
-// crashAt runs turnip in a subprocess that is killed with SIGKILL at a
-// crash point, and checks that it died there.
+// env is a test's config, caches, and directories.
+type env struct {
+	dir    string
+	config string
+	root   string
+}
+
+// newEnv makes a config with a root, and points the XDG directories into
+// the test's directory.
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	assert.NoError(t, err)
+	e := &env{dir: dir, config: filepath.Join(dir, "config.toml"), root: filepath.Join(dir, "music")}
+	assert.NoError(t, os.MkdirAll(e.root, 0o755))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg-config"))
+	e.writeConfig(t, "")
+	return e
+}
+
+// writeConfig writes the config: the root plus extra TOML.
+func (e *env) writeConfig(t *testing.T, extra string) {
+	t.Helper()
+	text := fmt.Sprintf("[paths]\nroot = %q\n%s", e.root, extra)
+	assert.NoError(t, os.WriteFile(e.config, []byte(text), 0o644))
+}
+
+// cmd runs turnip with the env's config, in process, without a terminal.
+func (e *env) cmd(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
+		IO{Stdout: &stdout, Stderr: &stderr, MusicBrainz: mbService})
+	return code, stdout.String(), stderr.String()
+}
+
+// answer runs turnip in process as if on a terminal, feeding input.
+func (e *env) answer(t *testing.T, input string, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
+		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
+	return code, stdout.String(), stderr.String()
+}
+
+// crashAt runs turnip in a subprocess on a terminal that is killed with
+// SIGKILL at a crash point, and checks that it died there.
 func (e *env) crashAt(t *testing.T, point, input string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
 	cmd.Env = append(os.Environ(), "TURNIP_TEST_MAIN=1", "TURNIP_TEST_CRASH="+point, "TURNIP_TEST_TTY=1",
-		"XDG_DATA_HOME="+filepath.Join(e.dir, "data"),
 		"TURNIP_TEST_MB_URL="+mbService.URL, "TURNIP_TEST_CAA_URL="+mbService.CoverArtURL)
 	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
@@ -73,16 +115,14 @@ func (e *env) crashAt(t *testing.T, point, input string, args ...string) string 
 	return string(out)
 }
 
-// rip writes an album of n tracks outside the master, under dir/rips/rel,
-// and returns its directory. extra tags replace or add to the defaults on
-// every track.
+// rip writes an album of n tracks under dir/rips/rel and returns its
+// directory. extra tags replace or add to the defaults on every track; an
+// empty value drops the tag.
 func (e *env) rip(t *testing.T, rel string, n int, extra ...string) string {
 	t.Helper()
 	dir := filepath.Join(e.dir, "rips", rel)
 	writeAlbum(t, dir, n, extra...)
-	real, err := filepath.EvalSymlinks(dir)
-	assert.NoError(t, err)
-	return real
+	return dir
 }
 
 // writeAlbum writes n generated tracks into dir, named and tagged as a rip
@@ -95,10 +135,11 @@ func writeAlbum(t *testing.T, dir string, n int, extra ...string) []string {
 		kv := []string{"ALBUMARTIST", "Artist", "ALBUM", "Album", "DATE", "2000",
 			"TITLE", fmt.Sprintf("Song %d", i), "ARTIST", "Artist", "TRACKNUMBER", fmt.Sprint(i)}
 		for j := 0; j+1 < len(extra); j += 2 {
+			value := strings.ReplaceAll(extra[j+1], "{n}", strconv.Itoa(i))
 			if k := slices.Index(kv, extra[j]); k >= 0 && k%2 == 0 {
-				kv[k+1] = extra[j+1]
+				kv[k+1] = value
 			} else {
-				kv = append(kv, extra[j], extra[j+1])
+				kv = append(kv, extra[j], value)
 			}
 		}
 		var kept []string
@@ -131,73 +172,20 @@ func hashTree(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// cmd runs turnip with the env's config, in process, without a terminal.
-func (e *env) cmd(t *testing.T, args ...string) (int, string, string) {
+// readTags reads one file's tags.
+func readTags(t *testing.T, path string) map[string][]string {
 	t.Helper()
-	return run(t, append([]string{"--config", e.config}, args...)...)
-}
-
-// answer runs turnip in process as if on a terminal, feeding input.
-func (e *env) answer(t *testing.T, input string, args ...string) (int, string, string) {
-	t.Helper()
-	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), append([]string{"--config", e.config}, args...),
-		IO{Stdin: strings.NewReader(input), Stdout: &stdout, Stderr: &stderr, TTY: true, MusicBrainz: mbService})
-	return code, stdout.String(), stderr.String()
-}
-
-// local writes an album of n tracks under the master at rel, named and
-// tagged as a rip might be, and records it as a local album.
-func (e *env) local(t *testing.T, rel string, n int, extra ...string) {
-	t.Helper()
-	ctx := context.Background()
-	d, err := db.Open(ctx, filepath.Join(e.dir, "data", "turnip", "turnip.db"))
+	f, err := tags.Read(path)
 	assert.NoError(t, err)
-	defer d.Close()
-	na := catalog.NewAlbum{Path: rel}
-	for _, name := range writeAlbum(t, filepath.Join(e.master, rel), n, extra...) {
-		abs := filepath.Join(e.master, rel, name)
-		f, err := tags.Read(abs)
-		assert.NoError(t, err)
-		id, err := flac.AudioIdentity(ctx, abs)
-		assert.NoError(t, err)
-		na.Tracks = append(na.Tracks, catalog.NewTrack{
-			File: name, AudioID: id, Length: f.Audio.Length,
-			SampleRate: f.Audio.SampleRate, BitDepth: f.Audio.BitDepth, Channels: f.Audio.Channels,
-			Fields: catalog.Classify(meta.Values{}, meta.FromTags(f.Tags)),
-		})
-	}
-	_, err = catalog.AddAlbum(ctx, d.Q, na)
-	assert.NoError(t, err)
+	return f.Tags
 }
 
-// snapshot hashes every file under the master except .turnip.
-func (e *env) snapshot(t *testing.T) map[string]string {
+func readFile(t *testing.T, path string) string {
 	t.Helper()
-	out := map[string]string{}
-	err := filepath.Walk(e.master, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() && info.Name() == fsafe.StateDir {
-			return filepath.SkipDir
-		}
-		if info.Mode().IsRegular() {
-			rel, _ := filepath.Rel(e.master, path)
-			out[rel], _, err = fsafe.Hash(path)
-		}
-		return err
-	})
+	data, err := os.ReadFile(path)
 	assert.NoError(t, err)
-	return out
+	return string(data)
 }
-
-func (e *env) exists(rel string) bool {
-	_, err := os.Lstat(filepath.Join(e.master, rel))
-	return err == nil
-}
-
-func removeAll(path string) error { return os.RemoveAll(path) }
 
 // editStep is what the test editor does on one invocation: apply each
 // replacement once, failing when its text is not in the document.

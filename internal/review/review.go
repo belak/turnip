@@ -1,7 +1,7 @@
-// Package review renders the change screen every fix shows before it
-// writes: per album, the changed fields grouped album-wide or per track,
-// every track line with its rename and durations, removed tags, and a
-// summary.
+// Package review renders the change screen every writing command shows
+// before it writes: the changed fields grouped album-wide or per track,
+// every track line with its rename and durations, removed tags, extra
+// sections such as overrides, and a summary.
 package review
 
 import (
@@ -16,15 +16,15 @@ import (
 const (
 	ReasonMB       = "MB"
 	ReasonOverride = "override"
+	ReasonLocal    = "local"
 	ReasonPath     = "path"
-	ReasonRemoved  = "not in library"
-	ReasonDerived  = "derived"
+	ReasonRemoved  = "removed"
 	ReasonGain     = "gain"
 	ReasonArt      = "art"
 )
 
-// LostFlag marks a removed tag the library has no value for.
-const LostFlag = "! no MusicBrainz value; lost unless kept (e)"
+// LostFlag marks a removed tag whose value nothing replaces.
+const LostFlag = "! removed with no replacement; keep it with e or --keep"
 
 // DurationGap is how far a file's duration may be from its release
 // track's before the screen highlights it.
@@ -41,11 +41,22 @@ type Album struct {
 	// From is the album directory now, To where it goes; equal when it
 	// stays.
 	From, To string
-	// Missing marks an album whose files are gone.
-	Missing bool
-	Tracks  []Track
+	// Lines follow the header: the release, the source of the plan.
+	Lines []string
+	// Errors stop the write; Warnings do not. Both show at the top.
+	Errors   []string
+	Warnings []string
+	Tracks   []Track
+	// Sections are titled blocks after the tracks, such as overrides.
+	Sections []Section
 	// Notes are extra lines, such as ReplayGain to measure.
 	Notes []string
+}
+
+// Section is a titled block of lines.
+type Section struct {
+	Title string
+	Lines []string
 }
 
 // Track is one track's changes.
@@ -81,7 +92,7 @@ func (c Change) key() string {
 
 // HasChanges reports whether applying the album changes anything.
 func (a *Album) HasChanges() bool {
-	if a.Missing || a.From != a.To || len(a.Notes) > 0 {
+	if a.From != a.To || len(a.Notes) > 0 {
 		return true
 	}
 	for _, t := range a.Tracks {
@@ -123,7 +134,7 @@ func (o Options) paint(color, s string) string {
 func Render(b *strings.Builder, a *Album, o Options) {
 	header := a.Header
 	if a.Files > 0 {
-		right := fmt.Sprintf("%d files → %d tracks", a.Files, len(a.Tracks))
+		right := plural(a.Files, "file", "files") + " → " + plural(len(a.Tracks), "track", "tracks")
 		header += strings.Repeat(" ", max(3, 78-width(header)-width(right))) + right
 	}
 	b.WriteString(header + "\n")
@@ -132,13 +143,18 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	} else {
 		fmt.Fprintf(b, "%s/\n", a.From)
 	}
+	for _, l := range a.Lines {
+		b.WriteString(l + "\n")
+	}
 	b.WriteString("\n")
-
-	if a.Missing {
-		fmt.Fprintf(b, "%s  %s/ and its %d tracks are gone; apply drops the album from the library\n\n",
-			o.paint(red, "MISSING"), a.From, len(a.Tracks))
-		fmt.Fprintf(b, "missing · %d tracks dropped\n", len(a.Tracks))
-		return
+	for _, e := range a.Errors {
+		b.WriteString(o.paint(red, "error: "+e) + "\n")
+	}
+	for _, w := range a.Warnings {
+		b.WriteString(o.paint(yellow, "warning: "+w) + "\n")
+	}
+	if len(a.Errors)+len(a.Warnings) > 0 {
+		b.WriteString("\n")
 	}
 
 	albumWide, removedWide := groups(a)
@@ -168,6 +184,13 @@ func Render(b *strings.Builder, a *Album, o Options) {
 		b.WriteString("\n")
 	}
 
+	for _, sec := range a.Sections {
+		b.WriteString(sec.Title + "\n")
+		for _, l := range sec.Lines {
+			b.WriteString("  " + l + "\n")
+		}
+		b.WriteString("\n")
+	}
 	for _, n := range a.Notes {
 		b.WriteString(n + "\n")
 	}

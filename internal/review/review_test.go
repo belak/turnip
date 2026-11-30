@@ -98,8 +98,14 @@ func TestRenderGolden(t *testing.T) {
 	}{
 		{"changes", mockup(), Options{}},
 		{"show all", mockup(), Options{All: true}},
-		{"missing", &Album{Header: "Gone · Someone · 2001", From: "Someone/Gone (2001)", To: "Someone/Gone (2001)", Missing: true,
-			Tracks: []Track{{Pos: "1"}, {Pos: "2"}}}, Options{}},
+		{"errors, warnings, and sections", &Album{
+			Header: "Gone · Someone · 2001", Files: 2, From: "Someone/Gone (2001)", To: "Someone/Gone (2001)",
+			Lines:    []string{"release  00000000-0000-4000-8000-000000000001 (refreshed from MusicBrainz)"},
+			Errors:   []string{"02.flac maps to no track on the release"},
+			Warnings: []string{"[album] genre is set on every track, so it applies to none"},
+			Tracks:   []Track{{Pos: "1", From: "01.flac", To: "01.flac"}, {Pos: "?", From: "02.flac", To: "02.flac"}},
+			Sections: []Section{{Title: "OVERRIDES", Lines: []string{"kept     composer = \"Bill Evans\" on 1"}}},
+		}, Options{}},
 		{"multi-disc, no rename", &Album{Header: "Two · Band · 2014", Files: 3, From: "Band/Two (2014)", To: "Band/Two (2014)",
 			Tracks: []Track{
 				{Pos: "1-1", From: "1.01. A.flac", To: "1.01. A.flac", Length: 61 * time.Second},

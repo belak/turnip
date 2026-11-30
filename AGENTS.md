@@ -3,21 +3,40 @@
 Turnip is a Go replacement for beets. Behavior is defined by the spec and
 nothing else:
 
-- Spec: `~/Code/ai-research/composable-music-tools/turnip-redesign-handoff-spec.md`
-- Reasoning behind each section: the `music-toolkit-*` notes beside it
+- Spec: `/Users/kaleb.elwert/Code/turnip/docs/handoff/turnip-v2-spec.md`
+  (git-ignored, so use the absolute path from a worktree)
+- Background: `docs/handoff/turnip-v2-council-memo.md`, and the older
+  `~/Code/ai-research/composable-music-tools/turnip-redesign-handoff-spec.md`
+  it replaces
 
 Read the spec before changing behavior. Turnip is not in use yet, so
-schema, config, and commands change without migrations. Record spec
+config, file formats, and commands change without migrations. Record spec
 ambiguities in `SPEC-GAPS.md` instead of inventing behavior, and do not
-edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
-(spec section 4) is post-MVP and not built.
+edit the spec or anything under `~/Code/ai-research` or `~/.dotfiles`.
+
+v2 is built in slices (spec section 9). Until the last one, the v1
+packages `catalog`, `db`, `lock`, `scan`, `mirror`, `encode`, and `mp3`
+stay in the tree, compiled and tested but unused by the CLI.
+
+Architecture (spec section 8): stages are pure functions of values
+(`inspect.Album`, `intent.Intent`, `mb.Release`, `config.Config`) that
+return a plan holding edits and the screen as data; adapters do the I/O;
+interfaces are small and defined where they are used. Every stage has
+black-box tests with goldens and an idempotence test: applying a plan and
+planning again changes nothing.
 
 ## Layout
 
 - `cmd/turnip` - entrypoint
-- `internal/cli` - ff/v4 commands, prompts, exit codes; end-to-end tests,
-  including SIGKILL crash tests that re-run the test binary as turnip,
-  and as `$EDITOR` for `edit` (`TestMain` in `helpers_test.go`)
+- `internal/cli` - ff/v4 commands, prompts, the review loop, exit codes;
+  end-to-end tests, including SIGKILL crash tests that re-run the test
+  binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
+- `internal/tag` - the tag stage: target choice, file-to-track mapping,
+  effective fields, rematches, the turnip.toml to write, and the change
+  screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
+- `internal/retag` - staged, verified selective writes to album files
+- `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
+  and art
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/glob` - `**` path globs for sidecar and mirror filters
 - `internal/meta` - field registry and per-track field values: from
@@ -27,26 +46,18 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
 - `internal/db` - migrations (`migrations/`), sqlc queries (`queries/`),
   generated code in `dbq/` (`just generate`)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
-  by audio identity, field resolution, and rendering; golden output in
-  `testdata/render.golden`
-- `internal/catalog` - loads and records albums with their cached
-  release, effective values, and overrides
-- `internal/fix` - plans and applies `fix` for one album: tags, art,
-  ReplayGain, renames, missing albums, recovery from interrupted moves
+  by audio identity, field resolution, rendering, the file and its
+  backups; golden output in `testdata/render.golden`
+- `internal/catalog` - v1: loads and records albums (removed in v2)
 - `internal/review` - the change screen: grouping, word diff, code-point
   notes, colors; golden output in `testdata/screen.golden`
-- `internal/mirror` - plans and applies `mirror NAME`: encode or copy,
+- `internal/mirror` - v1, removed in v2: plans and applies `mirror NAME`: encode or copy,
   retag, move, cover.jpg, ReplayGain on the mirror's files, and deletes of
   everything else in the root
 - `internal/encode` - the fixed probe, format gate, decode, encode stages,
   encode keys, WAV reading, and the decoded-duration check
 - `internal/mp3` - the MPEG frame hash that proves a retag kept the audio
 - `internal/helper` - helper lookup and versions
-- `internal/importer` - import discovery, release choice and track
-  mapping, cover choice, in-place records, copying through staging, and
-  applying edits and rematches (`rematch.go`)
-- `internal/editdoc` - the `edit` TOML document; golden output in
-  `testdata/doc.golden`
 - `internal/mb` - MusicBrainz client, Cover Art Archive fronts, rate
   limiter, and release JSON
 - `internal/match` - track mapping, filename hints, candidate ranking
@@ -55,11 +66,12 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
 - `internal/art` - cover choice and the art policy
 - `internal/flac`, `internal/rsgain` - helper wrappers
 - `internal/crash` - crash points for hard-kill tests
-- `internal/tags` - TagLib reader and writer
+- `internal/tags` - TagLib reader and writer, including the selective
+  `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/scan` - album directory discovery
 - `internal/inspect` - reads an album directory into an `Album`: audio
   files with tags, audio identity, durations, and pictures
-- `internal/doctor` - environment checks
+- `internal/doctor` - helper checks
 - `internal/fixture` - test FLAC and image generation
 
 ## Rules

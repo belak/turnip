@@ -1,4 +1,5 @@
-// Command turnip manages a FLAC master library and its derived MP3 tree.
+// Command turnip tags, names, and tidies FLAC albums, one album directory
+// at a time.
 package main
 
 import (

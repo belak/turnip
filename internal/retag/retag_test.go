@@ -1,0 +1,98 @@
+package retag_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/alecthomas/assert/v2"
+
+	"github.com/belak/turnip/internal/fixture"
+	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/retag"
+	"github.com/belak/turnip/internal/tags"
+)
+
+func album(t *testing.T) *inspect.Album {
+	t.Helper()
+	dir := t.TempDir()
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "One", "REPLAYGAIN_TRACK_GAIN", "-1.00 dB"), CoverWidth: 8}.Write(t, filepath.Join(dir, "01.flac"))
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "Two"), Tone: 600}.Write(t, filepath.Join(dir, "02.flac"))
+	a, err := inspect.Read(context.Background(), dir, inspect.Options{})
+	assert.NoError(t, err)
+	return a
+}
+
+func TestApply(t *testing.T) {
+	a := album(t)
+	// A crash left a staging directory behind.
+	assert.NoError(t, os.MkdirAll(filepath.Join(a.Dir, inspect.TempPrefix+"old", "x"), 0o755))
+
+	text := []retag.Edit{retag.For(a.Files[0], tags.Change{Text: map[string][]string{"TITLE": {"Uno"}}})}
+	pics := []retag.Edit{retag.For(a.Files[0], tags.Change{Pictures: true}), retag.For(a.Files[1], tags.Change{})}
+	edits, err := retag.Merge(text, pics)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(edits))
+
+	w := &retag.Writer{}
+	assert.NoError(t, w.Apply(context.Background(), a.Dir, edits))
+	assert.Equal(t, 1, w.Done, "an empty change writes nothing")
+
+	f, err := tags.Read(filepath.Join(a.Dir, "01.flac"))
+	assert.NoError(t, err)
+	assert.Equal(t, map[string][]string{"TITLE": {"Uno"}, "REPLAYGAIN_TRACK_GAIN": {"-1.00 dB"}}, f.Tags)
+	assert.Equal(t, 0, len(f.Images))
+
+	entries, err := os.ReadDir(a.Dir)
+	assert.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	assert.Equal(t, []string{"01.flac", "02.flac"}, names, "staging is cleaned up")
+}
+
+func TestApplyRefusesChangedFile(t *testing.T) {
+	a := album(t)
+	later := time.Now().Add(time.Hour)
+	assert.NoError(t, os.Chtimes(a.Path(a.Files[1]), later, later))
+
+	w := &retag.Writer{}
+	err := w.Apply(context.Background(), a.Dir, []retag.Edit{
+		retag.For(a.Files[1], tags.Change{Text: map[string][]string{"TITLE": {"Dos"}}}),
+	})
+	assert.True(t, errors.Is(err, retag.ErrChanged), "%v", err)
+	f, err := tags.Read(a.Path(a.Files[1]))
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"Two"}, f.Tags["TITLE"])
+}
+
+func TestApplyRefusesOtherAudio(t *testing.T) {
+	a := album(t)
+	e := retag.For(a.Files[0], tags.Change{Text: map[string][]string{"TITLE": {"x"}}})
+	e.AudioID = a.Files[1].AudioID
+	w := &retag.Writer{}
+	err := w.Apply(context.Background(), a.Dir, []retag.Edit{e})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "verification")
+}
+
+func TestMergeConflict(t *testing.T) {
+	a := album(t)
+	one := []retag.Edit{retag.For(a.Files[0], tags.Change{Text: map[string][]string{}})}
+	_, err := retag.Merge(one, one)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "01.flac")
+}
+
+func TestApplyInterrupted(t *testing.T) {
+	a := album(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	w := &retag.Writer{}
+	err := w.Apply(ctx, a.Dir, []retag.Edit{retag.For(a.Files[0], tags.Change{Pictures: true})})
+	assert.True(t, errors.Is(err, retag.ErrInterrupted))
+}

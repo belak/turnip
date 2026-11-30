@@ -15,12 +15,13 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
+	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/catalog"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/db/dbq"
 	"github.com/belak/turnip/internal/encode"
-	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/glob"
@@ -312,7 +313,7 @@ func (pl *Planner) planArt(p *AlbumPlan) error {
 	if !pl.Mirror.Cover && !pl.Mirror.Embed {
 		return nil
 	}
-	data, err := fix.CoverFile(pl.Master, p.Album.Path)
+	data, err := coverFile(pl.Master, p.Album.Path)
 	if err != nil || data == nil {
 		return err
 	}
@@ -653,4 +654,38 @@ func dirOf(rel string) string {
 		return ""
 	}
 	return d
+}
+
+// coverFile reads an album's cover file: the largest image named cover
+// with an image extension, or nil when there is none.
+func coverFile(root fsafe.Root, dir string) ([]byte, error) {
+	abs, err := root.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(abs)
+	if err != nil {
+		return nil, err
+	}
+	var best []byte
+	bestPixels := 0
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || !art.IsImageName(name) ||
+			!strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), art.CoverStem) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(abs, name))
+		if err != nil {
+			return nil, err
+		}
+		info, err := art.Inspect(data)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if px := info.Width * info.Height; px > bestPixels {
+			best, bestPixels = data, px
+		}
+	}
+	return best, nil
 }

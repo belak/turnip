@@ -12,6 +12,8 @@ const (
 	ContentRenamed = "content-renamed"
 	// PathRenamed follows moving a master album directory or file.
 	PathRenamed = "path-renamed"
+	// IntentWritten follows renaming a new turnip.toml into place.
+	IntentWritten = "intent-written"
 	// EditorClosed follows the editor exiting during an edit.
 	EditorClosed = "editor-closed"
 	// ImportStaged follows building a copying import's album in staging,

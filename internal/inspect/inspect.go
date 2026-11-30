@@ -43,6 +43,10 @@ type File struct {
 	// of the first front cover, or nil.
 	Images []tags.Image
 	Front  []byte
+	// Size and ModTime (in nanoseconds) are the file's stat when read, to
+	// refuse a write to a file that changed since.
+	Size    int64
+	ModTime int64
 }
 
 // Path returns the full path of a file in the album.
@@ -53,6 +57,11 @@ type Options struct {
 	// FLAC decodes files whose STREAMINFO has no MD5.
 	FLAC flac.Helper
 }
+
+// TempPrefix starts the names of the directories turnip stages writes in,
+// inside the album directory. Read skips them; the next write removes
+// any left by a crash.
+const TempPrefix = ".turnip-tmp-"
 
 // IsAudio reports whether a file name is an audio file turnip manages.
 func IsAudio(name string) bool {
@@ -100,7 +109,16 @@ func Read(ctx context.Context, dir string, opts Options) (*Album, error) {
 		if err != nil {
 			return err
 		}
-		if path == dir || d.IsDir() {
+		if path == dir {
+			return nil
+		}
+		if strings.HasPrefix(d.Name(), TempPrefix) && filepath.Dir(path) == dir {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
 			return nil
 		}
 		rel, err := filepath.Rel(dir, path)
@@ -146,6 +164,11 @@ func Read(ctx context.Context, dir string, opts Options) (*Album, error) {
 
 func readFile(ctx context.Context, a *Album, f *File, opts Options) error {
 	path := a.Path(*f)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	f.Size, f.ModTime = info.Size(), info.ModTime().UnixNano()
 	tf, err := tags.Read(path)
 	if err != nil {
 		return err

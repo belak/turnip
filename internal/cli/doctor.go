@@ -9,7 +9,6 @@ import (
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/doctor"
-	"github.com/belak/turnip/internal/lock"
 )
 
 func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
@@ -17,12 +16,9 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "doctor",
 		Usage:     "turnip doctor",
-		ShortHelp: "check helpers, roots, mounts, the lock, and the database",
-		LongHelp: "Checks that flac, lame, and rsgain are on PATH and reports their\n" +
-			"versions; that every configured root exists and no two overlap; NFS\n" +
-			"attribute-cache options; who holds the writer lock; and the\n" +
-			"database's integrity and schema. Failed root checks are reported\n" +
-			"rather than refusing to run.",
+		ShortHelp: "check the config and the helpers turnip runs",
+		LongHelp: "Checks that the config loads, and that flac and rsgain (as\n" +
+			"[helpers] names them) run, and reports their versions.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {
@@ -34,28 +30,15 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 }
 
 func (a *app) doctor(ctx context.Context) error {
-	cfg, cfgPath, err := a.loadConfig(false)
+	cfg, path, err := a.loadConfig()
 	if err != nil {
 		return err
 	}
-
-	checks := []doctor.Check{{Kind: "config", Name: cfgPath, Detail: "valid"}}
-	checks = append(checks, doctor.Roots(cfg.Roots())...)
-	for _, r := range cfg.Roots() {
-		if c, ok := doctor.NFS(r); ok {
-			checks = append(checks, c)
-		}
+	checks := []doctor.Check{
+		{Kind: "config", Name: path, Detail: "valid"},
+		doctor.Helper(ctx, "flac", cfg.Helpers.FLAC),
+		doctor.Helper(ctx, "rsgain", cfg.Helpers.RSGain),
 	}
-	for _, name := range doctor.Helpers {
-		checks = append(checks, doctor.Helper(ctx, name))
-	}
-	dbPath, err := a.resolveDBPath()
-	if err != nil {
-		checks = append(checks, doctor.Check{Kind: "database", Status: doctor.Fail, Detail: err.Error()})
-	} else {
-		checks = append(checks, doctor.Database(ctx, dbPath), doctor.Schema(ctx, dbPath), doctor.Lock(lock.Path(dbPath)))
-	}
-
 	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	failed := 0
 	for _, c := range checks {
@@ -67,10 +50,8 @@ func (a *app) doctor(ctx context.Context) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
-
 	if failed > 0 {
-		fmt.Fprintf(a.stderr, "turnip: %d checks failed\n", failed)
-		return failureErr(errPartial)
+		return failureErr(fmt.Errorf("%s failed", plural(failed, "check", "checks")))
 	}
 	return nil
 }

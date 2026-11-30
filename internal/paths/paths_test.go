@@ -78,6 +78,9 @@ func goldenCases() []goldenCase {
 			"1.1 Song // Someone")},
 		{name: "missing year", album: album("Artist", "Undated", "", "1.1 Song")},
 		{name: "unknown artist and album", album: album("", "", "", "1.1 Song")},
+		{name: "non-album bucket without numbers or year", album: album("OVERWERK", "[Non-Album Tracks]", "",
+			"0.0 Into the AM Weekend Mix", "0.0 Daybreak")},
+		{name: "single named after its title", album: album("OVERWERK", "Daybreak", "2016", "0.0 Daybreak")},
 	}
 
 	// Every replace rule, ported and built in.

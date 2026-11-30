@@ -3,8 +3,10 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,8 +15,9 @@ import (
 	"github.com/belak/turnip/internal/mb"
 )
 
-// mbServer is a local MusicBrainz web service answering release lookups in
-// the service's JSON format, plus Cover Art Archive front covers.
+// mbServer is a local MusicBrainz web service answering release lookups and
+// searches in the service's JSON format, plus Cover Art Archive front
+// covers.
 type mbServer struct {
 	mu       sync.Mutex
 	releases map[string]*mb.Release
@@ -53,6 +56,19 @@ func (s *mbServer) serve(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if r.URL.Path == "/ws/2/release" && r.URL.Query().Get("fmt") == "json" {
+		s.hits = append(s.hits, "search "+r.URL.Query().Get("query"))
+		var out struct {
+			Releases []mb.Release `json:"releases"`
+		}
+		for _, id := range slices.Sorted(maps.Keys(s.releases)) {
+			rel := *s.releases[id]
+			rel.TrackCount, rel.Media, rel.Score = rel.TotalTracks(), nil, 100
+			out.Releases = append(out.Releases, rel)
+		}
+		_ = json.NewEncoder(w).Encode(out)
+		return
+	}
 	id, ok := strings.CutPrefix(r.URL.Path, "/ws/2/release/")
 	if !ok || r.URL.Query().Get("fmt") != "json" {
 		http.NotFound(w, r)
@@ -72,12 +88,6 @@ func (s *mbServer) add(r *mb.Release) *mb.Release {
 	defer s.mu.Unlock()
 	s.releases[r.ID] = r
 	return r
-}
-
-func (s *mbServer) cover(id string, data []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.covers[id] = data
 }
 
 func (s *mbServer) requests() []string {

@@ -28,7 +28,7 @@ test: generate
 # Rewrite golden files from the current output; review the diff
 [group('check')]
 golden:
-    CGO_ENABLED=0 go test ./internal/paths ./internal/intent -run Golden -update
+    CGO_ENABLED=0 go test ./internal/paths ./internal/intent ./internal/review ./internal/tag -update
 
 # Run linting checks
 [group('check')]

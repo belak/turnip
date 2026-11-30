@@ -117,6 +117,18 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 	return in, nil
 }
 
+// ReleaseOf reads only the mb_release of a turnip.toml, reporting false
+// when the text does not decode or has none.
+func ReleaseOf(data []byte) (string, bool) {
+	var raw struct {
+		Release *string `toml:"mb_release"`
+	}
+	if err := toml.Unmarshal(data, &raw); err != nil || raw.Release == nil {
+		return "", false
+	}
+	return *raw.Release, true
+}
+
 type parser struct {
 	allowed  map[string]bool
 	problems []string

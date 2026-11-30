@@ -99,6 +99,7 @@ var registry = []Field{
 
 var (
 	byName   = map[string]Field{}
+	byTag    = map[string]Field{}
 	keptTags = map[string]bool{}
 )
 
@@ -107,8 +108,15 @@ func init() {
 		byName[f.Name] = f
 		for _, tag := range f.Tags {
 			keptTags[tag] = true
+			byTag[tag] = f
 		}
 	}
+}
+
+// ForTag returns the field a file tag belongs to.
+func ForTag(tag string) (Field, bool) {
+	f, ok := byTag[tag]
+	return f, ok
 }
 
 // Fields returns the registry in display order.

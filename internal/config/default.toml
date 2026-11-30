@@ -1,38 +1,23 @@
 # Built-in defaults, ported from the beets config. A user config is decoded
 # on top of this file: any key it sets replaces the default, and a list it
 # sets replaces the whole default list. Regular expressions use Go syntax.
-schema = 1
+# tags.fields defaults to every field tag can write, in registry order.
 
-[library]
-# Required; no default.
-master = ""
-
-[match]
-media = ["CD", "Digital Media|File", "Vinyl"]
-countries = ["US", "GB|UK", "Europe"]
-
-# Cached releases never expire; fix --refresh skips releases fetched more
-# recently than refresh_after ("90d", "36h").
-[musicbrainz]
-refresh_after = "90d"
-
-[analysis]
-replaygain = true
-
-# <album artist>/<album> (<year>)/[<disc>.]<track>. <title>[ (<track artist>)]
+# <album artist>/<album>[ (<year>)]/[[<disc>.]<track>. ]<title>[ (<track artist>)]
 #
-# year and track are zero-padded like beets' PaddedInt fields.
+# year and track are zero-padded like beets' PaddedInt fields. root is
+# where rename, fix, and import put albums; ~ expands. It has no default.
 [paths]
+root = ""
 album = [
   'albumartist != "" ? albumartist : "Unknown Artist"',
-  '(album != "" ? album : "Unknown Album") + " (" + pad(year, 4) + ")"',
-  '''(discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " + title +
+  '(album != "" ? album : "Unknown Album") + (year > 0 ? " (" + pad(year, 4) + ")" : "")',
+  '''(number > 0 ? (discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " : "") + title +
      (compilation ? " (" + artist + ")" : "")''',
 ]
 
 # ascii transliterates each path component to ASCII before the replacements
-# run (é becomes e, 你好 becomes Ni Hao). Tags keep the real text. It applies
-# to the master and every mirror.
+# run (é becomes e, 你好 becomes Ni Hao). Tags keep the real text.
 ascii = false
 
 # Ordered replacements, applied to each path component. These are the beets
@@ -114,17 +99,26 @@ with = ""
 pattern = '^-'
 with = "_"
 
-# The master cover file keeps the original image; embed_max bounds the
-# copy embedded in master tracks.
+# The cover file keeps the original image; embed_max bounds the copy
+# embedded in tracks.
 [art]
 embed_max = 1024
 jpeg_quality = 90
 # Matched against the whole file stem, case-insensitively.
 cover_names = ["cover", "front", "art", "album", "folder"]
 
-# Non-audio files that travel with an album, by glob over paths relative to
-# the album directory. A pattern without a slash matches the file name.
+[musicbrainz]
+# Named in the User-Agent, as MusicBrainz asks.
+contact = "https://forgejo.elwert.cloud/belak/turnip"
+
+# Looked up on PATH unless a path is given.
+[helpers]
+flac = "flac"
+rsgain = "rsgain"
+
+# Non-audio files import copies, by glob over paths relative to the album
+# directory. A pattern without a slash matches the file name. turnip.toml
+# and the cover file always travel.
 [sidecars]
-enable = true
 include = ["**"]
 exclude = ["*.m3u", "*.m3u8"]

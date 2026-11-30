@@ -1,0 +1,151 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/belak/turnip/internal/crash"
+	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/review"
+)
+
+// reviewLoop shows a change screen and asks until it is applied or quit.
+// replan takes the text saved in the editor; an *intent.Error from it
+// reopens the editor with the problems on top.
+type reviewLoop struct {
+	screen    func() *review.Album
+	changes   func() bool
+	hasErrors func() bool
+	proposed  func() []byte
+	replan    func(ctx context.Context, text []byte) error
+	apply     func(ctx context.Context) error
+	// editFile is the editor's file, kept when the user quits.
+	editFile string
+}
+
+// show prints the screen, with every field when all is set.
+func (a *app) show(s *review.Album, all bool) {
+	var b strings.Builder
+	review.Render(&b, s, review.Options{All: all, Color: a.color})
+	fmt.Fprint(a.stdout, b.String())
+}
+
+// run drives the loop: -n shows and stops, without a terminal nothing is
+// applied, and on one the user picks apply, edit, quit, or show all.
+func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
+	defer func() {
+		if l.editFile != "" && ctx.Err() == nil {
+			_ = os.Remove(l.editFile)
+		}
+	}()
+	all := false
+	for {
+		a.show(l.screen(), all)
+		switch {
+		case l.hasErrors() && (dryRun || !a.tty):
+			return errShown
+		case dryRun && l.changes():
+			return errPending
+		case dryRun:
+			return nil
+		case !a.tty:
+			return failureErr(errors.New("approving a change needs a terminal; use -n to preview"))
+		}
+		choices := []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}, {"v", "show all"}}
+		if l.hasErrors() {
+			choices = choices[1:]
+		}
+		switch a.ask(choices) {
+		case "a":
+			if err := l.apply(ctx); err != nil {
+				return failureErr(err)
+			}
+			return nil
+		case "e":
+			changed, err := a.edit(ctx, l)
+			if err != nil {
+				return err
+			}
+			if !changed {
+				fmt.Fprintln(a.stderr, "no changes")
+			}
+		case "v":
+			all = !all
+		default:
+			if l.editFile != "" {
+				fmt.Fprintf(a.stderr, "nothing written; your edits are in %s\n", l.editFile)
+				l.editFile = ""
+				return nil
+			}
+			fmt.Fprintln(a.stderr, "nothing written")
+			return nil
+		}
+	}
+}
+
+// edit opens the proposed turnip.toml in $EDITOR and re-plans from what
+// is saved, reopening the editor on errors. It reports false when the
+// text came back unchanged.
+func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
+	if l.editFile == "" {
+		f, err := os.CreateTemp("", "turnip-*.toml")
+		if err != nil {
+			return false, err
+		}
+		l.editFile = f.Name()
+		_ = f.Close()
+	}
+	orig := l.proposed()
+	text := orig
+	for {
+		out, err := a.runEditor(ctx, l.editFile, text)
+		if err != nil {
+			return false, err
+		}
+		crash.Point(crash.EditorClosed)
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		out = intent.StripErrors(out)
+		if string(out) == string(intent.StripErrors(orig)) {
+			return false, nil
+		}
+		err = l.replan(ctx, out)
+		if ie, ok := errors.AsType[*intent.Error](err); ok {
+			for _, p := range ie.Problems {
+				a.warn("%s", p)
+			}
+			text = intent.WithErrors(out, ie.Problems)
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+}
+
+// runEditor writes text to file, runs $EDITOR on it, and reads it back.
+func (a *app) runEditor(ctx context.Context, file string, text []byte) ([]byte, error) {
+	if err := os.WriteFile(file, text, 0o600); err != nil {
+		return nil, err
+	}
+	editor := os.Getenv("EDITOR")
+	if editor == "" {
+		editor = "vi"
+	}
+	// Not tied to ctx: an editor is left to exit on its own.
+	cmd := exec.Command("sh", "-c", editor+` "$@"`, editor, file)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = a.editorIn, a.editorOut, a.stderr
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return text, nil
+		}
+		return nil, fmt.Errorf("editor %s: %w; nothing changed", editor, err)
+	}
+	return os.ReadFile(file)
+}

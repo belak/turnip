@@ -15,11 +15,16 @@ Various Artists/Swing Sampler (2015)/03. Blues (Count Basie).flac
 == compilation flag without Various Artists
 Bob's Label/Label Sampler (2010)/01. One (Greg Ruby Quartet).flac
 == Various Artists without MusicBrainz
-Various Artists/Tagged Only (0000)/01. Song (Someone).flac
+Various Artists/Tagged Only/01. Song (Someone).flac
 == missing year
-Artist/Undated (0000)/01. Song.flac
+Artist/Undated/01. Song.flac
 == unknown artist and album
-Unknown Artist/Unknown Album (0000)/01. Song.flac
+Unknown Artist/Unknown Album/01. Song.flac
+== non-album bucket without numbers or year
+OVERWERK/[Non-Album Tracks]/Into the AM Weekend Mix.flac
+OVERWERK/[Non-Album Tracks]/Daybreak.flac
+== single named after its title
+OVERWERK/Daybreak (2016)/Daybreak.flac
 == replace: "Don’t ‘Quote’ Me"
 Don't 'Quote' Me/Don't 'Quote' Me (2020)/01. Don't 'Quote' Me.flac
 == replace: "Say “Hello”"

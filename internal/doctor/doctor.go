@@ -1,29 +1,13 @@
-// Package doctor checks Turnip's environment: helpers, roots, and the
-// database. Every check is read-only.
+// Package doctor checks Turnip's environment: the helpers it runs. Every
+// check is read-only.
 package doctor
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
-	"io/fs"
-	"net/url"
-	"os"
-	"path/filepath"
-	"strings"
-	"syscall"
 
-	_ "github.com/ncruces/go-sqlite3/driver" // registers the sqlite3 driver
-
-	"github.com/belak/turnip/internal/config"
-	"github.com/belak/turnip/internal/db"
 	"github.com/belak/turnip/internal/helper"
-	"github.com/belak/turnip/internal/lock"
 )
-
-// Helpers are the executables Turnip runs, in check order.
-var Helpers = []string{"flac", "lame", "rsgain"}
 
 // Status is a check outcome.
 type Status uint8
@@ -54,14 +38,14 @@ type Check struct {
 	Detail string
 }
 
-// Helper finds a helper on PATH and reads its version.
-func Helper(ctx context.Context, name string) Check {
+// Helper finds a helper, a name on PATH or a path, and reads its version.
+func Helper(ctx context.Context, name, bin string) Check {
 	c := Check{Kind: "helper", Name: name}
-	path, version, err := helper.Version(ctx, name)
+	path, version, err := helper.Version(ctx, bin)
 	switch {
 	case path == "":
 		c.Status = Fail
-		c.Detail = "not found on PATH"
+		c.Detail = bin + " not found"
 	case err != nil:
 		c.Status = Fail
 		c.Detail = err.Error()
@@ -69,172 +53,4 @@ func Helper(ctx context.Context, name string) Check {
 		c.Detail = fmt.Sprintf("%s %s", version, path)
 	}
 	return c
-}
-
-// Roots checks that each root is absolute, exists, is a directory, and
-// does not overlap another, and notes whether it is a mount point, which
-// is informational only.
-func Roots(roots []config.Root) []Check {
-	failed := map[string][]error{}
-	for _, err := range config.CheckRoots(roots) {
-		failed[err.Key] = append(failed[err.Key], err.Err)
-	}
-
-	var checks []Check
-	for _, r := range roots {
-		c := Check{Kind: "root", Name: r.Key}
-		if errs := failed[r.Key]; len(errs) > 0 {
-			c.Status = Fail
-			c.Detail = errors.Join(errs...).Error()
-			checks = append(checks, c)
-			continue
-		}
-		mount, err := isMountPoint(r.Path)
-		switch {
-		case err != nil:
-			c.Detail = fmt.Sprintf("%s (mount point unknown: %v)", r.Path, err)
-		case mount:
-			c.Detail = r.Path + " (mount point)"
-		default:
-			c.Detail = r.Path + " (not a mount point)"
-		}
-		checks = append(checks, c)
-	}
-	return checks
-}
-
-// isMountPoint reports whether dir is on a different device from its
-// parent.
-func isMountPoint(dir string) (bool, error) {
-	info, err := os.Stat(dir)
-	if err != nil {
-		return false, err
-	}
-	parent, err := os.Stat(filepath.Dir(dir))
-	if err != nil {
-		return false, err
-	}
-	a, ok1 := info.Sys().(*syscall.Stat_t)
-	b, ok2 := parent.Sys().(*syscall.Stat_t)
-	if !ok1 || !ok2 {
-		return false, errors.New("no device information")
-	}
-	return a.Dev != b.Dev, nil
-}
-
-// Database checks the library database file's integrity, opened read-only. A
-// missing database is not a failure; nothing has created it yet.
-func Database(ctx context.Context, path string) Check {
-	c := Check{Kind: "database", Name: path}
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		c.Status = Info
-		c.Detail = "not created yet"
-		return c
-	} else if err != nil {
-		c.Status = Fail
-		c.Detail = err.Error()
-		return c
-	}
-
-	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}).String()
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		c.Status = Fail
-		c.Detail = err.Error()
-		return c
-	}
-	defer db.Close()
-
-	var result string
-	if err := db.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&result); err != nil {
-		c.Status = Fail
-		c.Detail = fmt.Sprintf("integrity check: %v", err)
-		return c
-	}
-	if result != "ok" {
-		c.Status = Fail
-		c.Detail = "integrity check: " + result
-		return c
-	}
-	c.Detail = "integrity ok"
-	return c
-}
-
-// Lock reports who holds the writer lock.
-func Lock(path string) Check {
-	c := Check{Kind: "lock", Name: path}
-	pid, err := lock.Holder(path)
-	switch {
-	case err != nil:
-		c.Status, c.Detail = Fail, err.Error()
-	case pid != 0:
-		c.Status, c.Detail = Info, fmt.Sprintf("held by pid %d", pid)
-	default:
-		c.Detail = "free"
-	}
-	return c
-}
-
-// Schema reports pending migrations of an existing database.
-func Schema(ctx context.Context, path string) Check {
-	c := Check{Kind: "schema", Name: path}
-	if _, err := os.Stat(path); err != nil {
-		c.Status, c.Detail = Info, "no database"
-		return c
-	}
-	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}).String()
-	sqlDB, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		c.Status, c.Detail = Fail, err.Error()
-		return c
-	}
-	defer sqlDB.Close()
-	pending, err := db.Pending(ctx, sqlDB)
-	switch {
-	case err != nil:
-		c.Status, c.Detail = Info, "migrations not readable: "+err.Error()
-	case len(pending) > 0:
-		c.Status, c.Detail = Info, fmt.Sprintf("%d migration(s) pending; the next writer applies them", len(pending))
-	default:
-		c.Detail = "up to date"
-	}
-	return c
-}
-
-// NFS reports the attribute-cache mount options of an NFS root, which
-// decide how quickly outside changes show up in stat. Linux only.
-func NFS(r config.Root) (Check, bool) {
-	data, err := os.ReadFile("/proc/self/mounts")
-	if err != nil {
-		return Check{}, false
-	}
-	real, err := filepath.EvalSymlinks(r.Path)
-	if err != nil {
-		return Check{}, false
-	}
-	best, fstype, opts := "", "", ""
-	for _, line := range strings.Split(string(data), "\n") {
-		f := strings.Fields(line)
-		if len(f) < 4 {
-			continue
-		}
-		mnt := strings.ReplaceAll(f[1], `\040`, " ")
-		if (real == mnt || strings.HasPrefix(real, strings.TrimSuffix(mnt, "/")+"/")) && len(mnt) > len(best) {
-			best, fstype, opts = mnt, f[2], f[3]
-		}
-	}
-	if !strings.HasPrefix(fstype, "nfs") {
-		return Check{}, false
-	}
-	var ac []string
-	for _, o := range strings.Split(opts, ",") {
-		if strings.HasPrefix(o, "ac") || o == "noac" || strings.HasPrefix(o, "lookupcache") {
-			ac = append(ac, o)
-		}
-	}
-	detail := fmt.Sprintf("%s on %s; attribute cache: default (changes can take up to 60s to show)", fstype, best)
-	if len(ac) > 0 {
-		detail = fmt.Sprintf("%s on %s; attribute cache: %s", fstype, best, strings.Join(ac, ","))
-	}
-	return Check{Kind: "nfs", Name: r.Key, Status: Info, Detail: detail}, true
 }

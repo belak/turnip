@@ -1,0 +1,201 @@
+// Package retag applies selective writes to an album's audio files. Each
+// file is copied to a staging directory inside the album directory,
+// written, verified, and renamed over the original, so a crash leaves
+// either the old file or the new one.
+package retag
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/belak/turnip/internal/crash"
+	"github.com/belak/turnip/internal/flac"
+	"github.com/belak/turnip/internal/fsafe"
+	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/tags"
+)
+
+// ErrInterrupted reports that the context was cancelled between files.
+// The files written so far are complete; the next run finishes the rest.
+var ErrInterrupted = errors.New("interrupted")
+
+// ErrChanged refuses a file that changed after it was read for the plan.
+var ErrChanged = errors.New("changed since it was read; run the command again to review it")
+
+// Edit is one file's write.
+type Edit struct {
+	// Name is the file name in the album directory.
+	Name string
+	// AudioID is the file's audio identity, which the written copy must
+	// keep.
+	AudioID string
+	// Size and ModTime are the file's stat when read; a file that differs
+	// is refused.
+	Size    int64
+	ModTime int64
+	Change  tags.Change
+}
+
+// For returns an edit of an album file with its identity and stat filled
+// in.
+func For(f inspect.File, c tags.Change) Edit {
+	return Edit{Name: f.Name, AudioID: f.AudioID, Size: f.Size, ModTime: f.ModTime, Change: c}
+}
+
+// Merge combines edit sets into one write per file, in the order files
+// first appear. Two sets writing the same family of one file is an error.
+func Merge(sets ...[]Edit) ([]Edit, error) {
+	var out []Edit
+	at := map[string]int{}
+	for _, set := range sets {
+		for _, e := range set {
+			i, ok := at[e.Name]
+			if !ok {
+				at[e.Name] = len(out)
+				out = append(out, e)
+				continue
+			}
+			c, err := tags.Merge(out[i].Change, e.Change)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", e.Name, err)
+			}
+			out[i].Change = c
+		}
+	}
+	return out, nil
+}
+
+// Writer applies edits.
+type Writer struct {
+	FLAC flac.Helper
+	// Done counts the files written.
+	Done int
+}
+
+// Apply writes each edit to its file in dir. Cancelling ctx stops before
+// the next file; the one in flight finishes.
+func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
+	if err := ClearStaging(dir); err != nil {
+		return err
+	}
+	var todo []Edit
+	for _, e := range edits {
+		if !e.Change.Empty() {
+			todo = append(todo, e)
+		}
+	}
+	if len(todo) == 0 {
+		return nil
+	}
+	stage, err := newStage(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(stage) }()
+
+	work := context.WithoutCancel(ctx)
+	for _, e := range todo {
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
+		if err := w.write(work, dir, stage, e); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Join(dir, e.Name), err)
+		}
+		w.Done++
+	}
+	return nil
+}
+
+// ClearStaging removes staging directories a crash left in dir.
+func ClearStaging(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), inspect.TempPrefix) {
+			if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+				return fmt.Errorf("remove leftover staging: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+func newStage(dir string) (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	stage := filepath.Join(dir, inspect.TempPrefix+hex.EncodeToString(b[:]))
+	if err := os.Mkdir(stage, 0o755); err != nil {
+		return "", fmt.Errorf("create staging: %w", err)
+	}
+	return stage, nil
+}
+
+func (w *Writer) write(ctx context.Context, dir, stage string, e Edit) error {
+	path := filepath.Join(dir, e.Name)
+	if err := unchanged(path, e); err != nil {
+		return err
+	}
+	before, err := tags.Read(path)
+	if err != nil {
+		return err
+	}
+	staged := filepath.Join(stage, e.Name)
+	if err := fsafe.Copy(path, staged); err != nil {
+		return err
+	}
+	crash.Point(crash.Staged)
+	if err := tags.Update(staged, e.Change); err != nil {
+		return err
+	}
+	if err := w.FLAC.Verify(ctx, staged, e.AudioID); err != nil {
+		return fmt.Errorf("staged file failed verification: %w", err)
+	}
+	after, err := tags.Read(staged)
+	if err != nil {
+		return err
+	}
+	if !tags.SameTags(after.Tags, e.Change.Apply(before.Tags)) || !samePictures(before, after, e.Change) {
+		return errors.New("staged file failed verification: tags or pictures read back differ")
+	}
+	if err := unchanged(path, e); err != nil {
+		return err
+	}
+	if err := os.Rename(staged, path); err != nil {
+		return fmt.Errorf("publish: %w", err)
+	}
+	crash.Point(crash.ContentRenamed)
+	return nil
+}
+
+func samePictures(before, after *tags.File, c tags.Change) bool {
+	if !c.Pictures {
+		return slices.Equal(before.Images, after.Images) && bytes.Equal(before.Front, after.Front)
+	}
+	if c.Front == nil {
+		return len(after.Images) == 0
+	}
+	return len(after.Images) == 1 && after.Images[0].Type == tags.FrontCoverType && bytes.Equal(after.Front, c.Front.Data)
+}
+
+func unchanged(path string, e Edit) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() != e.Size || info.ModTime().UnixNano() != e.ModTime {
+		return ErrChanged
+	}
+	return nil
+}

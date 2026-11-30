@@ -41,6 +41,62 @@ no tag of their own and cannot be listed.
 album's file. Turnip writes a three-line header like the released one,
 saying that every value is written and a deleted line clears its tag.
 
+**`paths.root` has no default** (2.4, 6). Section 6 lists `root =
+"~/music"` among values that all have defaults, but 2.4 says `--root` or
+`paths.root` is required and `rename` errors without either. The default
+is empty, so nothing moves to a guessed root.
+
+**Staging for retags** (2.1). "Staged and verified as today" stages under
+the root, which `tag` does not need. Each file is copied into a
+`.turnip-tmp-<random>` directory inside the album directory (same
+filesystem), written, verified with `flac -t`, its audio identity, and a
+read-back, then renamed over the original. `inspect` skips such entries,
+and the next write in the album removes any a crash left. `turnip.toml` is
+written the same way.
+
+**When a refresh rewrites `turnip.toml`** (2.1, 3.3). A refresh (asked for,
+or a cache miss for an album that names its release) rewrites the file only
+when an existing commented line would change. Commented lines the user
+deleted do not count, so a sparse file stays sparse and an unchanged
+release reports "up to date".
+
+**Seeding a new local track is a rewrite** (3.2, 3.3). 3.3's list of
+rewrite events omits it, but a local album's file holds every value, so the
+new track's table is written. Seeded values equal to `[album]` are left
+out of the track table.
+
+**What a backup guards** (3.3). "A rewrite that changes more than the
+commented lines" is read as: anything besides turnip's header, the
+commented base lines, the `# MB:` notes, and the file names after table
+headings differs, including the user's own comments.
+
+**Caching without a write** (2.1). "The new release is cached only on
+approval." When a fetched release changes nothing in the album there is
+nothing to approve; it is cached anyway, except under `-n`, so the next
+run does not fetch again.
+
+**Two files claiming one release track** (2.1). This is an error naming
+both, as the spec says, even when the matcher could place the second file
+by its number.
+
+**The release prompt** (2.1). "Search again (prefilled)" on a line-based
+terminal asks for the album and the artist in turn, showing the current
+value in brackets; an empty answer keeps it. Candidates with the album's
+track count are looked up in full (one request a second) to check
+durations; the others show their track count instead.
+
+**Editing `mb_release` inside `e`** (2.1). The saved text is planned as a
+rematch from the release the edited text was proposed for, so overrides
+are re-evaluated exactly as with `--release`.
+
+**Quitting and terminals** (2.1, 5). `q` exits 0 with nothing written.
+Without a terminal and without `-n`, a plan with changes exits 1 ("needs a
+terminal").
+
+**`disc_tracks` without a number** (3.4). The derived `TRACKTOTAL` is
+written only for tracks with a number, so a non-album bucket's files carry
+none.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which
