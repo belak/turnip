@@ -76,10 +76,28 @@ var zeroMD5 = strings.Repeat("0", 32)
 // IsZero reports whether a hex MD5 is all zeros.
 func IsZero(md5 string) bool { return md5 == zeroMD5 }
 
-// DecodedMD5 decodes the file with flac and returns the MD5 of its PCM, in
-// the same form STREAMINFO uses: little-endian signed samples, interleaved.
+// Helper runs the flac helper. Its zero value runs flac from PATH.
+type Helper struct {
+	// Path is the flac binary: a name looked up on PATH, or a path.
+	Path string
+}
+
+func (h Helper) bin() string {
+	if h.Path == "" {
+		return "flac"
+	}
+	return h.Path
+}
+
+// DecodedMD5 decodes the file with flac from PATH; see Helper.DecodedMD5.
 func DecodedMD5(ctx context.Context, path string) (string, error) {
-	cmd := exec.CommandContext(ctx, "flac", "--decode", "--stdout", "--silent",
+	return Helper{}.DecodedMD5(ctx, path)
+}
+
+// DecodedMD5 decodes the file and returns the MD5 of its PCM, in the same
+// form STREAMINFO uses: little-endian signed samples, interleaved.
+func (h Helper) DecodedMD5(ctx context.Context, path string) (string, error) {
+	cmd := exec.CommandContext(ctx, h.bin(), "--decode", "--stdout", "--silent",
 		"--force-raw-format", "--endian=little", "--sign=signed", "--", path)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -90,20 +108,28 @@ func DecodedMD5(ctx context.Context, path string) (string, error) {
 	if err := cmd.Start(); err != nil {
 		return "", fmt.Errorf("run flac: %w", err)
 	}
-	h := md5.New()
-	_, copyErr := io.Copy(h, out)
+	h5 := md5.New()
+	_, copyErr := io.Copy(h5, out)
 	if err := cmd.Wait(); err != nil {
 		return "", fmt.Errorf("flac --decode %s: %w: %s", path, err, trim(stderr.String()))
 	}
 	if copyErr != nil {
 		return "", fmt.Errorf("flac --decode %s: %w", path, copyErr)
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h5.Sum(nil)), nil
 }
 
-// AudioIdentity returns the file's STREAMINFO MD5, or its decoded-audio MD5
-// when STREAMINFO has none.
+// AudioIdentity returns the audio identity using flac from PATH; see
+// Helper.AudioIdentity.
 func AudioIdentity(ctx context.Context, path string) (string, error) {
+	return Helper{}.AudioIdentity(ctx, path)
+}
+
+// AudioIdentity returns the file's audio identity: its STREAMINFO MD5 as
+// hex, or its decoded-audio MD5 when STREAMINFO has none. It is the same
+// for a file that is renamed, retagged, re-padded, or re-encoded
+// losslessly, and changes only when the decoded samples do.
+func (h Helper) AudioIdentity(ctx context.Context, path string) (string, error) {
 	sum, err := StreamMD5(path)
 	if err != nil {
 		return "", err
@@ -111,13 +137,16 @@ func AudioIdentity(ctx context.Context, path string) (string, error) {
 	if !IsZero(sum) {
 		return sum, nil
 	}
-	return DecodedMD5(ctx, path)
+	return h.DecodedMD5(ctx, path)
 }
+
+// Test runs flac -t from PATH; see Helper.Test.
+func Test(ctx context.Context, path string) error { return Helper{}.Test(ctx, path) }
 
 // Test runs flac -t, which decodes the file and checks the STREAMINFO MD5
 // when one is set.
-func Test(ctx context.Context, path string) error {
-	cmd := exec.CommandContext(ctx, "flac", "--test", "--silent", "--", path)
+func (h Helper) Test(ctx context.Context, path string) error {
+	cmd := exec.CommandContext(ctx, h.bin(), "--test", "--silent", "--", path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("flac --test %s: %w: %s", path, err, trim(string(out)))
@@ -125,18 +154,23 @@ func Test(ctx context.Context, path string) error {
 	return nil
 }
 
-// Verify checks a staged master file: flac -t passes and its audio identity
-// equals want.
+// Verify checks a staged file with flac from PATH; see Helper.Verify.
 func Verify(ctx context.Context, path, want string) error {
-	if err := Test(ctx, path); err != nil {
+	return Helper{}.Verify(ctx, path, want)
+}
+
+// Verify checks a staged file: flac -t passes and its audio identity
+// equals want.
+func (h Helper) Verify(ctx context.Context, path, want string) error {
+	if err := h.Test(ctx, path); err != nil {
 		return err
 	}
-	got, err := AudioIdentity(ctx, path)
+	got, err := h.AudioIdentity(ctx, path)
 	if err != nil {
 		return err
 	}
 	if got != want {
-		return errors.New("audio does not match the catalog's audio identity")
+		return errors.New("audio does not match its audio identity")
 	}
 	return nil
 }

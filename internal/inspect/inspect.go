@@ -1,60 +1,164 @@
-// Package inspect reads an album directory's files and their tags,
-// without the library database.
+// Package inspect reads an album directory into an Album: its audio files
+// with their tags, audio identity, durations, and pictures, and the other
+// files beside them.
 package inspect
 
 import (
-	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
+	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/meta"
-	"github.com/belak/turnip/internal/scan"
 	"github.com/belak/turnip/internal/tags"
 )
 
-// Album is an album directory as read from disk.
+// Album is an album directory as read.
 type Album struct {
 	Dir string
-	// Files holds each audio file, sorted by disc, number, then path.
-	Files []*tags.File
-	// Values holds the stored fields each file's tags give, aligned with
-	// Files.
-	Values []meta.Values
-	// Other lists non-audio files, relative to Dir.
+	// Files holds the audio files directly in Dir, sorted by name.
+	Files []File
+	// Other lists every other file under Dir, relative to it with forward
+	// slashes, sorted. Directories are not listed.
 	Other []string
-	// Errs are files that could not be read. They are left out of Files.
-	Errs []error
 }
 
-// Read reads every audio file of a scanned album.
-func Read(sa scan.Album) *Album {
-	a := &Album{Dir: sa.Dir, Other: sa.Other}
-	for _, tr := range sa.Tracks {
-		f, err := tags.Read(tr)
-		if err != nil {
-			a.Errs = append(a.Errs, err)
-			continue
-		}
-		a.Files = append(a.Files, f)
-		a.Values = append(a.Values, meta.FromTags(f.Tags))
-	}
+// File is one audio file as read.
+type File struct {
+	// Name is the file name within the album directory.
+	Name string
+	// AudioID is the audio identity (see flac.Helper.AudioIdentity).
+	AudioID string
+	// Tags holds every tag TagLib reports, keyed by its property name.
+	Tags map[string][]string
+	// Values are the registry's stored fields as the tags give them.
+	Values meta.Values
+	Audio  tags.Audio
+	// Images are the embedded pictures, in file order, and Front the data
+	// of the first front cover, or nil.
+	Images []tags.Image
+	Front  []byte
+}
 
-	order := make([]int, len(a.Files))
-	for i := range order {
-		order[i] = i
+// Path returns the full path of a file in the album.
+func (a *Album) Path(f File) string { return filepath.Join(a.Dir, f.Name) }
+
+// Options configures Read. The zero value runs flac from PATH.
+type Options struct {
+	// FLAC decodes files whose STREAMINFO has no MD5.
+	FLAC flac.Helper
+}
+
+// IsAudio reports whether a file name is an audio file turnip manages.
+func IsAudio(name string) bool {
+	return strings.EqualFold(filepath.Ext(name), ".flac")
+}
+
+// Dir returns the album directory a command argument selects: the path
+// itself when it is a directory, else the directory holding the file. The
+// result is absolute and clean.
+func Dir(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
 	}
-	slices.SortStableFunc(order, func(x, y int) int {
-		vx, vy := a.Values[x], a.Values[y]
-		return cmp.Or(
-			cmp.Compare(vx.Int("disc"), vy.Int("disc")),
-			cmp.Compare(vx.Int("number"), vy.Int("number")),
-			cmp.Compare(a.Files[x].Path, a.Files[y].Path),
-		)
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		abs = filepath.Dir(abs)
+	}
+	return abs, nil
+}
+
+// SubdirAudioError reports audio files below the album directory, usually
+// a rip split into CD1/ and CD2/.
+type SubdirAudioError struct {
+	Dir   string
+	Files []string
+}
+
+func (e *SubdirAudioError) Error() string {
+	return fmt.Sprintf("%s: audio files below the album directory: %s; "+
+		"move them into the album directory or tag them as their own albums",
+		e.Dir, strings.Join(e.Files, ", "))
+}
+
+// Read reads the album directory dir. Audio files below dir are an error
+// (SubdirAudioError), and so is an audio file that is a symlink or cannot
+// be read.
+func Read(ctx context.Context, dir string, opts Options) (*Album, error) {
+	a := &Album{Dir: dir}
+	var below []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == dir || d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		switch {
+		case !IsAudio(d.Name()):
+			a.Other = append(a.Other, rel)
+		case strings.Contains(rel, "/"):
+			below = append(below, rel)
+		case d.Type()&fs.ModeSymlink != 0:
+			return fmt.Errorf("%s: is a symlink; turnip does not follow symlinks", path)
+		case !d.Type().IsRegular():
+			return fmt.Errorf("%s: not a regular file", path)
+		default:
+			a.Files = append(a.Files, File{Name: rel})
+		}
+		return nil
 	})
-	files := make([]*tags.File, len(order))
-	values := make([]meta.Values, len(order))
-	for i, j := range order {
-		files[i], values[i] = a.Files[j], a.Values[j]
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", dir, err)
 	}
-	a.Files, a.Values = files, values
-	return a
+	if len(below) > 0 {
+		slices.Sort(below)
+		return nil, &SubdirAudioError{Dir: dir, Files: below}
+	}
+	slices.Sort(a.Other)
+	slices.SortFunc(a.Files, func(x, y File) int { return strings.Compare(x.Name, y.Name) })
+
+	var errs []error
+	for i := range a.Files {
+		if err := readFile(ctx, a, &a.Files[i], opts); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+func readFile(ctx context.Context, a *Album, f *File, opts Options) error {
+	path := a.Path(*f)
+	tf, err := tags.Read(path)
+	if err != nil {
+		return err
+	}
+	id, err := opts.FLAC.AudioIdentity(ctx, path)
+	if err != nil {
+		return fmt.Errorf("audio identity of %s: %w", path, err)
+	}
+	f.AudioID = id
+	f.Tags = tf.Tags
+	f.Values = meta.FromTags(tf.Tags)
+	f.Audio = tf.Audio
+	f.Images = tf.Images
+	f.Front = tf.Front
+	return nil
 }

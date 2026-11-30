@@ -14,43 +14,44 @@ func TestRegistryMatchesSpec(t *testing.T) {
 		typ      Type
 		editable bool
 		required bool
+		album    bool
 	}
 	want := map[string]row{
-		"album":             {String, true, true},
-		"albumartist":       {String, true, true},
-		"albumartist_sort":  {String, true, false},
-		"genre":             {String, true, false},
-		"date":              {Date, true, false},
-		"year":              {Int, false, false},
-		"original_date":     {Date, true, false},
-		"compilation":       {Bool, true, false},
-		"discs":             {Int, false, false},
-		"mb_albumid":        {MBID, false, false},
-		"mb_albumartistid":  {MBIDList, false, false},
-		"mb_releasegroupid": {MBID, false, false},
-		"cover":             {Image, false, false},
-		"title":             {String, true, true},
-		"artist":            {String, true, false},
-		"composer":          {String, true, false},
-		"composer_sort":     {String, true, false},
-		"disc":              {Int, true, false},
-		"number":            {Int, true, true},
-		"disc_tracks":       {Int, false, false},
-		"lyrics":            {String, true, false},
-		"mb_trackid":        {MBID, false, false},
-		"mb_releasetrackid": {MBID, false, false},
-		"mb_artistid":       {MBIDList, false, false},
-		"rg_track_gain":     {Analysis, false, false},
-		"rg_track_peak":     {Analysis, false, false},
-		"rg_album_gain":     {Analysis, false, false},
-		"rg_album_peak":     {Analysis, false, false},
+		"album":             {String, true, true, true},
+		"albumartist":       {String, true, true, true},
+		"albumartist_sort":  {String, true, false, true},
+		"genre":             {String, true, false, true},
+		"date":              {Date, true, false, true},
+		"year":              {Int, false, false, true},
+		"original_date":     {Date, true, false, true},
+		"compilation":       {Bool, true, false, true},
+		"discs":             {Int, false, false, true},
+		"mb_albumid":        {MBID, false, false, true},
+		"mb_albumartistid":  {MBIDList, false, false, true},
+		"mb_releasegroupid": {MBID, false, false, true},
+		"cover":             {Image, false, false, true},
+		"title":             {String, true, true, false},
+		"artist":            {String, true, false, false},
+		"composer":          {String, true, false, false},
+		"composer_sort":     {String, true, false, false},
+		"disc":              {Int, true, false, false},
+		"number":            {Int, true, false, false},
+		"disc_tracks":       {Int, false, false, false},
+		"lyrics":            {String, true, false, false},
+		"mb_trackid":        {MBID, false, false, false},
+		"mb_releasetrackid": {MBID, false, false, false},
+		"mb_artistid":       {MBIDList, false, false, false},
+		"rg_track_gain":     {Analysis, false, false, false},
+		"rg_track_peak":     {Analysis, false, false, false},
+		"rg_album_gain":     {Analysis, false, false, false},
+		"rg_album_peak":     {Analysis, false, false, false},
 	}
 
 	got := map[string]row{}
 	for _, f := range Fields() {
 		_, dup := got[f.Name]
 		assert.False(t, dup, "duplicate field %s", f.Name)
-		got[f.Name] = row{f.Type, f.Editable, f.Required}
+		got[f.Name] = row{f.Type, f.Editable, f.Required, f.Album}
 		if f.Derived {
 			assert.False(t, f.Editable, "derived field %s is editable", f.Name)
 		}

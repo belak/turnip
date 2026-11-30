@@ -71,3 +71,23 @@ func TestCorrupt(t *testing.T) {
 	_, err = StreamMD5(notFLAC)
 	assert.Error(t, err)
 }
+
+func TestHelperPath(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	withMD5 := filepath.Join(dir, "a.flac")
+	without := filepath.Join(dir, "b.flac")
+	fixture.FLAC{}.Write(t, withMD5)
+	fixture.FLAC{ZeroMD5: true}.Write(t, without)
+
+	missing := Helper{Path: filepath.Join(dir, "no-such-flac")}
+	// STREAMINFO is read directly, so the helper is needed only to decode.
+	id, err := missing.AudioIdentity(ctx, withMD5)
+	assert.NoError(t, err)
+	_, err = missing.AudioIdentity(ctx, without)
+	assert.Error(t, err)
+
+	decoded, err := Helper{Path: "flac"}.AudioIdentity(ctx, without)
+	assert.NoError(t, err)
+	assert.Equal(t, id, decoded)
+}

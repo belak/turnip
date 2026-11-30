@@ -1,11 +1,52 @@
 # Spec gaps
 
-Places where the spec
-(`composable-music-tools/turnip-redesign-handoff-spec.md`) is ambiguous or
-silent, with the section and what was needed. Resolved entries record the
-decision until the spec itself is updated.
+Places where a spec is ambiguous or silent, with the section and what was
+needed. Resolved entries record the decision until the spec itself is
+updated.
 
-## Resolved
+## v2
+
+Gaps in the v2 spec (`docs/handoff/turnip-v2-spec.md`), which replaces the
+redesign spec below. Each entry records the choice made so the build could
+continue; none is settled with Kaleb yet.
+
+**Commented lines** (3.1). The example ends the `[album]` commented lines
+with `# MB` but the track lines with nothing. A commented line has no note
+when the release has a value, and `# MB: (none)` when it has none. An
+override's note is `# MB: <value>`, `(none)`, or `(varies)` for an
+`[album]` override of a field that differs between tracks.
+
+**Seeding placement** (3.2, 3.6). 3.2 says `tag --local` puts "a field equal
+on every track under `[album]`"; 3.6 says seeding puts each field at its
+registry level. Followed 3.6: album-level fields go under `[album]` when
+every track agrees and under each track otherwise, and track-level fields
+(such as `artist`) always go under each track.
+
+**`mb_release` holds an ID** (2.1, 3.1). A URL in `turnip.toml` is an error
+("is not a MusicBrainz release ID"), since 2.1 parses URLs only at the
+command line boundary.
+
+**Clearing** (3.1). Besides `""` and `[]`, `0` on a number field and
+`false` on a flag also clear it, since the tags hold nothing for either.
+
+**Which fields `tags.fields` may list** (1, 6). Any registry field with a
+file tag except the `rg_*` values: the default is all of them, including the
+derived `discs` and `disc_tracks` and the `mb_*` IDs. `year` and `cover` have
+no tag of their own and cannot be listed.
+
+**Wrong-type dates** (3.5). A date must be `"YYYY"`, `"YYYY-MM"`, or
+`"YYYY-MM-DD"` (a TOML date or a bare year also work).
+
+**Local header** (3.2). The spec shows no header comment on a local
+album's file. Turnip writes a three-line header like the released one,
+saying that every value is written and a deleted line clears its tag.
+
+## Redesign spec
+
+Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which
+turnip v1 implements.
+
+### Resolved
 
 **Field storage** (1. Model). Every stored field of every track has a row:
 its effective value and whether it is an override. Values that follow
@@ -284,7 +325,7 @@ much of that itself (it treats `Straße` and `Strasse` as one name), so
 there the exact-path check fires first; the folded check matters on
 case-sensitive filesystems such as freya's NFS share.
 
-## Open
+### Open
 
 **Approving a whole library** (6. Change screen). After the in-place
 import, the first `fix` of the master asks once per album, about 200

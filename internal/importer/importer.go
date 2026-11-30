@@ -48,7 +48,7 @@ type Candidate struct {
 	// Rel is its path relative to the master root for an in-place import,
 	// or "" for a copying one.
 	Rel   string
-	Files *inspect.Album
+	Files *inspect.Scanned
 	// Audio holds each file's audio identity, aligned with Files.Files.
 	Audio  []string
 	Locals []match.Local
@@ -154,7 +154,7 @@ func (im *Importer) imported(ctx context.Context, c *Candidate) (string, error) 
 }
 
 func (im *Importer) read(ctx context.Context, c *Candidate, sa scan.Album) error {
-	c.Files = inspect.Read(sa)
+	c.Files = inspect.ReadScanned(sa)
 	if len(c.Files.Errs) > 0 {
 		return errors.Join(c.Files.Errs...)
 	}

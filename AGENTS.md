@@ -26,6 +26,9 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/db` - migrations (`migrations/`), sqlc queries (`queries/`),
   generated code in `dbq/` (`just generate`)
+- `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
+  by audio identity, field resolution, and rendering; golden output in
+  `testdata/render.golden`
 - `internal/catalog` - loads and records albums with their cached
   release, effective values, and overrides
 - `internal/fix` - plans and applies `fix` for one album: tags, art,
@@ -54,7 +57,8 @@ edit anything under `~/Code/ai-research` or `~/.dotfiles`. Release search
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer
 - `internal/scan` - album directory discovery
-- `internal/inspect` - reads an album directory's files and tag values
+- `internal/inspect` - reads an album directory into an `Album`: audio
+  files with tags, audio identity, durations, and pictures
 - `internal/doctor` - environment checks
 - `internal/fixture` - test FLAC and image generation
 
