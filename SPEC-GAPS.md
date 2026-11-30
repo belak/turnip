@@ -97,6 +97,16 @@ terminal").
 written only for tracks with a number, so a non-album bucket's files carry
 none.
 
+**Aside names keep `.flac`** (2.4). A file moved aside to break a cycle is
+named `.turnip-swap-<hash>.flac`, not `.turnip-swap-<hash>`, so the next run
+reads it as one of the album's tracks, plans its final name from its tags,
+and checks that name's hash.
+
+**Rename order** (2.4). Files are renamed inside the album directory
+first, then the directory moves. Of two names for one file, the one
+already at its target is kept, else the first in name order. Directories
+emptied by the move are removed only under the root, nearest first.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

@@ -70,10 +70,13 @@ func IsAudio(name string) bool {
 
 // Dir returns the album directory a command argument selects: the path
 // itself when it is a directory, else the directory holding the file. The
-// result is absolute and clean.
+// result is absolute, clean, and free of symlinks.
 func Dir(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
+		return "", err
+	}
+	if abs, err = filepath.EvalSymlinks(abs); err != nil {
 		return "", err
 	}
 	info, err := os.Stat(abs)

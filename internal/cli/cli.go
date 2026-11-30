@@ -142,6 +142,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
 			a.tagCommand(rootFlags),
+			a.renameCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},

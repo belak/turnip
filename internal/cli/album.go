@@ -29,8 +29,14 @@ type session struct {
 	cur  *intent.Intent
 }
 
-// open loads the config and reads the album directory arg selects.
+// open loads the config and reads the album directory arg selects, with
+// its turnip.toml.
 func (a *app) open(ctx context.Context, arg string) (*session, error) {
+	return a.openAlbum(ctx, arg, true)
+}
+
+// openAlbum is open, reading turnip.toml only when withIntent is set.
+func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*session, error) {
 	cfg, _, err := a.loadConfig()
 	if err != nil {
 		return nil, err
@@ -48,14 +54,15 @@ func (a *app) open(ctx context.Context, arg string) (*session, error) {
 	if err != nil {
 		return nil, usageErr(err)
 	}
-	if err := s.read(ctx, dir); err != nil {
+	if err := s.read(ctx, dir, withIntent); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// read reads the album directory and its turnip.toml.
-func (s *session) read(ctx context.Context, dir string) error {
+// read reads the album directory and, when withIntent is set, its
+// turnip.toml.
+func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac})
 	if err != nil {
 		return failureErr(err)
@@ -64,10 +71,13 @@ func (s *session) read(ctx context.Context, dir string) error {
 		return usageErr(fmt.Errorf("%s: no FLAC files in the album directory", dir))
 	}
 	s.album = al
+	s.disk, s.cur = nil, nil
+	if !withIntent {
+		return nil
+	}
 	if s.disk, err = intent.Read(dir); err != nil {
 		return failureErr(err)
 	}
-	s.cur = nil
 	if s.disk != nil {
 		cur, err := intent.Parse(s.disk, intentFiles(al), s.cfg.Tags.Fields)
 		if err != nil {

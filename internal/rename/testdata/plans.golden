@@ -1,0 +1,46 @@
+=== TestMake/move_in_from_outside_the_root
+Kind of Blue · Miles Davis                                  2 files → 2 tracks
+/rips/kind-of-blue/  →  /music/Miles Davis/Kind of Blue (1959)/
+
+TRACKS
+  1  01 so what.flac  →  01. So What.flac                             0:00
+  2  02. Freddie Freeloader.flac                                      0:00
+
+2 tracks · album moved · 1 renamed
+
+=== TestMake/a_swap_goes_through_an_aside_name
+Kind of Blue · Miles Davis                                  2 files → 2 tracks
+/music/Miles Davis/Kind of Blue (1959)/
+
+TRACKS
+  1  02. All Blues.flac  →  01. So What.flac                          0:00
+  2  01. So What.flac    →  02. All Blues.flac                        0:00
+
+01. So What.flac moves aside to .turnip-swap-9aebf8ed0827dc79.flac first, to free its name
+
+2 tracks · 2 renamed
+
+=== TestMake/two_names_for_one_file
+Kind of Blue · Miles Davis                                  2 files → 2 tracks
+/music/Miles Davis/Kind of Blue (1959)/
+
+TRACKS
+  1  01 so what.flac                                                  0:00
+  1  01. So What.flac                                                 0:00
+
+01 so what.flac is a second name for another file in the album; it is removed
+
+2 tracks
+
+=== TestMake/a_local_album_whose_dates_differ
+Kind of Blue · Miles Davis                                  2 files → 2 tracks
+/rips/kind-of-blue/
+
+error: Miles Davis/Kind of Blue (1960)/02. Blue.flac: track is outside the album directory Miles Davis/Kind of Blue (1959)
+
+TRACKS
+  1  a.flac  →  01. So What.flac                                      0:00
+  2  b.flac  →  02. Blue.flac                                         0:00
+
+2 tracks · 2 renamed
+

@@ -34,6 +34,9 @@ planning again changes nothing.
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,
   effective fields, rematches, the turnip.toml to write, and the change
   screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
+- `internal/rename` - the rename stage: template paths, conflicts, swaps
+  and chains, settling two names for one file; `Needs`/`Gather` read the
+  filesystem facts it plans from; goldens in `testdata/plans.golden`
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
   and art

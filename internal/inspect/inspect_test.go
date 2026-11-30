@@ -82,7 +82,8 @@ func TestReadUnreadable(t *testing.T) {
 }
 
 func TestDir(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	assert.NoError(t, err)
 	file := filepath.Join(dir, "01.flac")
 	fixture.FLAC{}.Write(t, file)
 

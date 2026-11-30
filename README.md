@@ -10,7 +10,7 @@ support is limited.
 
 ## Status
 
-Built so far: `tag` and `doctor`. `rename`, `gain`, `art`, `fix`, and
+Built so far: `tag`, `rename`, and `doctor`. `gain`, `art`, `fix`, and
 `import` come next.
 
 ```sh
@@ -40,6 +40,14 @@ error, and 3 when `-n` found changes.
   current tags. The change screen waits for `[a] apply`, `[e] edit` (the
   proposed `turnip.toml`, re-planned when saved), `[q] quit`, or `[v] show
   all`.
+- `rename [--root R] [-n] DIR` renames the audio files to the track
+  template and moves the album directory to its template path under the
+  root (`--root`, else `paths.root`), from the tags as they are. Other
+  files travel with the directory. Every conflict is found before anything
+  moves: two files with one name (compared case- and Unicode-folded), an
+  existing album directory, a symlink along the path, another filesystem.
+  Swapped names go through a temporary name and finish after a crash.
+  `rename` never touches `turnip.toml`.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

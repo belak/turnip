@@ -15,7 +15,8 @@ import (
 
 // reviewLoop shows a change screen and asks until it is applied or quit.
 // replan takes the text saved in the editor; an *intent.Error from it
-// reopens the editor with the problems on top.
+// reopens the editor with the problems on top. A loop without proposed
+// has no editor.
 type reviewLoop struct {
 	screen    func() *review.Album
 	changes   func() bool
@@ -55,10 +56,14 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 		case !a.tty:
 			return failureErr(errors.New("approving a change needs a terminal; use -n to preview"))
 		}
-		choices := []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}, {"v", "show all"}}
-		if l.hasErrors() {
-			choices = choices[1:]
+		var choices []choice
+		if !l.hasErrors() {
+			choices = append(choices, choice{"a", "apply"})
 		}
+		if l.proposed != nil {
+			choices = append(choices, choice{"e", "edit"})
+		}
+		choices = append(choices, choice{"q", "quit"}, choice{"v", "show all"})
 		switch a.ask(choices) {
 		case "a":
 			if err := l.apply(ctx); err != nil {
