@@ -44,12 +44,14 @@ type Env struct {
 	MBAlbumArtistID  []string `expr:"mb_albumartistid"`
 	MBReleaseGroupID string   `expr:"mb_releasegroupid"`
 
-	Title            string   `expr:"title"`
-	Artist           string   `expr:"artist"`
-	Composer         string   `expr:"composer"`
-	ComposerSort     string   `expr:"composer_sort"`
-	Disc             int      `expr:"disc"`
-	Number           int      `expr:"number"`
+	Title        string `expr:"title"`
+	Artist       string `expr:"artist"`
+	Composer     string `expr:"composer"`
+	ComposerSort string `expr:"composer_sort"`
+	Disc         int    `expr:"disc"`
+	Number       int    `expr:"number"`
+	// HasNumber tells a track with no number from track 0, a pregap.
+	HasNumber        bool     `expr:"has_number"`
 	DiscTracks       int      `expr:"disc_tracks"`
 	Lyrics           string   `expr:"lyrics"`
 	MBTrackID        string   `expr:"mb_trackid"`
@@ -199,6 +201,7 @@ func envOf(v meta.Values) Env {
 		ComposerSort:     v.Get("composer_sort"),
 		Disc:             v.Int("disc"),
 		Number:           v.Int("number"),
+		HasNumber:        v.Has("number"),
 		DiscTracks:       v.Int("disc_tracks"),
 		Lyrics:           v.Get("lyrics"),
 		MBTrackID:        v.Get("mb_trackid"),

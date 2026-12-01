@@ -5,14 +5,15 @@
 
 # <album artist>/<album>[ (<year>)]/[[<disc>.]<track>. ]<title>[ (<track artist>)]
 #
-# year and track are zero-padded like beets' PaddedInt fields. root is
+# year and track are zero-padded like beets' PaddedInt fields. has_number
+# tells a track with no number from track 0, a pregap. root is
 # where rename, fix, and import put albums; ~ expands. It has no default.
 [paths]
 root = ""
 album = [
   'albumartist != "" ? albumartist : "Unknown Artist"',
   '(album != "" ? album : "Unknown Album") + (year > 0 ? " (" + pad(year, 4) + ")" : "")',
-  '''(number > 0 ? (discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " : "") + title +
+  '''(has_number ? (discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " : "") + title +
      (compilation ? " (" + artist + ")" : "")''',
 ]
 

@@ -138,12 +138,16 @@ the new files and a qualified key follows its file (a rewrite). A
 standalone `rename` of files that share audio still leaves their qualified
 keys behind; the next `tag` reports the entries as matching no file.
 
-**Pregap tracks** (2.1, 3.1). A release can have a track 0: MusicBrainz
-lists it as the medium's `pregap` (mmhmm,
-`0643e593-4e93-4dd3-a048-6b297da73a67`). Turnip does not yet decode it,
-`meta` drops a number 0, the default template names a track without a
-positive number `Title.flac`, and `turnip.toml` takes only positive
-numbers. A rip with the hidden track as its own file fails to map.
+**Pregap tracks** (2.1, 3.1, 6). A release can have a track 0, which
+MusicBrainz lists as the medium's `pregap` (mmhmm,
+`0643e593-4e93-4dd3-a048-6b297da73a67`). Turnip maps it like any track, so a
+rip may hold the hidden track as its own file or leave it out. Track number
+0 is a value (`number = 0` in `turnip.toml`, `TRACKNUMBER=0`); 0 on any
+other number field is still an error. The default template tests the new
+`has_number` instead of `number > 0`, so the track is `00. Title.flac`.
+`TRACKTOTAL` does not count it, matching MusicBrainz's track count, and the
+release prompt also looks up candidates with one track fewer than the rip,
+since a search result's count leaves the pregap out.
 
 ## v2: decided with Kaleb
 

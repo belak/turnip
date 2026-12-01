@@ -51,6 +51,9 @@ type Field struct {
 	// Album fields describe the whole album. turnip.toml writes them
 	// under [album] unless the tracks disagree; the rest go per track.
 	Album bool
+	// Zero is set for an integer field where 0 is a value rather than
+	// none: the track number, 0 for a pregap track.
+	Zero bool
 	// Derived fields are computed from other fields, never stored or read.
 	Derived bool
 	// Source says where the desired value comes from.
@@ -85,7 +88,7 @@ var registry = []Field{
 	{Name: "composer", Type: String, Editable: true, Source: "MB", Beets: "composer", Tags: []string{"COMPOSER"}},
 	{Name: "composer_sort", Type: String, Editable: true, Source: "MB", Beets: "composer_sort", Tags: []string{"COMPOSERSORT"}},
 	{Name: "disc", Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER"}},
-	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER"}},
+	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER"}, Zero: true},
 	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS"}},
 	{Name: "lyrics", Type: String, Editable: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
 	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}},

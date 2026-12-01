@@ -124,6 +124,8 @@ type relOpts struct {
 	title, artist, date string
 	tracks              int
 	titles              []string
+	// pregap adds a hidden track 0 titled "Hidden".
+	pregap bool
 }
 
 func release(n int, o relOpts) *mb.Release {
@@ -157,6 +159,11 @@ func release(n int, o relOpts) *mb.Release {
 			ArtistCredit: credit(o.artist),
 			Recording:    mb.Recording{ID: fmt.Sprintf("rec-%d-%d", n, p), Title: title},
 		})
+	}
+	if o.pregap {
+		length := 400
+		m.Pregap = &mb.Track{ID: fmt.Sprintf("rt-%d-0", n), Position: 0, Number: "0", Title: "Hidden", Length: &length,
+			ArtistCredit: credit(o.artist), Recording: mb.Recording{ID: fmt.Sprintf("rec-%d-0", n), Title: "Hidden"}}
 	}
 	r.Media = []mb.Medium{m}
 	return r

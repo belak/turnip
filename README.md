@@ -36,6 +36,8 @@ error, and 3 when `-n` found changes.
   MusicBrainz (pick `1-9`, `/` to search again, paste a release ID, `l`
   local, `s` skip). Files map to release tracks by their
   `MUSICBRAINZ_RELEASETRACKID`, else by recording, number, and duration.
+  A medium's hidden pregap track is track 0 (`00. Title.flac`), whether or
+  not the rip includes it.
   Each field is the file's own `[track]` value in `turnip.toml`, else the
   `[album]` value, else MusicBrainz's. Only `tags.fields` are written and
   every other tag is removed, except the ReplayGain tags and pictures,

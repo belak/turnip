@@ -243,8 +243,8 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 }
 
 func pos(v meta.Values) string {
-	if n := v.Int("number"); n > 0 {
-		return fmt.Sprint(n)
+	if v.Has("number") {
+		return fmt.Sprint(v.Int("number"))
 	}
 	return "-"
 }

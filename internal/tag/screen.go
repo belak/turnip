@@ -71,7 +71,7 @@ func (pl *planner) pos(i int) string {
 	}
 	v := pl.p.Effective[i]
 	switch {
-	case v.Int("number") == 0:
+	case !v.Has("number"):
 		return "-"
 	case v.Int("discs") > 1:
 		return fmt.Sprintf("%d-%d", v.Int("disc"), v.Int("number"))

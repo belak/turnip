@@ -32,9 +32,12 @@ type Local struct {
 // number tags. It is a matching hint; it is written only through an
 // approved import.
 type Hint struct {
-	Title  string
-	Number int
-	Disc   int
+	Title string
+	// Number is the track number when HasNumber is set; 0 is a pregap
+	// track.
+	Number    int
+	HasNumber bool
+	Disc      int
 }
 
 // Empty reports whether the hint holds nothing.
@@ -53,8 +56,8 @@ var hintRes = []*regexp.Regexp{
 // title and a track number.
 func ParseHint(name string, tags map[string][]string) Hint {
 	title := tagValue(tags, "title")
-	number := meta.ParseInt(tagValue(tags, "number"))
-	if title != "" && number != 0 {
+	_, hasNumber := meta.ParseNumber(tagValue(tags, "number"))
+	if title != "" && hasNumber {
 		return Hint{}
 	}
 	stem := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
@@ -73,8 +76,9 @@ func ParseHint(name string, tags map[string][]string) Hint {
 		if title == "" {
 			h.Title = strings.TrimSpace(get("title"))
 		}
-		if number == 0 {
+		if !hasNumber {
 			h.Number, _ = strconv.Atoi(get("number"))
+			h.HasNumber = true
 		}
 		if d := get("disc"); d != "" && meta.ParseInt(tagValue(tags, "disc")) == 0 {
 			h.Disc, _ = strconv.Atoi(d)
@@ -106,12 +110,12 @@ func (l Local) Disc() int {
 }
 
 // Number is the file's track number for matching, from TRACKNUMBER or a
-// filename hint.
-func (l Local) Number() int {
-	if n := meta.ParseInt(tagValue(l.Tags, "number")); n != 0 {
-		return n
+// filename hint, and whether it has one. 0 is a pregap track.
+func (l Local) Number() (int, bool) {
+	if n, ok := meta.ParseNumber(tagValue(l.Tags, "number")); ok {
+		return n, true
 	}
-	return l.Hint.Number
+	return l.Hint.Number, l.Hint.HasNumber
 }
 
 // How a file was mapped.
@@ -168,11 +172,12 @@ func Map(r *mb.Release, locals []Local) Mapping {
 		}
 	}
 	for i, l := range locals {
-		if m.Tracks[i] != "" || l.Number() == 0 {
+		n, ok := l.Number()
+		if m.Tracks[i] != "" || !ok {
 			continue
 		}
 		for _, t := range refs {
-			if t.Disc != l.Disc() || t.Track.Position != l.Number() || taken[t.Track.ID] {
+			if t.Disc != l.Disc() || t.Track.Position != n || taken[t.Track.ID] {
 				continue
 			}
 			if ms, ok := t.Track.LengthMS(); ok && l.Length > 0 && within(l.Length, ms) {
@@ -265,7 +270,9 @@ func (c *Candidate) Score(locals []Local, prefs Prefs) {
 	if c.Full != nil {
 		r = c.Full
 	}
-	c.CountDiff = abs(r.TotalTracks() - len(locals))
+	// A rip may or may not include each medium's pregap track.
+	extra := len(locals) - r.TotalTracks()
+	c.CountDiff = min(abs(extra), abs(r.TotalTracks()+r.Pregaps()-len(locals)))
 	var formats []string
 	if len(r.Media) > 0 {
 		formats = append(formats, r.Media[0].Format)
@@ -278,6 +285,12 @@ func (c *Candidate) Score(locals []Local, prefs Prefs) {
 	}
 	order := sortedLocals(locals)
 	refs := c.Full.Tracks()
+	if extra == 0 {
+		refs = slices.DeleteFunc(refs, func(t mb.TrackRef) bool { return t.Track.Position == 0 })
+	}
+	if len(refs) != len(locals) {
+		return
+	}
 	fits := true
 	var dist time.Duration
 	for i, li := range order {
@@ -315,7 +328,9 @@ func sortedLocals(locals []Local) []int {
 		order[i] = i
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
-		return cmp.Or(cmp.Compare(locals[a].Disc(), locals[b].Disc()), cmp.Compare(locals[a].Number(), locals[b].Number()))
+		na, _ := locals[a].Number()
+		nb, _ := locals[b].Number()
+		return cmp.Or(cmp.Compare(locals[a].Disc(), locals[b].Disc()), cmp.Compare(na, nb))
 	})
 	return order
 }

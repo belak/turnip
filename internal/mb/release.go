@@ -88,6 +88,9 @@ type Medium struct {
 	Title      string  `json:"title,omitempty"`
 	TrackCount int     `json:"track-count"`
 	Tracks     []Track `json:"tracks,omitempty"`
+	// Pregap is the hidden track before track 1, at position 0, when
+	// the medium has one. TrackCount does not count it.
+	Pregap *Track `json:"pregap,omitempty"`
 }
 
 // Track is a release track.
@@ -143,11 +146,15 @@ type TrackRef struct {
 	Track *Track
 }
 
-// Tracks lists every track in medium and track order.
+// Tracks lists every track in medium and track order, each medium's
+// pregap track first.
 func (r *Release) Tracks() []TrackRef {
 	var out []TrackRef
 	for mi := range r.Media {
 		m := &r.Media[mi]
+		if m.Pregap != nil {
+			out = append(out, TrackRef{Disc: m.Position, Track: m.Pregap})
+		}
 		for ti := range m.Tracks {
 			out = append(out, TrackRef{Disc: m.Position, Track: &m.Tracks[ti]})
 		}
@@ -155,7 +162,20 @@ func (r *Release) Tracks() []TrackRef {
 	return out
 }
 
-// TotalTracks is the number of tracks on every medium.
+// Pregaps is the number of media with a pregap track, which TotalTracks
+// leaves out.
+func (r *Release) Pregaps() int {
+	n := 0
+	for _, m := range r.Media {
+		if m.Pregap != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// TotalTracks is the number of tracks on every medium, pregap tracks not
+// included.
 func (r *Release) TotalTracks() int {
 	if r.TrackCount > 0 && len(r.Media) == 0 {
 		return r.TrackCount

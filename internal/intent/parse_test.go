@@ -208,7 +208,7 @@ title = "a\nb"
 				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
 				`[album]: unknown field "genr"`,
 				`[album]: mb_albumid cannot be set in turnip.toml`,
-				`[album]: number: want a positive number, or [] to clear`,
+				`[album]: number: want a number, or [] to clear`,
 				`[album]: rg_track_gain cannot be set in turnip.toml`,
 				`[album]: title: must be one line`,
 				`[album]: year cannot be set in turnip.toml`,
@@ -287,11 +287,20 @@ func assertProblems(t *testing.T, err error, want ...string) {
 // TestParseOnlyEmptyListsClear checks that [] is the only clear: an empty
 // string, 0, or false is an error, not a silent clear.
 func TestParseOnlyEmptyListsClear(t *testing.T) {
-	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = false\ndate = \"\"\n[track.\""+idA+"\"]\nnumber = 0\ngenre = \"\"\n", files)
+	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = false\ndate = \"\"\n[track.\""+idA+"\"]\nnumber = \"0\"\ngenre = \"\"\n", files)
 	assertProblems(t, err,
 		`[album]: compilation: want true, or [] to clear`,
 		`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
-		`[track."`+idA+`"]: number: want a positive number, or [] to clear`,
+		`[track."`+idA+`"]: number: want a number, or [] to clear`,
 		`[track."`+idA+`"]: genre: want a non-empty string, or [] to clear`,
 	)
+}
+
+func TestParsePregapNumber(t *testing.T) {
+	in, err := parse(t, "mb_release = \"\"\n[track.\""+idA+"\"]\nnumber = 0\n[album]\ndisc = 0\n", files)
+	assertProblems(t, err, `[album]: disc: want a positive number, or [] to clear`)
+	assert.Zero(t, in)
+	in, err = parse(t, "mb_release = \"\"\n[track.\""+idA+"\"]\nnumber = 0\n", files)
+	assert.NoError(t, err)
+	assert.Equal(t, meta.Layer{"number": {"0"}}, in.Track(0))
 }

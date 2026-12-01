@@ -89,3 +89,27 @@ func TestFixCrash(t *testing.T) {
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, target+": up to date\n", out)
 }
+
+// TestFixPregap fixes a rip that holds a release's hidden track 0 as its
+// own file.
+func TestFixPregap(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	srv.add(release(1, relOpts{tracks: 2, pregap: true}))
+	dir := e.rip(t, "a", 2)
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "hidden", "TRACKNUMBER", "0"), Tone: 900}.Write(t, filepath.Join(dir, "00 hidden.flac"))
+
+	code, out, stderr := e.answer(t, "a\n", "fix", "--release", mbid(1), dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, squash(out), "0 00 hidden.flac → 00. Hidden.flac")
+	target := filepath.Join(e.root, "Artist", "Album (2000)")
+	got := readTags(t, filepath.Join(target, "00. Hidden.flac"))
+	assert.Equal(t, []string{"0"}, got["TRACKNUMBER"])
+	assert.Equal(t, []string{"2"}, got["TRACKTOTAL"], "MusicBrainz does not count the pregap track")
+	assert.Equal(t, []string{"rt-1-0"}, got["MUSICBRAINZ_RELEASETRACKID"])
+	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), "# number        = 0\n")
+
+	code, out, _ = e.cmd(t, "fix", target)
+	assert.Equal(t, exitOK, code)
+	assert.Equal(t, target+": up to date\n", out)
+}

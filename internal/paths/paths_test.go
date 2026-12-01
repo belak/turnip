@@ -43,7 +43,10 @@ func album(albumartist, title, date string, tracks ...string) []meta.Values {
 		v.Set("title", trackTitle)
 		v.Set("artist", artist)
 		v.Set("disc", strconv.Itoa(disc))
-		v.Set("number", strconv.Itoa(number))
+		// "1.00" is a pregap track, number 0; "0.0" has no number.
+		if number > 0 || strings.HasSuffix(pos, ".00") {
+			v.Set("number", strconv.Itoa(number))
+		}
 		if albumartist == meta.VariousArtists {
 			v.Set("compilation", "1")
 		}
@@ -81,6 +84,7 @@ func goldenCases() []goldenCase {
 		{name: "non-album bucket without numbers or year", album: album("OVERWERK", "[Non-Album Tracks]", "",
 			"0.0 Into the AM Weekend Mix", "0.0 Daybreak")},
 		{name: "single named after its title", album: album("OVERWERK", "Daybreak", "2016", "0.0 Daybreak")},
+		{name: "pregap track", album: album("Alex Lahey", "mmhmm", "2025", "1.00 mmhmm", "1.1 The One I'm Waiting For")},
 	}
 
 	// Every replace rule, ported and built in.

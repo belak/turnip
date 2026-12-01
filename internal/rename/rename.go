@@ -379,8 +379,8 @@ func screen(in Input, p *Plan) {
 	for _, i := range order {
 		f, v := a.Files[i], in.Values[i]
 		pos := "-"
-		if n := v.Int("number"); n > 0 {
-			pos = strconv.Itoa(n)
+		if v.Has("number") {
+			pos = strconv.Itoa(v.Int("number"))
 			if v.Int("discs") > 1 {
 				pos = strconv.Itoa(v.Int("disc")) + "-" + pos
 			}

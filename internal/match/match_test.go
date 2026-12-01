@@ -73,13 +73,14 @@ func TestParseHint(t *testing.T) {
 		tags map[string][]string
 		want Hint
 	}{
-		{"01. Intro.flac", nil, Hint{Title: "Intro", Number: 1}},
-		{"07 - Some Song.flac", nil, Hint{Title: "Some Song", Number: 7}},
-		{"2-03 Deep Cut.flac", nil, Hint{Title: "Deep Cut", Number: 3, Disc: 2}},
-		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}}, Hint{Number: 3}},
+		{"01. Intro.flac", nil, Hint{Title: "Intro", Number: 1, HasNumber: true}},
+		{"07 - Some Song.flac", nil, Hint{Title: "Some Song", Number: 7, HasNumber: true}},
+		{"2-03 Deep Cut.flac", nil, Hint{Title: "Deep Cut", Number: 3, HasNumber: true, Disc: 2}},
+		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}}, Hint{Number: 3, HasNumber: true}},
 		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}, "TRACKNUMBER": {"3"}}, Hint{}},
 		{"Intro.flac", nil, Hint{}},
-		{"2-03 Deep Cut.flac", map[string][]string{"DISCNUMBER": {"1"}}, Hint{Title: "Deep Cut", Number: 3}},
+		{"2-03 Deep Cut.flac", map[string][]string{"DISCNUMBER": {"1"}}, Hint{Title: "Deep Cut", Number: 3, HasNumber: true}},
+		{"00. mmhmm.flac", nil, Hint{Title: "mmhmm", Number: 0, HasNumber: true}},
 	}
 	for _, tt := range tests {
 		tags := tt.tags
@@ -88,9 +89,17 @@ func TestParseHint(t *testing.T) {
 		}
 		assert.Equal(t, tt.want, ParseHint(tt.name, tags), tt.name)
 	}
-	l := Local{Tags: map[string][]string{}, Hint: Hint{Number: 4, Disc: 2}}
-	assert.Equal(t, 4, l.Number())
+	l := Local{Tags: map[string][]string{}, Hint: Hint{Number: 4, HasNumber: true, Disc: 2}}
+	n, ok := l.Number()
+	assert.Equal(t, 4, n)
+	assert.True(t, ok)
 	assert.Equal(t, 2, l.Disc())
+
+	n, ok = Local{Tags: map[string][]string{"TRACKNUMBER": {"0"}}}.Number()
+	assert.True(t, ok, "0 is a pregap track")
+	assert.Equal(t, 0, n)
+	_, ok = Local{Tags: map[string][]string{}}.Number()
+	assert.False(t, ok)
 }
 
 func TestRank(t *testing.T) {
@@ -126,4 +135,24 @@ func TestRank(t *testing.T) {
 	}
 	assert.Equal(t, []string{"cd-fits", "cd-us", "file-gb", "vinyl", "cd-durations-off", "three-tracks"}, got)
 	assert.Equal(t, 2, cands[0].Country, "Europe matches the area name")
+}
+
+func TestPregap(t *testing.T) {
+	r := release([]int{100000, 200000})
+	r.Media[0].Pregap = &mb.Track{ID: "rt-pregap", Position: 0, Number: "0", Length: ms(27000), Recording: mb.Recording{ID: "rec-pregap"}}
+
+	with := []Local{local("0", "", 27*time.Second), local("1", "", 100*time.Second), local("2", "", 200*time.Second)}
+	m := Map(r, with)
+	assert.Equal(t, []string{"rt-pregap", "rta1", "rta2"}, m.Tracks)
+
+	// A file without a number never takes the pregap track.
+	m = Map(r, []Local{local("", "", 27*time.Second)})
+	assert.Equal(t, []string{""}, m.Tracks)
+
+	for _, locals := range [][]Local{with, with[1:]} {
+		c := &Candidate{Release: r, Full: r}
+		c.Score(locals, Prefs{})
+		assert.Equal(t, 0, c.CountDiff, "%d files", len(locals))
+		assert.True(t, c.Checked && c.Fits, "%d files", len(locals))
+	}
 }

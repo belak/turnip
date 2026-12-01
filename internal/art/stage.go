@@ -282,8 +282,8 @@ func screen(in Input, p *Plan, line string, embed []byte) {
 	}
 	for _, f := range a.Files {
 		t := review.Track{Pos: "-", From: f.Name, To: f.Name, Length: f.Audio.Length}
-		if n := f.Values.Int("number"); n > 0 {
-			t.Pos = fmt.Sprint(n)
+		if f.Values.Has("number") {
+			t.Pos = fmt.Sprint(f.Values.Int("number"))
 		}
 		if embed != nil {
 			t.Changes = pictureChange(f, embed)

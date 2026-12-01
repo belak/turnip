@@ -52,15 +52,16 @@ func Locals(a *inspect.Album) []match.Local {
 }
 
 // NeedFull lists the search results worth looking up to check their
-// durations: those with the album's track count, best first, at most
-// MaxCandidates.
+// durations: those with the album's track count, or one fewer (the rip
+// may hold a pregap track a search result does not count), best first, at
+// most MaxCandidates.
 func NeedFull(a *inspect.Album, results []mb.Release) []string {
 	var out []string
 	for _, c := range rank(a, results, nil) {
 		if len(out) == MaxCandidates {
 			break
 		}
-		if c.CountDiff == 0 {
+		if n := c.Release.TotalTracks(); n == len(a.Files) || n == len(a.Files)-1 {
 			out = append(out, c.Release.ID)
 		}
 	}

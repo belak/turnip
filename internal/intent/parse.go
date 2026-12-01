@@ -275,6 +275,12 @@ func convert(f meta.Field, v any) ([]string, error) {
 	switch {
 	case f.Multi():
 		return nil, errors.New("want a list of strings, or [] to clear")
+	case f.Type == meta.Int && f.Zero:
+		x, ok := v.(int64)
+		if !ok || x < 0 {
+			return nil, errors.New("want a number, or [] to clear")
+		}
+		return []string{strconv.FormatInt(x, 10)}, nil
 	case f.Type == meta.Int:
 		x, ok := v.(int64)
 		if !ok || x <= 0 {

@@ -26,6 +26,9 @@ func (v Values) Get(name string) string {
 	return ""
 }
 
+// Has reports whether a field has a value.
+func (v Values) Has(name string) bool { return len(v[name]) > 0 }
+
 // Int returns a field's value as an integer, or 0.
 func (v Values) Int(name string) int { return ParseInt(v.Get(name)) }
 
@@ -105,7 +108,7 @@ func FromRelease(r *mb.Release, releaseTrackID string) (Values, bool) {
 	v.Set("composer", composer)
 	v.Set("composer_sort", composerSort)
 	v.Set("disc", formatInt(ref.Disc))
-	v.Set("number", formatInt(mt.Position))
+	v.Set("number", strconv.Itoa(mt.Position))
 	v.Set("mb_trackid", mt.Recording.ID)
 	v.Set("mb_releasetrackid", mt.ID)
 	return v, true
@@ -120,7 +123,9 @@ func FromTags(fileTags map[string][]string) Values {
 		switch {
 		case len(vals) == 0:
 		case f.Type == Int:
-			v.Set(f.Name, formatInt(ParseInt(vals[0])))
+			if n, ok := ParseNumber(vals[0]); ok && (n > 0 || f.Zero) {
+				v.Set(f.Name, strconv.Itoa(n))
+			}
 		case f.Type == Bool:
 			if ParseBool(vals[0]) {
 				v.Set(f.Name, "1")
@@ -140,20 +145,23 @@ func FromTags(fileTags map[string][]string) Values {
 // Derive returns copies of an album's tracks with the derived fields set:
 // year from date, discs as the highest disc number (at least media, the
 // release's medium count), and disc_tracks as the number of tracks on each
-// track's disc, for tracks with a number.
+// track's disc, pregap tracks not counted, for tracks with a number.
 func Derive(tracks []Values, media int) []Values {
 	discs := media
 	perDisc := map[int]int{}
 	for _, t := range tracks {
 		discs = max(discs, t.Int("disc"))
-		perDisc[t.Int("disc")]++
+		// A pregap track is not counted, as MusicBrainz does not.
+		if t.Int("number") > 0 {
+			perDisc[t.Int("disc")]++
+		}
 	}
 	out := make([]Values, len(tracks))
 	for i, t := range tracks {
 		d := t.Clone()
 		d.Set("year", formatInt(yearOf(t.Get("date"))))
 		d.Set("discs", formatInt(discs))
-		if t.Int("number") > 0 {
+		if t.Has("number") {
 			d.Set("disc_tracks", formatInt(perDisc[t.Int("disc")]))
 		}
 		out[i] = d
@@ -211,13 +219,20 @@ func (v Values) Names() []string {
 	return out
 }
 
-// ParseInt reads "N" or "N/M" as N. Anything else is 0.
-func ParseInt(s string) int {
+// ParseNumber reads "N" or "N/M" as N, 0 included, reporting false for
+// anything else.
+func ParseNumber(s string) (int, bool) {
 	s, _, _ = strings.Cut(strings.TrimSpace(s), "/")
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil || n < 0 {
-		return 0
+		return 0, false
 	}
+	return n, true
+}
+
+// ParseInt reads "N" or "N/M" as N. Anything else is 0.
+func ParseInt(s string) int {
+	n, _ := ParseNumber(s)
 	return n
 }
 

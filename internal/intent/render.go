@@ -241,7 +241,7 @@ func value(f meta.Field, v []string) string {
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
 	case f.Type == meta.Int:
-		if n, err := strconv.Atoi(v[0]); err == nil && n > 0 {
+		if n, err := strconv.Atoi(v[0]); err == nil && n >= 0 {
 			return strconv.Itoa(n)
 		}
 		return quote(v[0])
