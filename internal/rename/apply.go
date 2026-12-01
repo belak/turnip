@@ -99,7 +99,7 @@ func Apply(ctx context.Context, p *Plan) error {
 	if err != nil {
 		return fmt.Errorf("move %s/: %w", p.From, err)
 	}
-	crash.Point(crash.PathRenamed)
+	crash.Point(crash.AlbumMoved)
 	for _, d := range p.Prune {
 		entries, err := os.ReadDir(d)
 		if err != nil || len(entries) > 0 {

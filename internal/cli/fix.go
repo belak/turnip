@@ -53,6 +53,8 @@ type fixPlanner struct {
 	root string
 	gin  gain.Input
 	plan *fix.Plan
+	// copy plans an import from its source, before the copy.
+	copy bool
 }
 
 // compose plans rename, gain, and art from the current tag plan.
@@ -63,7 +65,7 @@ func (fp *fixPlanner) compose(ctx context.Context) error {
 		return usageErr(err)
 	}
 	rin := fix.RenameInput(s.album, t)
-	rin.Root, rin.Paths = fp.root, r
+	rin.Root, rin.Paths, rin.Copy = fp.root, r, fp.copy
 	if rin.Facts, err = rename.Gather(rename.Needs(rin)); err != nil {
 		return failureErr(err)
 	}

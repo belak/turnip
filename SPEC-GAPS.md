@@ -136,6 +136,16 @@ date" and no screen, so its warnings (such as a `cover.jpg` that
 `tag --keep` first. The cover file is written after the ReplayGain
 measurement and before the per-file writes.
 
+**Import details** (4). `import` takes `--keep`, which the rules mention
+though the usage line does not. The "already imported" check runs before
+the review: when the target exists and holds the source's audio, `import`
+runs `fix` there (with its own screen) and then `--move`; a target holding
+other audio is an error naming both. When the copy plans differently, the
+copy's plan is shown and, once approved, applied without copying again.
+Each copied file is checked by content hash, and each audio file also by
+`flac -t` and its audio identity. `-n` removes a leftover staging
+directory too, since that is not a change to the album.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

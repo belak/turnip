@@ -10,8 +10,10 @@ const (
 	Staged = "staged"
 	// ContentRenamed follows renaming a retagged file over a master file.
 	ContentRenamed = "content-renamed"
-	// PathRenamed follows moving a master album directory or file.
+	// PathRenamed follows renaming a file.
 	PathRenamed = "path-renamed"
+	// AlbumMoved follows moving an album directory.
+	AlbumMoved = "album-moved"
 	// IntentWritten follows renaming a new turnip.toml into place.
 	IntentWritten = "intent-written"
 	// EditorClosed follows the editor exiting during an edit.

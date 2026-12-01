@@ -13,6 +13,10 @@ import (
 	"github.com/belak/turnip/internal/review"
 )
 
+// errShowAgain from apply shows the screen again, with whatever plan it
+// now holds, instead of ending.
+var errShowAgain = errors.New("show again")
+
 // reviewLoop shows a change screen and asks until it is applied or quit.
 // replan takes the text saved in the editor; an *intent.Error from it
 // reopens the editor with the problems on top. A loop without proposed
@@ -66,7 +70,11 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 		choices = append(choices, choice{"q", "quit"}, choice{"v", "show all"})
 		switch a.ask(choices) {
 		case "a":
-			if err := l.apply(ctx); err != nil {
+			err := l.apply(ctx)
+			if errors.Is(err, errShowAgain) {
+				continue
+			}
+			if err != nil {
 				return failureErr(err)
 			}
 			return nil

@@ -10,10 +10,13 @@ support is limited.
 
 ## Status
 
-Built so far: `tag`, `rename`, `gain`, `art`, `fix`, and `doctor`.
-`import` comes next.
+All of v2's commands are built: `tag`, `rename`, `gain`, `art`, `fix`,
+`import`, and `doctor`.
 
 ```sh
+turnip import ~/rips/kind-of-blue              # release prompt, review, copy in, done
+turnip import --release URL --move ~/rips/x    # skip the prompt, remove the rip after
+turnip fix ~/music/Artist/Album                # bring an album up to date
 turnip tag ~/rips/kind-of-blue                 # release from the tags, or asked for
 turnip tag --release URL ~/music/Artist/Album  # tag against another release
 turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
@@ -66,6 +69,15 @@ error, and 3 when `-n` found changes.
   writes each file once (text tags, cover, and gain tags together), and
   renames last. Adopting a library already under the root is a shell loop
   of `fix`.
+- `import [--release ID|URL] [--local] [--keep FIELDS] [--move] [--root R]
+  [-n] SRC` plans `fix` on a rip outside the root, which it never changes,
+  and shows the screen. On approval it copies the rip into
+  `root/.turnip-staging/` through verified copies (filtered by
+  `[sidecars]`; `turnip.toml` and the cover file always travel), plans
+  again from the copy (showing it again if anything differs), fixes the
+  copy, and moves it to its template path. `--move` then removes what was
+  copied. An album already at its target is finished in place, so an
+  interrupted import is finished by running it again.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

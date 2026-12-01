@@ -43,6 +43,9 @@ planning again changes nothing.
   merges their edits into one write per file; `Executor` applies in the
   spec's order; tests for idempotence and that fix's plan equals the
   standalone stages'
+- `internal/importer` - import's copy flow around fix: staging under the
+  root, sidecar selection, verified copies, "already imported", comparing
+  the copy's plan with the source's, `--move`
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
   and art

@@ -44,6 +44,9 @@ type Input struct {
 	Paths *paths.Renderer
 	// Facts are what Gather read for Needs.
 	Facts Facts
+	// Copy is set when the album is copied under the root before it
+	// moves, as import does: its own filesystem and parents do not matter.
+	Copy bool
 }
 
 // Facts are what the plan knows about the filesystem.
@@ -80,8 +83,10 @@ type Move struct {
 // Plan is the rename stage's work for one album.
 type Plan struct {
 	// From is the album directory now and To where it goes, both
-	// absolute; equal when it stays.
+	// absolute; equal when it stays. Target is the template's directory
+	// even when an error keeps the album where it is.
 	From, To string
+	Target   string
 	// Moves are the file renames inside From, in order.
 	Moves []Move
 	// Unlink lists extra names of files that are links to another file in
@@ -179,8 +184,11 @@ func Make(in Input) *Plan {
 			p.Unlink = append(p.Unlink, a.Files[i].Name)
 		}
 	}
+	if r.Dir != "" {
+		p.Target = filepath.Join(in.Root, r.Dir)
+	}
 	if len(p.Errors) == 0 && r.Dir != "" {
-		p.To = filepath.Join(in.Root, r.Dir)
+		p.To = p.Target
 		checkDir(in, p, fail)
 	}
 	if len(p.Errors) == 0 {
@@ -204,7 +212,7 @@ func checkDir(in Input, p *Plan, fail func(string, ...any)) {
 		fail("%s/ is inside the album directory %s/", to, from)
 		return
 	}
-	if src, root := st[from], st[in.Root]; src.Dev != root.Dev {
+	if src, root := st[from], st[in.Root]; !in.Copy && src.Dev != root.Dev {
 		fail("%s/ is on another filesystem from the root %s; turnip does not move albums across filesystems", from, in.Root)
 		return
 	}
@@ -244,7 +252,7 @@ func checkDir(in Input, p *Plan, fail func(string, ...any)) {
 	}
 	// Directories the move may leave empty: the old parents under the
 	// root.
-	if rel, err := filepath.Rel(in.Root, filepath.Dir(from)); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(in.Root, filepath.Dir(from)); err == nil && !in.Copy && rel != "." && !strings.HasPrefix(rel, "..") {
 		for d := filepath.Dir(from); d != in.Root; d = filepath.Dir(d) {
 			p.Prune = append(p.Prune, d)
 		}
