@@ -18,8 +18,8 @@ import (
 type Image struct {
 	// Name is the file name in the album directory, for a file.
 	Name string
-	// From says where it is, for the screen: the file name, "embedded in
-	// 01.flac", or "the Cover Art Archive".
+	// From says where it is, for the screen: the file name, "the front
+	// cover in 01.flac", or "the Cover Art Archive".
 	From string
 	Data []byte
 }
@@ -128,7 +128,7 @@ func Make(in Input) *Plan {
 				continue
 			}
 			if info, err := Inspect(f.Front); err == nil {
-				cands = append(cands, candidate{Image{From: "embedded in " + f.Name, Data: f.Front}, info})
+				cands = append(cands, candidate{Image{From: "the front cover in " + f.Name, Data: f.Front}, info})
 			}
 		}
 		if in.Remote != nil {

@@ -124,6 +124,9 @@ type Plan struct {
 	// Effective holds each file's effective fields, aligned with the
 	// album's files, derived fields included.
 	Effective []meta.Values
+	// Gain and Art are the modes the planned turnip.toml sets, for the
+	// other stages.
+	Gain, Art intent.Mode
 	// Errors stop the apply; they are on the screen too.
 	Errors []string
 	Screen review.Album

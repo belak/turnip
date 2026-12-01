@@ -39,6 +39,10 @@ planning again changes nothing.
   filesystem facts it plans from; goldens in `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
+- `internal/fix` - composes the four stages into one plan and screen,
+  merges their edits into one write per file; `Executor` applies in the
+  spec's order; tests for idempotence and that fix's plan equals the
+  standalone stages'
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
   and art

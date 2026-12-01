@@ -10,8 +10,8 @@ support is limited.
 
 ## Status
 
-Built so far: `tag`, `rename`, `gain`, `art`, and `doctor`. `fix` and
-`import` come next.
+Built so far: `tag`, `rename`, `gain`, `art`, `fix`, and `doctor`.
+`import` comes next.
 
 ```sh
 turnip tag ~/rips/kind-of-blue                 # release from the tags, or asked for
@@ -60,6 +60,12 @@ error, and 3 when `-n` found changes.
   Archive's front is written as the cover file, in its own format.
   `--refresh` redoes that choice. With `art = "track"`, each file keeps its
   own front cover, normalized the same way.
+- `fix [--release ID|URL] [--local] [--refresh] [--root R] [-n] DIR` runs
+  `tag`, `art`, `gain`, and `rename` together, with one change screen and
+  one approval. It writes `turnip.toml`, measures ReplayGain if needed,
+  writes each file once (text tags, cover, and gain tags together), and
+  renames last. Adopting a library already under the root is a shell loop
+  of `fix`.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

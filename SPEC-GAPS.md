@@ -130,6 +130,12 @@ read-only for the album, so it is cached at once rather than on approval.
 date" and no screen, so its warnings (such as a `cover.jpg` that
 `art = "track"` ignores) are not shown.
 
+**`fix` flags** (2, 4). `fix --refresh` refetches the release, as `tag
+--refresh` does; it does not redo the cover choice, which only `art
+--refresh` does. `fix` has no `--keep`, as in the spec's usage line; run
+`tag --keep` first. The cover file is written after the ReplayGain
+measurement and before the per-file writes.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

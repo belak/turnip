@@ -474,6 +474,12 @@ func (pl *planner) finish() {
 		p.Intent = nil
 	}
 	p.Proposed = text
+	switch {
+	case pl.rewrite:
+		p.Gain, p.Art = pl.doc.Gain, pl.doc.Art
+	case pl.cur != nil:
+		p.Gain, p.Art = pl.cur.Gain, pl.cur.Art
+	}
 	p.Backup = pl.in.Disk != nil && p.Intent != nil && !intent.OnlyBaseChanged(pl.in.Disk, p.Intent)
 	if pl.in.Raw != nil && pl.in.Release != nil {
 		p.CacheID, p.CacheRaw = pl.in.Release.ID, pl.in.Raw

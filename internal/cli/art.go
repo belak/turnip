@@ -38,13 +38,12 @@ func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 	}
 }
 
-// artInput reads what an art plan needs. release is the album's release,
-// "" for none; the Cover Art Archive is asked only when the plan needs it.
-func (a *app) artInput(ctx context.Context, s *session, release string, refresh bool) (art.Input, error) {
-	in := art.Input{Album: s.album, Policy: art.FromConfig(s.cfg.Art), Release: release, Refresh: refresh}
-	if s.cur != nil {
-		in.Mode = s.cur.Art
-	}
+// artInput reads what an art plan needs into in, which names the album,
+// mode, and release; the Cover Art Archive is asked only when the plan
+// needs it.
+func (a *app) artInput(ctx context.Context, s *session, in art.Input) (art.Input, error) {
+	in.Policy = art.FromConfig(s.cfg.Art)
+	release, refresh := in.Release, in.Refresh
 	var err error
 	if in.Covers, in.Named, err = art.ReadLocal(s.album, in.Policy); err != nil {
 		return in, failureErr(err)
@@ -72,7 +71,11 @@ func (a *app) art(ctx context.Context, arg string, refresh, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	in, err := a.artInput(ctx, s, s.albumRelease(), refresh)
+	in := art.Input{Album: s.album, Release: s.albumRelease(), Refresh: refresh}
+	if s.cur != nil {
+		in.Mode = s.cur.Art
+	}
+	in, err = a.artInput(ctx, s, in)
 	if err != nil {
 		return err
 	}
