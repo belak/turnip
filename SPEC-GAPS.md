@@ -4,12 +4,12 @@ Places where a spec is ambiguous or silent, with the section and what was
 needed. Resolved entries record the decision until the spec itself is
 updated.
 
-## v2
+## v2: open
 
 Gaps in the v2 spec (`docs/handoff/turnip-v2-spec.md`), which replaces the
 redesign spec below. Each entry records the choice made so the build could
-continue. Entries marked "Decided with Kaleb" are settled; the rest are
-not yet.
+continue; none is settled with Kaleb yet. Settled ones move to the next
+section.
 
 **Commented lines** (3.1). The example ends the `[album]` commented lines
 with `# MB` but the track lines with nothing. A commented line has no note
@@ -23,32 +23,12 @@ registry level. Followed 3.6: album-level fields go under `[album]` when
 every track agrees and under each track otherwise, and track-level fields
 (such as `artist`) always go under each track.
 
-**Release IDs only, no URLs** (2.1, 3.1). Decided with Kaleb, against 2.1:
-`mb_release`, `--release`, and the release prompt all take a bare release
-ID, and a URL is an error ("is not a MusicBrainz release ID").
-
-**Clearing** (3.1). Decided with Kaleb: only `""` and `[]` clear a field.
-`0` on a number field and `false` on a flag are errors that say to use
-`""`, and a flag is written as `true` or `""`.
-
-**Which fields `tags.fields` may list** (1, 6). Any registry field with a
-file tag except the `rg_*` values: the default is all of them, including the
-derived `discs` and `disc_tracks` and the `mb_*` IDs. `year` and `cover` have
-no tag of their own and cannot be listed. On a released album the IDs
-matching uses are written whatever the list says: section 1's two mapping
-IDs, plus `mb_trackid` (the recording), which a rematch maps by.
-
 **Wrong-type dates** (3.5). A date must be `"YYYY"`, `"YYYY-MM"`, or
 `"YYYY-MM-DD"` (a TOML date or a bare year also work).
 
 **Local header** (3.2). The spec shows no header comment on a local
 album's file. Turnip writes a three-line header like the released one,
 saying that every value is written and a deleted line clears its tag.
-
-**`paths.root` has no default** (2.4, 6). Decided with Kaleb: section 6
-lists `root = "~/music"` among values that all have defaults, but the root
-must be set somewhere: `--root`, `TURNIP_ROOT`, or `paths.root`. `rename`,
-`fix`, and `import` error without one.
 
 **Staging for retags** (2.1). "Staged and verified as today" stages under
 the root, which `tag` does not need. Each file is copied into a
@@ -157,6 +137,30 @@ breaks when the file is renamed, yet 2.4 says `rename` never touches
 the new files and a qualified key follows its file (a rewrite). A
 standalone `rename` of files that share audio still leaves their qualified
 keys behind; the next `tag` reports the entries as matching no file.
+
+## v2: decided with Kaleb
+
+**Release IDs only, no URLs** (2.1, 3.1). Against 2.1: `mb_release`,
+`--release`, and the release prompt all take a bare release ID, and a URL
+is an error ("is not a MusicBrainz release ID").
+
+**Clearing** (3.1). Each type clears with its zero value: `""` for text
+and dates, `0` for numbers, `false` for flags, and `[]` for lists. Another
+type's zero value (`""` on a number, `[]` on a string) is a type error. The
+spec says `""` (or `[]`) clears any field; generated files write the
+per-type form.
+
+**`paths.root` has no default** (2.4, 6). Section 6 lists `root =
+"~/music"` among values that all have defaults, but the root must be set
+somewhere: `--root`, `TURNIP_ROOT`, or `paths.root`. `rename`,
+`fix`, and `import` error without one.
+
+**Which fields `tags.fields` may list** (1, 6). Any registry field with a
+file tag except the `rg_*` values: the default is all of them, including the
+derived `discs` and `disc_tracks` and the `mb_*` IDs. `year` and `cover` have
+no tag of their own and cannot be listed. On a released album the IDs
+matching uses are written whatever the list says: section 1's two mapping
+IDs, plus `mb_trackid` (the recording), which a rematch maps by.
 
 ## Redesign spec
 

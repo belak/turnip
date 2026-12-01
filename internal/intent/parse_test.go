@@ -197,18 +197,18 @@ rg_track_gain = "x"
 date = "August 1959"
 compilation = "yes"
 number = -1
-disc = 0
+disc = ""
 original_date = false
 title = "a\nb"
 `,
 			want: []string{
-				`[album]: compilation: want true, or "" to clear`,
-				`[album]: disc: want a positive number, or "" to clear`,
-				`[album]: original_date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD"`,
-				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD"`,
+				`[album]: compilation: want true, or false to clear`,
+				`[album]: disc: want a number, or 0 to clear`,
+				`[album]: original_date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
+				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
 				`[album]: unknown field "genr"`,
 				`[album]: mb_albumid cannot be set in turnip.toml`,
-				`[album]: number: want a positive number, or "" to clear`,
+				`[album]: number: want a number, or 0 to clear`,
 				`[album]: rg_track_gain cannot be set in turnip.toml`,
 				`[album]: title: must be one line`,
 				`[album]: year cannot be set in turnip.toml`,
@@ -226,13 +226,13 @@ title = "a\nb"
 		},
 		{
 			name: "track problems name the comment",
-			doc:  "mb_release = \"\"\n[track.\"" + idB + "\"]  # 03. Blue in Green.flac\nalbum = []\n",
+			doc:  "mb_release = \"\"\n[track.\"" + idB + "\"]  # 03. Blue in Green.flac\nalbum = \"\"\n",
 			want: []string{`[track."` + idB + `"] (03. Blue in Green.flac): album cannot be empty`},
 		},
 		{
 			name: "array on a single-valued field",
 			doc:  "mb_release = \"\"\n[album]\ngenre = [\"Jazz\", \"Bop\"]\n",
-			want: []string{`[album]: genre: holds one value, not an array`},
+			want: []string{`[album]: genre: want a string, or "" to clear`},
 		},
 	}
 	for _, c := range cases {
@@ -252,9 +252,9 @@ func TestParseClears(t *testing.T) {
 	in, err := parse(t, `mb_release = ""
 [album]
 genre = ""
-date = []
-disc = ""
-compilation = ""
+date = ""
+disc = 0
+compilation = false
 `, files)
 	assert.NoError(t, err)
 	for _, name := range []string{"genre", "date", "disc", "compilation"} {
@@ -284,10 +284,14 @@ func assertProblems(t *testing.T, err error, want ...string) {
 	}
 }
 
-func TestParseZeroAndFalseAreNotClears(t *testing.T) {
-	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = false\n[track.\""+idA+"\"]\nnumber = 0\n", files)
+// TestParseClearsMatchTheType checks that a clear is the field type's
+// zero value, and that another type's is an error.
+func TestParseClearsMatchTheType(t *testing.T) {
+	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = \"\"\ndate = 0\n[track.\""+idA+"\"]\nnumber = \"\"\ntitle = []\n", files)
 	assertProblems(t, err,
-		`[album]: compilation: want true, or "" to clear`,
-		`[track."`+idA+`"]: number: want a positive number, or "" to clear`,
+		`[album]: compilation: want true, or false to clear`,
+		`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
+		`[track."`+idA+`"]: number: want a number, or 0 to clear`,
+		`[track."`+idA+`"]: title: want a string, or "" to clear`,
 	)
 }
