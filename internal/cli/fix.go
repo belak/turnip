@@ -29,7 +29,7 @@ func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
 	return &ff.Command{
 		Name:      "fix",
-		Usage:     "turnip fix [--release ID|URL] [--local] [--refresh] [--root R] [-n] DIR",
+		Usage:     "turnip fix [--release ID] [--local] [--refresh] [--root R] [-n] DIR",
 		ShortHelp: "run tag, art, gain, and rename on an album, with one approval",
 		LongHelp: "Plans tag, rename, gain, and art together and shows one change\n" +
 			"screen: the tag changes and renames, plus a line each for the cover\n" +

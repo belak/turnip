@@ -28,7 +28,7 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	flags.BoolVar(&o.move, 0, "move", "remove the source's copied files once the import is done")
 	return &ff.Command{
 		Name:      "import",
-		Usage:     "turnip import [--release ID|URL] [--local] [--keep FIELDS] [--move] [--root R] [-n] SRC",
+		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move] [--root R] [-n] SRC",
 		ShortHelp: "copy an album into the root and fix the copy",
 		LongHelp: "Plans fix on SRC, which is only read, and shows the change screen.\n" +
 			"On approval SRC is copied through verified copies into a staging\n" +

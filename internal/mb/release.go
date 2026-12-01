@@ -5,7 +5,6 @@ package mb
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -306,22 +305,4 @@ func (r *Release) Areas() []string {
 		out = append(out, ev.Area.Codes...)
 	}
 	return out
-}
-
-var releaseURL = regexp.MustCompile(`musicbrainz\.org/release/([0-9a-f-]{36})`)
-
-// ParseReleaseID reads a release ID or a MusicBrainz release URL into an
-// ID. A release-group URL is refused.
-func ParseReleaseID(s string) (string, error) {
-	s = strings.TrimSpace(s)
-	if IsMBID(s) {
-		return s, nil
-	}
-	if strings.Contains(s, "musicbrainz.org/release-group/") {
-		return "", errors.New("a release-group URL names no single release; paste a release URL")
-	}
-	if m := releaseURL.FindStringSubmatch(s); m != nil && IsMBID(m[1]) {
-		return m[1], nil
-	}
-	return "", fmt.Errorf("%q is not a MusicBrainz release ID or URL", s)
 }

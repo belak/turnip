@@ -44,10 +44,10 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = ""  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = ""  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
@@ -121,10 +121,10 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-genre            = "Jazz"   # MB: (none)
+genre            = "Jazz"  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = ""    # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
@@ -205,10 +205,10 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = ""  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = ""  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
@@ -279,10 +279,10 @@ mb_release = "00000000-0000-4000-8000-000000000002"
 # album            = "Kind of Blue (Legacy Edition)"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-genre            = "Jazz"   # MB: (none)
+genre            = "Jazz"  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = ""    # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What (Live)"
@@ -410,10 +410,10 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = ""  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = ""  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
@@ -560,8 +560,8 @@ turnip.toml: will be created
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# genre       = ""     # MB: (none)
-# compilation = false  # MB: (none)
+# genre       = ""  # MB: (none)
+# compilation = ""  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"

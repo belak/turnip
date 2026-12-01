@@ -8,7 +8,8 @@ updated.
 
 Gaps in the v2 spec (`docs/handoff/turnip-v2-spec.md`), which replaces the
 redesign spec below. Each entry records the choice made so the build could
-continue; none is settled with Kaleb yet.
+continue. Entries marked "Decided with Kaleb" are settled; the rest are
+not yet.
 
 **Commented lines** (3.1). The example ends the `[album]` commented lines
 with `# MB` but the track lines with nothing. A commented line has no note
@@ -22,17 +23,20 @@ registry level. Followed 3.6: album-level fields go under `[album]` when
 every track agrees and under each track otherwise, and track-level fields
 (such as `artist`) always go under each track.
 
-**`mb_release` holds an ID** (2.1, 3.1). A URL in `turnip.toml` is an error
-("is not a MusicBrainz release ID"), since 2.1 parses URLs only at the
-command line boundary.
+**Release IDs only, no URLs** (2.1, 3.1). Decided with Kaleb, against 2.1:
+`mb_release`, `--release`, and the release prompt all take a bare release
+ID, and a URL is an error ("is not a MusicBrainz release ID").
 
-**Clearing** (3.1). Besides `""` and `[]`, `0` on a number field and
-`false` on a flag also clear it, since the tags hold nothing for either.
+**Clearing** (3.1). Decided with Kaleb: only `""` and `[]` clear a field.
+`0` on a number field and `false` on a flag are errors that say to use
+`""`, and a flag is written as `true` or `""`.
 
 **Which fields `tags.fields` may list** (1, 6). Any registry field with a
 file tag except the `rg_*` values: the default is all of them, including the
 derived `discs` and `disc_tracks` and the `mb_*` IDs. `year` and `cover` have
-no tag of their own and cannot be listed.
+no tag of their own and cannot be listed. On a released album the IDs
+matching uses are written whatever the list says: section 1's two mapping
+IDs, plus `mb_trackid` (the recording), which a rematch maps by.
 
 **Wrong-type dates** (3.5). A date must be `"YYYY"`, `"YYYY-MM"`, or
 `"YYYY-MM-DD"` (a TOML date or a bare year also work).
@@ -41,10 +45,10 @@ no tag of their own and cannot be listed.
 album's file. Turnip writes a three-line header like the released one,
 saying that every value is written and a deleted line clears its tag.
 
-**`paths.root` has no default** (2.4, 6). Section 6 lists `root =
-"~/music"` among values that all have defaults, but 2.4 says `--root` or
-`paths.root` is required and `rename` errors without either. The default
-is empty, so nothing moves to a guessed root.
+**`paths.root` has no default** (2.4, 6). Decided with Kaleb: section 6
+lists `root = "~/music"` among values that all have defaults, but the root
+must be set somewhere: `--root`, `TURNIP_ROOT`, or `paths.root`. `rename`,
+`fix`, and `import` error without one.
 
 **Staging for retags** (2.1). "Staged and verified as today" stages under
 the root, which `tag` does not need. Each file is copied into a

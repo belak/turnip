@@ -17,8 +17,9 @@ import (
 )
 
 // mappingFields are written on every released album, whatever tags.fields
-// says, since they record which track each file is.
-var mappingFields = []string{"mb_albumid", "mb_releasetrackid"}
+// says: the release, the release track, and the recording, which find the
+// release and map the files to its tracks.
+var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 
 // Make plans the tag stage. A turnip.toml that does not parse is an
 // *intent.Error; --keep naming a field it cannot keep is an error too.

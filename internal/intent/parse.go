@@ -252,8 +252,8 @@ func warnings(in *Intent, files []File) []string {
 
 var dateRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 
-// convert reads a field's TOML value. A cleared field ("", [], 0, or
-// false) is an empty, non-nil list.
+// convert reads a field's TOML value. A cleared field ("" or []) is an
+// empty, non-nil list.
 func convert(f meta.Field, v any) ([]string, error) {
 	if arr, ok := v.([]any); ok {
 		if len(arr) == 0 {
@@ -282,32 +282,16 @@ func convert(f meta.Field, v any) ([]string, error) {
 		}
 		return nil, errors.New("want a string or an array of strings")
 	case f.Type == meta.Int:
-		switch x := v.(type) {
-		case int64:
-			if x < 0 {
-				return nil, errors.New("must not be negative")
-			}
-			if x == 0 {
-				return []string{}, nil
-			}
-			return []string{strconv.FormatInt(x, 10)}, nil
-		case string:
-			if n, err := strconv.Atoi(x); err == nil && n >= 0 {
-				if n == 0 {
-					return []string{}, nil
-				}
-				return []string{strconv.Itoa(n)}, nil
-			}
+		x, ok := v.(int64)
+		if !ok || x <= 0 {
+			return nil, errors.New(`want a positive number, or "" to clear`)
 		}
-		return nil, errors.New("want a number")
+		return []string{strconv.FormatInt(x, 10)}, nil
 	case f.Type == meta.Bool:
-		if x, ok := v.(bool); ok {
-			if x {
-				return []string{"1"}, nil
-			}
-			return []string{}, nil
+		if x, ok := v.(bool); ok && x {
+			return []string{"1"}, nil
 		}
-		return nil, errors.New("want true or false")
+		return nil, errors.New(`want true, or "" to clear`)
 	case f.Type == meta.Date:
 		switch x := v.(type) {
 		case string:

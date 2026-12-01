@@ -340,7 +340,7 @@ func TestFieldsLimitWhatIsWritten(t *testing.T) {
 	p := make_(t, in)
 	assert.Equal(t, map[string][]string{
 		"TITLE": {"So What"}, "ALBUM": {"Kind of Blue"}, "ALBUMARTIST": {"Miles Davis"},
-		"MUSICBRAINZ_ALBUMID": {mbid(1)}, "MUSICBRAINZ_RELEASETRACKID": {"rt-1-1"},
+		"MUSICBRAINZ_ALBUMID": {mbid(1)}, "MUSICBRAINZ_RELEASETRACKID": {"rt-1-1"}, "MUSICBRAINZ_TRACKID": {"rec-1"},
 	}, p.Edits[0].Change.Text)
 	assertIdempotent(t, in, p)
 }

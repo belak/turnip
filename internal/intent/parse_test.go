@@ -197,14 +197,18 @@ rg_track_gain = "x"
 date = "August 1959"
 compilation = "yes"
 number = -1
+disc = 0
+original_date = false
 title = "a\nb"
 `,
 			want: []string{
-				`[album]: compilation: want true or false`,
+				`[album]: compilation: want true, or "" to clear`,
+				`[album]: disc: want a positive number, or "" to clear`,
+				`[album]: original_date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD"`,
 				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD"`,
 				`[album]: unknown field "genr"`,
 				`[album]: mb_albumid cannot be set in turnip.toml`,
-				`[album]: number: must not be negative`,
+				`[album]: number: want a positive number, or "" to clear`,
 				`[album]: rg_track_gain cannot be set in turnip.toml`,
 				`[album]: title: must be one line`,
 				`[album]: year cannot be set in turnip.toml`,
@@ -249,8 +253,8 @@ func TestParseClears(t *testing.T) {
 [album]
 genre = ""
 date = []
-disc = 0
-compilation = false
+disc = ""
+compilation = ""
 `, files)
 	assert.NoError(t, err)
 	for _, name := range []string{"genre", "date", "disc", "compilation"} {
@@ -278,4 +282,12 @@ func assertProblems(t *testing.T, err error, want ...string) {
 		}
 		assert.True(t, found, "missing %q in %q", w, ie.Problems)
 	}
+}
+
+func TestParseZeroAndFalseAreNotClears(t *testing.T) {
+	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = false\n[track.\""+idA+"\"]\nnumber = 0\n", files)
+	assertProblems(t, err,
+		`[album]: compilation: want true, or "" to clear`,
+		`[track."`+idA+`"]: number: want a positive number, or "" to clear`,
+	)
 }

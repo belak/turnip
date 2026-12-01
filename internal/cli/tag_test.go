@@ -58,13 +58,13 @@ func TestTagFirstRunFromTags(t *testing.T) {
 	assert.Equal(t, dir+": up to date\n", out)
 }
 
-func TestTagReleaseURLAndLocal(t *testing.T) {
+func TestTagReleaseAndLocal(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
 	srv.add(release(1, relOpts{tracks: 2, titles: []string{"One", "Two"}}))
 	dir := e.rip(t, "a", 2)
 
-	code, _, stderr := e.answer(t, "a\n", "tag", "--release", "https://musicbrainz.org/release/"+mbid(1), dir)
+	code, _, stderr := e.answer(t, "a\n", "tag", "--release", mbid(1), dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
 
@@ -107,7 +107,7 @@ func TestTagUsage(t *testing.T) {
 		{"tag"},
 		{"tag", dir, dir},
 		{"tag", "--release", "nope", dir},
-		{"tag", "--release", "https://musicbrainz.org/release-group/" + mbid(1), dir},
+		{"tag", "--release", "https://musicbrainz.org/release/" + mbid(1), dir},
 		{"tag", "--local", "--release", mbid(1), dir},
 		{"tag", filepath.Join(e.dir, "missing")},
 		{"tag", e.root},
@@ -142,10 +142,10 @@ func TestTagPrompt(t *testing.T) {
 	_, err := os.Stat(filepath.Join(other, "turnip.toml"))
 	assert.True(t, os.IsNotExist(err))
 
-	// A pasted URL, after a bad answer.
-	code, _, stderr = e.answer(t, "nonsense\nhttps://musicbrainz.org/release/"+mbid(2)+"\na\n", "tag", other)
+	// A pasted ID, after a URL, which is not one.
+	code, _, stderr = e.answer(t, "https://musicbrainz.org/release/"+mbid(2)+"\n"+mbid(2)+"\na\n", "tag", other)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, `"nonsense" is not a MusicBrainz release ID or URL`)
+	assert.Contains(t, stderr, `"https://musicbrainz.org/release/`+mbid(2)+`" is not a MusicBrainz release ID`)
 }
 
 func TestTagEdit(t *testing.T) {

@@ -15,10 +15,10 @@ All of v2's commands are built: `tag`, `rename`, `gain`, `art`, `fix`,
 
 ```sh
 turnip import ~/rips/kind-of-blue              # release prompt, review, copy in, done
-turnip import --release URL --move ~/rips/x    # skip the prompt, remove the rip after
+turnip import --release ID --move ~/rips/x     # skip the prompt, remove the rip after
 turnip fix ~/music/Artist/Album                # bring an album up to date
 turnip tag ~/rips/kind-of-blue                 # release from the tags, or asked for
-turnip tag --release URL ~/music/Artist/Album  # tag against another release
+turnip tag --release ID ~/music/Artist/Album   # tag against another release
 turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
 turnip tag --refresh -n DIR                    # exit 3 when MusicBrainz changed it
 ```
@@ -29,17 +29,19 @@ for approval on a terminal; `-n` shows the change screen and stops. Exit
 status is 0 for success or nothing to do, 1 for a failure, 2 for a usage
 error, and 3 when `-n` found changes.
 
-- `tag [--release ID|URL] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
+- `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
   makes the album's text tags match its effective fields. The release is
   `--release`, else `mb_release` in `turnip.toml`, else the
   `MUSICBRAINZ_ALBUMID` every file has, else a prompt that searches
-  MusicBrainz (pick `1-9`, `/` to search again, paste an ID or URL, `l`
+  MusicBrainz (pick `1-9`, `/` to search again, paste a release ID, `l`
   local, `s` skip). Files map to release tracks by their
   `MUSICBRAINZ_RELEASETRACKID`, else by recording, number, and duration.
   Each field is the file's own `[track]` value in `turnip.toml`, else the
   `[album]` value, else MusicBrainz's. Only `tags.fields` are written and
   every other tag is removed, except the ReplayGain tags and pictures,
-  which `tag` leaves alone. `--keep genre,lyrics` seeds overrides from the
+  which `tag` leaves alone. A released album always gets the
+  `MUSICBRAINZ_ALBUMID`, `_RELEASETRACKID`, and `_TRACKID` tags, which
+  matching uses. `--keep genre,lyrics` seeds overrides from the
   current tags. The change screen waits for `[a] apply`, `[e] edit` (the
   proposed `turnip.toml`, re-planned when saved), `[q] quit`, or `[v] show
   all`.
@@ -63,13 +65,13 @@ error, and 3 when `-n` found changes.
   Archive's front is written as the cover file, in its own format.
   `--refresh` redoes that choice. With `art = "track"`, each file keeps its
   own front cover, normalized the same way.
-- `fix [--release ID|URL] [--local] [--refresh] [--root R] [-n] DIR` runs
+- `fix [--release ID] [--local] [--refresh] [--root R] [-n] DIR` runs
   `tag`, `art`, `gain`, and `rename` together, with one change screen and
   one approval. It writes `turnip.toml`, measures ReplayGain if needed,
   writes each file once (text tags, cover, and gain tags together), and
   renames last. Adopting a library already under the root is a shell loop
   of `fix`.
-- `import [--release ID|URL] [--local] [--keep FIELDS] [--move] [--root R]
+- `import [--release ID] [--local] [--keep FIELDS] [--move] [--root R]
   [-n] SRC` plans `fix` on a rip outside the root, which it never changes,
   and shows the screen. On approval it copies the rip into
   `root/.turnip-staging/` through verified copies (filtered by
@@ -99,8 +101,9 @@ composer = "Bill Evans"            # MB: "Miles Davis"
 ```
 
 A local album (`mb_release = ""`) holds every value, and a deleted line
-clears its tag. `gain` and `art` (`"album"` or `"track"`) set the modes
-for those tools. Turnip rewrites the file only on creation, a refresh
+clears its tag. `""` (or `[]`) clears a field; `0` and `false` are errors.
+`mb_release` is a bare release ID; turnip takes no URLs anywhere. `gain`
+and `art` (`"album"` or `"track"`) set the modes for those tools. Turnip rewrites the file only on creation, a refresh
 that changes its commented lines, a rematch, or `--keep`, and backs up a
 file it rewrites to `$XDG_STATE_HOME/turnip/backups/` first.
 

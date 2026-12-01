@@ -30,11 +30,10 @@ func (o tagOpts) request() (tag.Request, error) {
 		return req, usageErr(errors.New("--release and --local are mutually exclusive"))
 	}
 	if o.release != "" {
-		id, err := mb.ParseReleaseID(o.release)
-		if err != nil {
-			return req, usageErr(err)
+		if !mb.IsMBID(o.release) {
+			return req, usageErr(fmt.Errorf("--release: %q is not a MusicBrainz release ID", o.release))
 		}
-		req.Release = id
+		req.Release = o.release
 	}
 	req.Local = o.local
 	for _, f := range strings.Split(o.keep, ",") {
@@ -46,7 +45,7 @@ func (o tagOpts) request() (tag.Request, error) {
 }
 
 func (o *tagOpts) flags(fs *ff.FlagSet, keep bool) {
-	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release `ID or URL`")
+	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release `ID`")
 	fs.BoolVar(&o.local, 0, "local", "tag without a release: turnip.toml holds every value")
 	fs.BoolVar(&o.refresh, 0, "refresh", "fetch the release again and show what MusicBrainz changed")
 	if keep {
@@ -61,7 +60,7 @@ func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 	o.flags(flags, true)
 	return &ff.Command{
 		Name:      "tag",
-		Usage:     "turnip tag [--release ID|URL] [--local] [--refresh] [--keep FIELDS] [-n] DIR",
+		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR",
 		ShortHelp: "make an album's tags match its release and turnip.toml",
 		LongHelp: "DIR is an album directory, or a file in one. The release is\n" +
 			"--release, else mb_release in turnip.toml, else the MUSICBRAINZ_ALBUMID\n" +
@@ -246,8 +245,8 @@ func (tp *tagPlanner) executor() *tag.Executor {
 	}
 }
 
-// chooseRelease is the release prompt: search candidates, a pasted ID or
-// URL, local, or skip. It reports false to skip.
+// chooseRelease is the release prompt: search candidates, a pasted ID,
+// local, or skip. It reports false to skip.
 func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) {
 	title, artist := tag.Query(s.album)
 	fmt.Fprintf(a.stderr, "%s: %s, no release\n", s.album.Dir, plural(len(s.album.Files), "file", "files"))
@@ -279,7 +278,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 	}
 	search()
 	for {
-		keys := "[/] search  paste a release ID or URL  [l] local  [s] skip:"
+		keys := "[/] search  paste a release ID  [l] local  [s] skip:"
 		if len(cands) > 0 {
 			keys = fmt.Sprintf("[1-%d] pick  ", len(cands)) + keys
 		}
@@ -307,12 +306,11 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 		if n := pick(answer, len(cands)); n > 0 {
 			return tag.Target{Release: cands[n-1].Release.ID, Source: tag.FromPrompt}, true
 		}
-		id, err := mb.ParseReleaseID(answer)
-		if err != nil {
-			a.warn("%v", err)
+		if !mb.IsMBID(answer) {
+			a.warn("%q is not a MusicBrainz release ID", answer)
 			continue
 		}
-		return tag.Target{Release: id, Source: tag.FromPrompt}, true
+		return tag.Target{Release: answer, Source: tag.FromPrompt}, true
 	}
 }
 
