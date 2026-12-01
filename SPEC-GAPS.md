@@ -11,53 +11,13 @@ redesign spec below. Each entry records the choice made so the build could
 continue; none is settled with Kaleb yet. Settled ones move to the next
 section.
 
-**Commented lines** (3.1). The example ends the `[album]` commented lines
-with `# MB` but the track lines with nothing. A commented line has no note
-when the release has a value, and `# MB: (none)` when it has none. An
-override's note is `# MB: <value>`, `(none)`, or `(varies)` for an
-`[album]` override of a field that differs between tracks.
-
-**Seeding placement** (3.2, 3.6). 3.2 says `tag --local` puts "a field equal
-on every track under `[album]`"; 3.6 says seeding puts each field at its
-registry level. Followed 3.6: album-level fields go under `[album]` when
-every track agrees and under each track otherwise, and track-level fields
-(such as `artist`) always go under each track.
-
 **Wrong-type dates** (3.5). A date must be `"YYYY"`, `"YYYY-MM"`, or
 `"YYYY-MM-DD"` (a TOML date or a bare year also work).
 
 **Local header** (3.2). The spec shows no header comment on a local
-album's file. Turnip writes a three-line header like the released one,
-saying that every value is written and a deleted line clears its tag.
-
-**Staging for retags** (2.1). "Staged and verified as today" stages under
-the root, which `tag` does not need. Each file is copied into a
-`.turnip-tmp-<random>` directory inside the album directory (same
-filesystem), written, verified with `flac -t`, its audio identity, and a
-read-back, then renamed over the original. `inspect` skips such entries,
-and the next write in the album removes any a crash left. `turnip.toml` is
-written the same way.
-
-**When a refresh rewrites `turnip.toml`** (2.1, 3.3). A refresh (asked for,
-or a cache miss for an album that names its release) rewrites the file only
-when an existing commented line would change. Commented lines the user
-deleted do not count, so a sparse file stays sparse and an unchanged
-release reports "up to date".
-
-**Seeding a new local track is a rewrite** (3.2, 3.3). 3.3's list of
-rewrite events omits it, but a local album's file holds every value, so the
-new track's table is written. Seeded values equal to `[album]` are left
-out of the track table.
-
-**What a backup guards** (3.3). "A rewrite that changes more than the
-commented lines" is read as: anything besides turnip's header, the
-commented base lines, the `# MB:` notes, and the file names after table
-headings differs, including the user's own comments.
-
-**Caching without a write** (2.1). "The new release is cached only on
-approval." When a fetched release changes nothing in the album there is
-nothing to approve; it is cached anyway, except under `-n`, so the next
-run does not fetch again.
+album's file. Turnip writes one line, saying that every value is written
+and a deleted line clears its tag, as the released file's two-line header
+says how overrides work.
 
 **Two files claiming one release track** (2.1). This is an error naming
 both, as the spec says, even when the matcher could place the second file
@@ -70,8 +30,9 @@ track count are looked up in full (one request a second) to check
 durations; the others show their track count instead.
 
 **Editing `mb_release` inside `e`** (2.1). The saved text is planned as a
-rematch from the release the edited text was proposed for, so overrides
-are re-evaluated exactly as with `--release`.
+rematch from the release the edited text was proposed for, exactly as
+with `--release`. Saving the editor unchanged after an error drops the
+edit rather than reopening it.
 
 **Quitting and terminals** (2.1, 5). `q` exits 0 with nothing written.
 Without a terminal and without `-n`, a plan with changes exits 1 ("needs a
@@ -86,10 +47,11 @@ named `.turnip-swap-<hash>.flac`, not `.turnip-swap-<hash>`, so the next run
 reads it as one of the album's tracks, plans its final name from its tags,
 and checks that name's hash.
 
-**Rename order** (2.4). Files are renamed inside the album directory
-first, then the directory moves. Of two names for one file, the one
-already at its target is kept, else the first in name order. Directories
-emptied by the move are removed only under the root, nearest first.
+**Rename order** (2.4). `turnip.toml`'s headings are written first, then
+the files are renamed inside the album directory, then the directory
+moves. Of two names for one file, the one already at its target is kept,
+else the first in name order. Directories emptied by the move are removed
+only under the root, nearest first.
 
 **The ReplayGain family** (1, 2.3). `gain` owns every `REPLAYGAIN_*` tag,
 so it writes exactly the four (or, in track mode, two) it computes and
@@ -130,14 +92,6 @@ Each copied file is checked by content hash, and each audio file also by
 `flac -t` and its audio identity. `-n` removes a leftover staging
 directory too, since that is not a change to the album.
 
-**Qualified keys and renames** (2.4, 3.0). A key qualified by a file name
-breaks when the file is renamed, yet 2.4 says `rename` never touches
-`turnip.toml` and cannot orphan an entry. Inside `fix` and `import`,
-`tag` plans with the names `rename` will give, so the table comments name
-the new files and a qualified key follows its file (a rewrite). A
-standalone `rename` of files that share audio still leaves their qualified
-keys behind; the next `tag` reports the entries as matching no file.
-
 **Pregap tracks** (2.1, 3.1, 6). A release can have a track 0, which
 MusicBrainz lists as the medium's `pregap` (mmhmm,
 `0643e593-4e93-4dd3-a048-6b297da73a67`). Turnip maps it like any track, so a
@@ -150,6 +104,44 @@ release prompt also looks up candidates with one track fewer than the rip,
 since a search result's count leaves the pregap out.
 
 ## v2: decided with Kaleb
+
+**No commented lines; few rewrites** (2.1, 3.1, 3.3). Against 3.1 and
+3.3: `turnip.toml` holds no commented MusicBrainz lines or `# MB:` notes;
+the change screen shows MusicBrainz's values. Turnip writes the whole file
+only when it creates it (a released album's has an empty table per track,
+for the keys) and when the album switches between local and released,
+backing the old file up first. Everything else edits the text in place and
+keeps the user's comments: `--release` sets `mb_release`, `--keep` and a
+new local track add lines or a table, and `rename` updates headings. A
+refresh never touches the file. An override that comes to equal
+MusicBrainz is a warning, never removed; going from local to released
+drops the local values equal to MusicBrainz, since that writes the file
+anew.
+
+**Seeding placement** (3.2, 3.6). `tag --local` follows 3.6: album-level
+fields go under `[album]` when every track agrees and under each track
+otherwise, and track-level fields (such as `artist`) always go under each
+track.
+
+**Staging for retags** (2.1). Each file is copied into a
+`.turnip-tmp-<random>` directory inside the album directory, so the
+staged copy is on the album's filesystem, written, verified with `flac
+-t`, its audio identity, and a read-back, then renamed over the original.
+`inspect` skips such entries, and the next write in the album removes any
+a crash left. `turnip.toml` is written the same way.
+
+**Caching without a write** (2.1). A fetched release that changes nothing
+in the album is cached anyway, except under `-n`, so the next run does not
+fetch again. A release whose changes are declined is not cached, so it
+never becomes the baseline silently.
+
+**Qualified keys and renames** (2.4, 3.0). Against 2.4's "never touches
+`turnip.toml`": `rename` points each renamed file's table at its new name,
+the key of a file that shares audio (`<audio-id>:<filename>`) and the
+heading comment that names it, and writes that before moving any file, so
+an interrupted rename leaves keys naming the planned files and running it
+again finishes. A rename by hand leaves a qualified key behind, and the
+next command reports the entry as matching no file.
 
 **Release IDs only, no URLs** (2.1, 3.1). Against 2.1: `mb_release`,
 `--release`, and the release prompt all take a bare release ID, and a URL

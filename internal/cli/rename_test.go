@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -89,4 +90,34 @@ func TestRenameSwapCrash(t *testing.T) {
 	assert.Contains(t, out, "2 files renamed")
 	assert.Equal(t, []string{"One"}, readTags(t, filepath.Join(dir, "01. One.flac"))["TITLE"])
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02. Two.flac"))["TITLE"])
+}
+
+// TestRenameQualifiedKeys renames two files with the same audio, whose
+// tables are keyed by audio and file name: rename moves the keys with the
+// files, and a rename by hand is an error.
+func TestRenameQualifiedKeys(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "Artist", "Album (2000)")
+	for _, f := range []struct{ name, title, n string }{{"a.flac", "Intro", "1"}, {"b.flac", "Intro (reprise)", "9"}} {
+		fixture.FLAC{Tags: fixture.Tags("ALBUM", "Album", "ALBUMARTIST", "Artist", "DATE", "2000", "TITLE", f.title, "TRACKNUMBER", f.n)}.Write(t, filepath.Join(dir, f.name))
+	}
+	code, _, stderr := e.answer(t, "a\n", "tag", "--local", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	toml := filepath.Join(dir, "turnip.toml")
+	assert.Contains(t, readFile(t, toml), `:b.flac"]   # b.flac`)
+
+	code, out, stderr := e.answer(t, "a\n", "rename", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "turnip.toml: its table headings follow the new names")
+	text := readFile(t, toml)
+	assert.Contains(t, text, `:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac`)
+	assert.False(t, strings.Contains(text, "b.flac"))
+	code, out, _ = e.cmd(t, "tag", dir)
+	assert.Equal(t, exitOK, code, out)
+	assert.Equal(t, dir+": up to date\n", out)
+
+	assert.NoError(t, os.Rename(filepath.Join(dir, "01. Intro.flac"), filepath.Join(dir, "x.flac")))
+	code, _, stderr = e.cmd(t, "tag", "-n", dir)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, ":01. Intro.flac (01. Intro.flac) matches no file; if the file was renamed, change its key")
 }

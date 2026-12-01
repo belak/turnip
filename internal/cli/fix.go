@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/peterbourgon/ff/v4"
 
@@ -71,13 +70,6 @@ func (fp *fixPlanner) compose(ctx context.Context) error {
 		return failureErr(err)
 	}
 	rp := rename.Make(rin)
-	// turnip.toml names the files as they will be after the rename.
-	if names := fix.Names(rp); !slices.Equal(names, fp.tp.in.Names) {
-		if err := fp.tp.remake(names); err != nil {
-			return failureErr(err)
-		}
-		t = fp.tp.plan
-	}
 	fp.gin = fix.GainInput(s.album, t)
 	if fp.gin.Measured, err = gain.Load(s.cache, gain.Needs(fp.gin)); err != nil {
 		return failureErr(err)

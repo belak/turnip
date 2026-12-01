@@ -6,6 +6,7 @@
 package rename
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/review"
@@ -47,6 +49,9 @@ type Input struct {
 	// Copy is set when the album is copied under the root before it
 	// moves, as import does: its own filesystem and parents do not matter.
 	Copy bool
+	// Intent is the album's turnip.toml, nil when it has none. Its table
+	// headings follow the renames.
+	Intent []byte
 }
 
 // Facts are what the plan knows about the filesystem.
@@ -96,7 +101,10 @@ type Plan struct {
 	// remove if the move leaves them empty.
 	Prune []string
 	// Names holds each file's final name, aligned with the album's files.
-	Names  []string
+	Names []string
+	// Intent is turnip.toml with its table headings following the
+	// renames, written before any file moves; nil when it does not change.
+	Intent []byte
 	Errors []string
 	Screen review.Album
 }
@@ -197,6 +205,9 @@ func Make(in Input) *Plan {
 	if len(p.Errors) > 0 {
 		p.To, p.Moves, p.Unlink, p.Prune = p.From, nil, nil, nil
 	}
+	if len(p.Errors) == 0 && in.Intent != nil {
+		rekeyIntent(in, p)
+	}
 	screen(in, p)
 	return p
 }
@@ -256,6 +267,27 @@ func checkDir(in Input, p *Plan, fail func(string, ...any)) {
 		for d := filepath.Dir(from); d != in.Root; d = filepath.Dir(d) {
 			p.Prune = append(p.Prune, d)
 		}
+	}
+}
+
+// rekeyIntent points turnip.toml's table headings at the files' new
+// names: the comment that names a file, and a key qualified by one.
+func rekeyIntent(in Input, p *Plan) {
+	var e intent.Edits
+	for i, f := range in.Album.Files {
+		to := p.Names[i]
+		if to == f.Name || slices.Contains(p.Unlink, f.Name) {
+			continue
+		}
+		e.Rekey = append(e.Rekey,
+			intent.Rekey{Old: f.AudioID, New: f.AudioID, OldName: f.Name, NewName: to},
+			intent.Rekey{Old: f.AudioID + ":" + f.Name, New: f.AudioID + ":" + to, OldName: f.Name, NewName: to})
+	}
+	if e.Empty() {
+		return
+	}
+	if text := intent.Edit(in.Intent, e); !bytes.Equal(text, in.Intent) {
+		p.Intent = text
 	}
 }
 
@@ -391,6 +423,9 @@ func screen(in Input, p *Plan) {
 			s.Notes = append(s.Notes, f.Name+" is a second name for another file in the album; it is removed")
 		}
 		s.Tracks = append(s.Tracks, t)
+	}
+	if p.Intent != nil {
+		s.Notes = append(s.Notes, intent.FileName+": its table headings follow the new names")
 	}
 	for _, m := range p.Moves {
 		if strings.HasPrefix(m.To, AsidePrefix) {

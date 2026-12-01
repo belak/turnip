@@ -26,6 +26,11 @@ var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 // Problems with the album itself (a file that maps to no track, a
 // required field with no value) are in Plan.Errors, and the plan still
 // has a screen and a proposed turnip.toml to edit.
+//
+// turnip.toml is written whole only when it is created or the album
+// changes kind (local or released). Otherwise turnip edits its text in
+// place, keeping everything else the user wrote: mb_release for another
+// release, and lines or tables it adds for --keep and new local tracks.
 func Make(in Input) (*Plan, error) {
 	pl := &planner{in: in, a: in.Album, allowed: map[string]bool{}}
 	for _, name := range in.Fields {
@@ -54,48 +59,35 @@ func Make(in Input) (*Plan, error) {
 
 	pl.p = &Plan{Dir: pl.a.Dir, Target: in.Target, Release: in.Release, Old: in.Disk}
 	pl.track = make([]meta.Layer, len(pl.files))
-	pl.keys = make([]string, len(pl.files))
+	pl.keys = intent.Keys(pl.files)
 	pl.seeded = make([]bool, len(pl.files))
-	pl.names = make([]string, len(pl.files))
-	final := make([]intent.File, len(pl.files))
-	for i, f := range pl.files {
-		pl.names[i] = f.Name
-		if in.Names != nil {
-			pl.names[i] = in.Names[i]
-		}
-		final[i] = intent.File{Name: pl.names[i], AudioID: f.AudioID}
-	}
-	pl.final = final
-	defaults := intent.Keys(final)
+	pl.adds = make([]meta.Layer, len(pl.files))
 	for i := range pl.files {
-		pl.keys[i] = defaults[i]
-		if pl.cur != nil {
-			if e, ok := pl.cur.Entry(i); ok {
-				pl.keys[i], pl.hasEntry = e.Key, append(pl.hasEntry, i)
+		pl.track[i], pl.adds[i] = meta.Layer{}, meta.Layer{}
+		if pl.cur == nil {
+			continue
+		}
+		if e, ok := pl.cur.Entry(i); ok {
+			pl.keys[i] = e.Key
+			if e.Fields != nil {
 				pl.track[i] = e.Fields.Clone()
-				if e.Name != "" && e.Name != pl.names[i] {
-					// A qualified key names the file; it follows the
-					// rename, which needs a rewrite.
-					pl.keys[i], pl.rekey = e.AudioID+":"+pl.names[i], true
-				}
 			}
 		}
-		if pl.track[i] == nil {
-			pl.track[i] = meta.Layer{}
-		}
+	}
+	pl.album, pl.albumAdds = meta.Layer{}, meta.Layer{}
+	if pl.cur != nil && pl.cur.Album != nil {
+		pl.album = pl.cur.Album.Clone()
 	}
 	if pl.cur != nil {
-		pl.album = pl.cur.Album.Clone()
 		pl.warnings = append(pl.warnings, pl.cur.Warnings...)
 	}
-	if pl.album == nil {
-		pl.album = meta.Layer{}
-	}
 
+	creation := !in.HasWas
+	pl.switching = in.HasWas && (in.Was == "") != in.Target.Local
 	if in.Target.Local {
-		pl.local()
+		pl.local(creation)
 	} else {
-		pl.released()
+		pl.released(creation)
 	}
 	pl.finish()
 	return pl.p, nil
@@ -111,29 +103,27 @@ type planner struct {
 
 	// base holds each file's release values, nil on a local album.
 	base []meta.Values
-	// album and track are the layers to apply and write; keys the table
-	// key of each file.
+	// album and track are the layers the effective fields come from;
+	// keys the table key of each file.
 	album meta.Layer
 	track []meta.Layer
 	keys  []string
-	// hasEntry lists the files with a table in turnip.toml.
-	hasEntry []int
-	// names are the files' names after any rename, and rekey is set when
-	// a qualified key has to follow one.
-	names []string
-	final []intent.File
-	rekey bool
+	// albumAdds and adds are the values to add to turnip.toml's text:
+	// --keep's, and a new local track's.
+	albumAdds meta.Layer
+	adds      []meta.Layer
 	// seeded marks local files new to the album, seeded from their tags.
 	seeded []bool
-	// mapping is each file's release track ID; positions their disc and
-	// number on the release.
+	// mapping is each file's release track ID.
 	mapping []string
 	// want holds the text tags each file gets.
-	want    []map[string][]string
-	rewrite bool
-	doc     intent.Doc
-	// overrides lists what a rewrite did to the overrides, for the screen.
-	overrides []string
+	want []map[string][]string
+	// replace is the whole turnip.toml to write, on creation or when the
+	// album changes kind; switching is the latter.
+	replace   *intent.Doc
+	switching bool
+	release   *string
+	notes     []string
 	warnings  []string
 }
 
@@ -169,7 +159,7 @@ func (pl *planner) mapTo(r *mb.Release) []string {
 	return m.Tracks
 }
 
-func (pl *planner) released() {
+func (pl *planner) released(creation bool) {
 	r := pl.in.Release
 	pl.mapping = pl.mapTo(r)
 	pl.base = make([]meta.Values, len(pl.files))
@@ -179,34 +169,47 @@ func (pl *planner) released() {
 			pl.base[i] = meta.Values{}
 		}
 	}
-
-	creation := !pl.in.HasWas
-	rematch := pl.in.HasWas && pl.in.Was != r.ID
-	keepAdded := pl.keep()
-	pl.rewrite = creation || rematch || keepAdded || pl.rekey
-
+	pl.keep()
 	redundant := pl.redundant()
-	if pl.in.Refresh && !pl.rewrite {
-		pl.doc = pl.releasedDoc(redundant)
-		pl.rewrite = intent.StaleBase(pl.in.Text, intent.Render(pl.doc))
-	}
-	if pl.rewrite {
-		pl.drop(redundant, rematch || pl.in.Refresh)
-	} else {
-		for _, r := range redundant {
-			pl.warnings = append(pl.warnings, fmt.Sprintf("%s equals MusicBrainz; removed at the next rewrite", r.describe(pl)))
+
+	switch {
+	case creation:
+		d := intent.Released(r.ID, pl.files, pl.in.Fields)
+		d.Album = pl.album
+		for i := range d.Tables {
+			d.Tables[i].Set = pl.track[i]
+		}
+		pl.replace = &d
+	case pl.switching:
+		// The local values become overrides only where they differ from
+		// the release.
+		for _, o := range redundant {
+			if o.file < 0 {
+				delete(pl.album, o.field)
+			} else {
+				delete(pl.track[o.file], o.field)
+			}
+		}
+		d := intent.Doc{Release: r.ID, Gain: pl.cur.Gain, Art: pl.cur.Art, Fields: pl.in.Fields, Album: pl.album}
+		for i, f := range pl.files {
+			d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: f.Name, Set: pl.track[i]})
+		}
+		pl.replace = &d
+		pl.notes = append(pl.notes, "local values equal to MusicBrainz are dropped; the rest stay as overrides")
+	default:
+		if pl.in.Was != r.ID {
+			pl.release = &r.ID
+		}
+		for _, o := range redundant {
+			pl.warnings = append(pl.warnings, o.describe(pl)+" equals MusicBrainz; delete the line")
 		}
 	}
-	if rematch {
-		pl.keptOverrides()
-	}
-	pl.doc = pl.releasedDoc(nil)
 }
 
-// keep seeds --keep's fields from the tags, as overrides. It reports
-// whether that changed any layer.
-func (pl *planner) keep() bool {
-	changed := false
+// keep seeds --keep's fields from the tags, as overrides, where the layer
+// does not set them already: an album-level field equal on every track
+// under [album], anything else under each track.
+func (pl *planner) keep() {
 	for _, name := range pl.in.Keep {
 		f, _ := meta.Lookup(name)
 		vals := make([][]string, len(pl.a.Files))
@@ -214,24 +217,20 @@ func (pl *planner) keep() bool {
 			vals[i] = file.Values[name]
 		}
 		shared := f.Album && !slices.ContainsFunc(vals, func(v []string) bool { return !meta.Equal(v, vals[0]) })
-		if shared && len(vals) > 0 && len(vals[0]) > 0 {
-			if cur, ok := pl.album.Lookup(name); !ok || !meta.Equal(cur, vals[0]) {
+		if shared && len(vals) > 0 {
+			if _, set := pl.album.Lookup(name); !set && len(vals[0]) > 0 {
 				pl.album[name] = slices.Clone(vals[0])
-				changed = true
+				pl.albumAdds[name] = slices.Clone(vals[0])
 			}
 			continue
 		}
 		for i, v := range vals {
-			if len(v) == 0 {
-				continue
-			}
-			if cur, ok := pl.track[i].Lookup(name); !ok || !meta.Equal(cur, v) {
+			if _, set := pl.track[i].Lookup(name); !set && len(v) > 0 {
 				pl.track[i][name] = slices.Clone(v)
-				changed = true
+				pl.adds[i][name] = slices.Clone(v)
 			}
 		}
 	}
-	return changed
 }
 
 // override names one value in a layer: a file's table, or [album] when
@@ -268,112 +267,26 @@ func (pl *planner) redundant() []override {
 	return out
 }
 
-// drop removes redundant overrides, noting each on the screen when show
-// is set.
-func (pl *planner) drop(redundant []override, show bool) {
-	for _, r := range redundant {
-		if show {
-			pl.overrides = append(pl.overrides, "dropped  "+r.describe(pl)+"  (now equals MusicBrainz)")
-		}
-		if r.file < 0 {
-			delete(pl.album, r.field)
-		} else {
-			delete(pl.track[r.file], r.field)
-		}
-	}
-}
-
-// keptOverrides lists the overrides a rematch keeps, and for [album]
-// values the tracks they still change.
-func (pl *planner) keptOverrides() {
-	for _, name := range pl.album.Names() {
-		var changes []string
-		for i := range pl.files {
-			if _, own := pl.track[i].Lookup(name); !own && !meta.Equal(pl.base[i][name], pl.album[name]) {
-				changes = append(changes, pl.pos(i))
-			}
-		}
-		line := "kept     " + override{file: -1, field: name}.describe(pl)
-		if len(changes) > 0 && len(changes) < len(pl.files) {
-			line += "  (changes " + strings.Join(changes, ", ") + ")"
-		}
-		pl.overrides = append(pl.overrides, line)
-	}
-	for i, l := range pl.track {
-		for _, name := range l.Names() {
-			pl.overrides = append(pl.overrides, fmt.Sprintf("kept     %s  (MB: %s)",
-				override{file: i, field: name}.describe(pl), show(pl.base[i][name])))
-		}
-	}
-}
-
-// releasedDoc is the turnip.toml a rewrite writes on a released album:
-// every table on creation, else the tables that exist plus any --keep
-// needed. without lists overrides to leave out.
-func (pl *planner) releasedDoc(without []override) intent.Doc {
-	skip := map[override]bool{}
-	for _, o := range without {
-		skip[o] = true
-	}
-	layer := func(l meta.Layer, file int) meta.Layer {
-		out := meta.Layer{}
-		for k, v := range l {
-			if !skip[override{file: file, field: k}] {
-				out[k] = v
-			}
-		}
-		return out
-	}
-	d := intent.Doc{Release: pl.in.Release.ID, Fields: pl.in.Fields, Album: layer(pl.album, -1), Base: pl.base}
-	if pl.cur != nil {
-		d.Gain, d.Art = pl.cur.Gain, pl.cur.Art
-	}
-	for i := range pl.files {
-		set := layer(pl.track[i], i)
-		if pl.cur != nil && !slices.Contains(pl.hasEntry, i) && len(set) == 0 {
-			continue
-		}
-		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: pl.names[i], Set: set, Base: pl.base[i]})
-	}
-	return d
-}
-
-func (pl *planner) local() {
-	switch {
-	case !pl.in.HasWas || pl.in.Was != "":
+func (pl *planner) local(creation bool) {
+	if creation || pl.switching {
 		pl.goLocal()
-	default:
-		for i := range pl.files {
-			if len(pl.track[i]) == 0 {
-				pl.seed(i)
-			}
-		}
-		if pl.keep() || pl.rekey {
-			pl.rewrite = true
-		}
-	}
-	d := intent.Doc{Fields: pl.in.Fields, Album: pl.album}
-	if pl.cur != nil {
-		d.Gain, d.Art = pl.cur.Gain, pl.cur.Art
+		return
 	}
 	for i := range pl.files {
-		if pl.cur != nil && pl.cur.Local() && !slices.Contains(pl.hasEntry, i) && len(pl.track[i]) == 0 {
-			continue
+		if len(pl.track[i]) == 0 {
+			pl.seed(i)
 		}
-		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: pl.names[i], Set: pl.track[i]})
 	}
-	pl.doc = d
+	pl.keep()
 }
 
-// goLocal writes every effective value the album has now into the
-// layers: the tags when it has no turnip.toml, else its release values
-// with its overrides. The --keep fields come from the tags.
+// goLocal writes every effective value the album has now into a new
+// turnip.toml: the tags when it has none, else its release values with
+// its overrides. The --keep fields come from the tags.
 func (pl *planner) goLocal() {
-	pl.rewrite = true
 	values := make([]meta.Values, len(pl.files))
 	var mapping []string
-	fromRelease := pl.in.HasWas && pl.in.Was != "" && pl.cur != nil
-	if fromRelease {
+	if pl.switching {
 		if pl.in.Prior == nil {
 			pl.fail("release %s is needed to go local", pl.in.Was)
 		} else {
@@ -394,17 +307,17 @@ func (pl *planner) goLocal() {
 			}
 		}
 	}
-	d := intent.Local(pl.final, values, pl.in.Fields)
+	d := intent.Local(pl.files, values, pl.in.Fields)
+	if pl.cur != nil {
+		d.Gain, d.Art = pl.cur.Gain, pl.cur.Art
+	}
 	pl.album = d.Album
 	for i, t := range d.Tables {
 		pl.track[i] = t.Set
 	}
-	pl.hasEntry = nil
-	for i := range pl.files {
-		pl.hasEntry = append(pl.hasEntry, i)
-	}
-	if fromRelease {
-		pl.overrides = append(pl.overrides, "every value is now in turnip.toml; the MUSICBRAINZ_* tags are removed")
+	pl.replace = &d
+	if pl.switching {
+		pl.notes = append(pl.notes, "every value is now in turnip.toml; the MUSICBRAINZ_* tags are removed")
 	}
 }
 
@@ -417,11 +330,9 @@ func (pl *planner) seed(i int) {
 			continue
 		}
 		pl.track[i][name] = vals[name]
+		pl.adds[i][name] = vals[name]
 	}
-	if len(pl.track[i]) > 0 {
-		pl.seeded[i] = true
-		pl.rewrite = true
-	}
+	pl.seeded[i] = len(pl.track[i]) > 0
 }
 
 // editable keeps the editable fields in tags.fields.
@@ -433,6 +344,20 @@ func (pl *planner) editable(v meta.Values) meta.Values {
 		}
 	}
 	return out
+}
+
+// edits are the changes to make to turnip.toml's text.
+func (pl *planner) edits() intent.Edits {
+	e := intent.Edits{Release: pl.release, Fields: pl.in.Fields, Album: pl.albumAdds}
+	for i, add := range pl.adds {
+		if len(add) > 0 {
+			e.Tables = append(e.Tables, intent.Table{Key: pl.keys[i], Comment: pl.files[i].Name, Set: add})
+		}
+	}
+	if len(e.Album) == 0 {
+		e.Album = nil
+	}
+	return e
 }
 
 // finish computes the effective fields and the tags they give, the
@@ -483,25 +408,18 @@ func (pl *planner) finish() {
 		}
 	}
 
-	text := pl.in.Text
-	switch {
-	case pl.rewrite:
-		p.Intent = intent.Render(pl.doc)
-		text = p.Intent
-	case !bytes.Equal(pl.in.Text, pl.in.Disk):
-		p.Intent = pl.in.Text
-	}
-	if p.Intent != nil && bytes.Equal(p.Intent, pl.in.Disk) {
-		p.Intent = nil
-	}
-	p.Proposed = text
-	switch {
-	case pl.rewrite:
-		p.Gain, p.Art = pl.doc.Gain, pl.doc.Art
-	case pl.cur != nil:
+	if pl.replace != nil {
+		p.Intent = intent.Render(*pl.replace)
+		p.Gain, p.Art = pl.replace.Gain, pl.replace.Art
+	} else {
+		p.Intent = intent.Edit(pl.in.Text, pl.edits())
 		p.Gain, p.Art = pl.cur.Gain, pl.cur.Art
 	}
-	p.Backup = pl.in.Disk != nil && p.Intent != nil && !intent.OnlyBaseChanged(pl.in.Disk, p.Intent)
+	p.Proposed = p.Intent
+	if bytes.Equal(p.Intent, pl.in.Disk) {
+		p.Intent = nil
+	}
+	p.Backup = pl.switching && pl.in.Disk != nil
 	if pl.in.Raw != nil && pl.in.Release != nil {
 		p.CacheID, p.CacheRaw = pl.in.Release.ID, pl.in.Raw
 	}
@@ -522,7 +440,7 @@ func textTags(all map[string][]string) map[string][]string {
 
 func show(v []string) string {
 	if len(v) == 0 {
-		return `""`
+		return "[]"
 	}
 	return fmt.Sprintf("%q", strings.Join(v, "; "))
 }

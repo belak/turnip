@@ -72,7 +72,7 @@ func (s *session) renamePlan(root string, values []meta.Values) (*rename.Plan, e
 	if err != nil {
 		return nil, usageErr(err)
 	}
-	in := rename.Input{Album: s.album, Values: values, Root: root, Paths: r}
+	in := rename.Input{Album: s.album, Values: values, Root: root, Paths: r, Intent: s.disk}
 	if in.Facts, err = rename.Gather(rename.Needs(in)); err != nil {
 		return nil, failureErr(err)
 	}

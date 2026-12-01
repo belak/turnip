@@ -142,7 +142,7 @@ title = "Gone"
 [track."`+idA+`:old name.flac"]
 title = "X"
 `, files)
-	assertProblems(t, err, "entry for audio "+idA+":old name.flac matches no file; was it re-ripped? Delete the entry or change its key")
+	assertProblems(t, err, "entry for audio "+idA+":old name.flac matches no file; if the file was renamed, change its key, or run turnip rename again if one was interrupted")
 }
 
 func TestParseWarnings(t *testing.T) {

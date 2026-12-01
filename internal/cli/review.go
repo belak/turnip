@@ -124,7 +124,9 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 			return false, ctx.Err()
 		}
 		out = intent.StripErrors(out)
-		if string(out) == string(intent.StripErrors(orig)) {
+		// Saved as it was opened: nothing to plan, even when the text
+		// still has the errors it was reopened with.
+		if string(out) == string(intent.StripErrors(orig)) || string(out) == string(intent.StripErrors(text)) {
 			return false, nil
 		}
 		err = l.replan(ctx, out)

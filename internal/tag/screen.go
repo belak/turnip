@@ -1,6 +1,7 @@
 package tag
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"maps"
@@ -153,18 +154,15 @@ func (pl *planner) screen() {
 	if len(added) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: "ADDED", Lines: added})
 	}
-	if len(pl.overrides) > 0 {
-		s.Sections = append(s.Sections, review.Section{Title: "OVERRIDES", Lines: pl.overrides})
-	}
-
+	s.Notes = append(s.Notes, pl.notes...)
 	switch {
 	case p.Intent == nil:
 	case pl.in.Disk == nil:
 		s.Notes = append(s.Notes, intent.FileName+": will be created")
-	case pl.rewrite && p.Backup:
-		s.Notes = append(s.Notes, intent.FileName+": will be rewritten; the old file is backed up first")
-	case pl.rewrite:
-		s.Notes = append(s.Notes, intent.FileName+": commented lines will be refreshed")
+	case p.Backup:
+		s.Notes = append(s.Notes, intent.FileName+": will be written anew; the old file is backed up first")
+	case bytes.Equal(pl.in.Text, pl.in.Disk):
+		s.Notes = append(s.Notes, intent.FileName+": will be updated")
 	default:
 		s.Notes = append(s.Notes, intent.FileName+": will be written as edited")
 	}

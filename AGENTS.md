@@ -32,10 +32,10 @@ planning again changes nothing.
   end-to-end tests, including SIGKILL crash tests that re-run the test
   binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,
-  effective fields, rematches, the turnip.toml to write, and the change
-  screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
+  effective fields, rematches, the turnip.toml to create or edit, and the
+  change screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
-  and chains, settling two names for one file; `Needs`/`Gather` read the
+  and chains, settling two names for one file, turnip.toml headings; `Needs`/`Gather` read the
   filesystem facts it plans from; goldens in `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
@@ -56,8 +56,9 @@ planning again changes nothing.
 - `internal/paths` - Expr path rendering and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
-  by audio identity, field resolution, rendering, the file and its
-  backups; golden output in `testdata/render.golden`
+  by audio identity, field resolution, rendering a new file, line edits
+  that keep the user's text, the file and its backups; golden output in
+  `testdata/render.golden`
 - `internal/review` - the change screen: grouping, word diff, code-point
   notes, colors; golden output in `testdata/screen.golden`
 - `internal/helper` - helper versions, for doctor

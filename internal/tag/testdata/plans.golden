@@ -35,46 +35,17 @@ turnip.toml: will be created
 
 3 tracks · 11 album fields · 1 title rewritten · 3 artists rewritten · 2 tags removed
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Miles Davis"
-# genre            = []  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
-# title         = "Freddie Freeloader"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 2
-# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []  # MB: (none)
 
 === TestScreens/--keep_seeds_genre
 Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
@@ -112,46 +83,18 @@ turnip.toml: will be created
 
 3 tracks · 11 album fields · 1 title rewritten · 3 artists rewritten · 1 tag removed
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Miles Davis"
-genre            = "Jazz"  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []    # MB: (none)
+genre = "Jazz"
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
-# title         = "Freddie Freeloader"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 2
-# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []  # MB: (none)
 
 === TestScreens/a_sparse_hand-written_turnip.toml
 Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
@@ -171,7 +114,7 @@ Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tra
 /music/Miles Davis/Kind of Blue/
 release  00000000-0000-4000-8000-000000000001  from turnip.toml
 
-warning: title on 01 so what.flac = "So What" equals MusicBrainz; removed at the next rewrite
+warning: title on 01 so what.flac = "So What" equals MusicBrainz; delete the line
 
 TRACKS
   1  01 so what.flac                                                  0:00 / 0:00
@@ -192,56 +135,37 @@ TRACKS
                                                       +++++ ++
   3  03 blue.flac                                                     0:00 / 0:00
 
-turnip.toml: commented lines will be refreshed
+3 tracks · 1 title rewritten
+
+=== TestScreens/a_sparse_file_keeps_its_comments_through_--keep_and_a_refresh
+Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+/music/Miles Davis/Kind of Blue/
+release  00000000-0000-4000-8000-000000000001  from turnip.toml, refreshed from MusicBrainz
+
+TRACKS
+  1  01 so what.flac                                                  0:00 / 0:00
+     TITLE  So What  →  So What?  MB
+               ~~~~        ~~~~~
+  2  02 freddie.flac                                                  0:00 / 0:00
+  3  03 blue.flac                                                     0:00 / 0:00
+
+turnip.toml: will be updated
 
 3 tracks · 1 title rewritten
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
-mb_release = "00000000-0000-4000-8000-000000000001"
+# mine
+mb_release = "00000000-0000-4000-8000-000000000001"   # the remaster
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Miles Davis"
-# genre            = []  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []  # MB: (none)
-
-[track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
-
-[track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
-# title         = "Freddie Freeloader (take 2)"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 2
-# lyrics        = []  # MB: (none)
-
-[track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []  # MB: (none)
+genre = "Jazz"
 
 === TestScreens/rematch_to_another_release
 Kind of Blue (Legacy Edition) · Miles Davis · 1997 US · CK 2   3 files → 3 tracks
 /music/Miles Davis/Kind of Blue/
 release  00000000-0000-4000-8000-000000000002  from --release
 was      00000000-0000-4000-8000-000000000001  Kind of Blue · Miles Davis · 1997 US · CK 1
+
+warning: title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line
 
 ALBUM (every track)
   ALBUM                       Kind of Blue                          →  Kind of Blue (Legacy Edition)         MB
@@ -252,7 +176,7 @@ ALBUM (every track)
 
 TRACKS
   1  01 so what.flac                                                  0:00 / 0:00
-     TITLE                       So What  →  So What (Live)  MB
+     TITLE                       So What  →  So What (Live)  override
                                                      ++++++
      MUSICBRAINZ_RELEASETRACKID  rt-1-1   →  rt-2-1          MB
   2  02 freddie.flac                                                  0:00 / 0:00
@@ -261,46 +185,17 @@ TRACKS
      COMPOSER                            +  Bill Evans  override
      MUSICBRAINZ_RELEASETRACKID  rt-1-3  →  rt-2-3      MB
 
-OVERRIDES
-  dropped  title on 01 so what.flac = "So What (Live)"  (now equals MusicBrainz)
-  kept     [album] genre = "Jazz"
-  kept     composer on 03 blue.flac = "Bill Evans"  (MB: "")
-
-turnip.toml: will be rewritten; the old file is backed up first
+turnip.toml: will be updated
 
 3 tracks · 4 album fields · 1 title rewritten
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
 mb_release = "00000000-0000-4000-8000-000000000002"
-
 [album]
-# album            = "Kind of Blue (Legacy Edition)"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Miles Davis"
-genre            = "Jazz"  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []    # MB: (none)
-
-[track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What (Live)"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
-
-[track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-composer      = "Bill Evans"  # MB: (none)
-# composer_sort = []          # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []          # MB: (none)
+genre = "Jazz"
+[track."53d8a1f983012650e14f977db9149e23"]
+title = "So What (Live)"
+[track."dd16f2ad41ce612de6d8342cef35216d"]
+composer = "Bill Evans"
 
 === TestScreens/go_local
 Kind of Blue · Miles Davis · local                          3 files → 3 tracks
@@ -326,18 +221,14 @@ REMOVED (every track)
   MUSICBRAINZ_RELEASEGROUPID  10000000-0000-4000-8000-000000000001  removed
   MUSICBRAINZ_ARTISTID        artist-Miles Davis                    removed
 
-OVERRIDES
-  every value is now in turnip.toml; the MUSICBRAINZ_* tags are removed
-
-turnip.toml: will be rewritten; the old file is backed up first
+every value is now in turnip.toml; the MUSICBRAINZ_* tags are removed
+turnip.toml: will be written anew; the old file is backed up first
 
 3 tracks · 6 tags removed
 --- turnip.toml
 # turnip: this file holds every tag value; delete a line to clear that tag.
-# turnip rewrites this file when it adds a track or changes the release, and
-# keeps the values but not other comments.
 mb_release = ""
-gain       = "track"
+gain = "track"
 
 [album]
 album            = "Kind of Blue"
@@ -378,69 +269,23 @@ TRACKS
      TITLE  Blue in Green  →  Blue in Green (alt)  override
                                             +++++
 
-OVERRIDES
-  dropped  [album] album = "Kind of Blue"  (now equals MusicBrainz)
-  dropped  [album] albumartist = "Miles Davis"  (now equals MusicBrainz)
-  dropped  [album] albumartist_sort = "Miles Davis"  (now equals MusicBrainz)
-  dropped  [album] date = "1997"  (now equals MusicBrainz)
-  dropped  [album] original_date = "1959-08-17"  (now equals MusicBrainz)
-  dropped  title on 01 so what.flac = "So What"  (now equals MusicBrainz)
-  dropped  artist on 01 so what.flac = "Miles Davis"  (now equals MusicBrainz)
-  dropped  disc on 01 so what.flac = "1"  (now equals MusicBrainz)
-  dropped  number on 01 so what.flac = "1"  (now equals MusicBrainz)
-  dropped  title on 02 freddie.flac = "Freddie Freeloader"  (now equals MusicBrainz)
-  dropped  artist on 02 freddie.flac = "Miles Davis"  (now equals MusicBrainz)
-  dropped  disc on 02 freddie.flac = "1"  (now equals MusicBrainz)
-  dropped  number on 02 freddie.flac = "2"  (now equals MusicBrainz)
-  dropped  artist on 03 blue.flac = "Miles Davis"  (now equals MusicBrainz)
-  dropped  disc on 03 blue.flac = "1"  (now equals MusicBrainz)
-  dropped  number on 03 blue.flac = "3"  (now equals MusicBrainz)
-  kept     title on 03 blue.flac = "Blue in Green (alt)"  (MB: "Blue in Green")
-
-turnip.toml: will be rewritten; the old file is backed up first
+local values equal to MusicBrainz are dropped; the rest stay as overrides
+turnip.toml: will be written anew; the old file is backed up first
 
 3 tracks · 1 title rewritten
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Miles Davis"
-# genre            = []  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
-# title         = "Freddie Freeloader"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 2
-# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-title         = "Blue in Green (alt)"  # MB: "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = []                   # MB: (none)
-# composer_sort = []                   # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []                   # MB: (none)
+title = "Blue in Green (alt)"
 
 === TestScreens/a_local_album_gains_a_track
 Into the AM · OVERWERK · local                              2 files → 2 tracks
@@ -454,13 +299,11 @@ TRACKS
 ADDED
   Daybreak.flac  new to the album; its values come from its tags
 
-turnip.toml: will be rewritten; the old file is backed up first
+turnip.toml: will be updated
 
 2 tracks
 --- turnip.toml
 # turnip: this file holds every tag value; delete a line to clear that tag.
-# turnip rewrites this file when it adds a track or changes the release, and
-# keeps the values but not other comments.
 mb_release = ""
 
 [album]
@@ -554,48 +397,17 @@ turnip.toml: will be created
 
 4 tracks · 1 album field · 1 title rewritten · 3 artists rewritten · 4 tags removed
 --- turnip.toml
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# genre       = []  # MB: (none)
-# compilation = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
-# title         = "Freddie Freeloader"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 2
-# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []  # MB: (none)
 
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
-# title         = []  # MB: (none)
-# artist        = []  # MB: (none)
-# composer      = []  # MB: (none)
-# composer_sort = []  # MB: (none)
-# disc          = []  # MB: (none)
-# number        = []  # MB: (none)
-# lyrics        = []  # MB: (none)
 

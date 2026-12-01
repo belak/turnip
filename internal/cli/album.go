@@ -35,7 +35,7 @@ func (a *app) open(ctx context.Context, arg string) (*session, error) {
 	return a.openAlbum(ctx, arg, true)
 }
 
-// openAlbum is open, reading turnip.toml only when withIntent is set.
+// openAlbum is open, parsing turnip.toml only when withIntent is set.
 func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*session, error) {
 	cfg, _, err := a.loadConfig()
 	if err != nil {
@@ -60,8 +60,8 @@ func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*sess
 	return s, nil
 }
 
-// read reads the album directory and, when withIntent is set, its
-// turnip.toml.
+// read reads the album directory and its turnip.toml, which it parses
+// only when withIntent is set.
 func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac})
 	if err != nil {
@@ -71,14 +71,11 @@ func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 		return usageErr(fmt.Errorf("%s: no FLAC files in the album directory", dir))
 	}
 	s.album = al
-	s.disk, s.cur = nil, nil
-	if !withIntent {
-		return nil
-	}
+	s.cur = nil
 	if s.disk, err = intent.Read(dir); err != nil {
 		return failureErr(err)
 	}
-	if s.disk != nil {
+	if withIntent && s.disk != nil {
 		cur, err := intent.Parse(s.disk, intentFiles(al), s.cfg.Tags.Fields)
 		if err != nil {
 			return failureErr(fmt.Errorf("%s: %w", dir, err))

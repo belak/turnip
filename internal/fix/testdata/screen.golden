@@ -32,5 +32,6 @@ REMOVED (every track)
 turnip.toml: will be created
 art: cover.jpg from the front cover in 01 x.flac, 200×200 JPEG, will be written
 ReplayGain: will measure 2 tracks (album gain)
+turnip.toml: its table headings follow the new names
 
 2 tracks · album moved · 2 renamed · 9 album fields · 2 titles rewritten · 2 artists rewritten · 1 tag removed

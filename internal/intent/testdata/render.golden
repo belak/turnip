@@ -1,87 +1,38 @@
 === released skeleton
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Davis, Miles"
-# genre            = []  # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []  # MB: (none)
 
 [track."9f86d081884c7d659a2feaa0c55ad015"]   # 01. So What.flac
-# title         = "So What"
-# artist        = "Miles Davis"
-# composer      = "Miles Davis"
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 1
-# lyrics        = []  # MB: (none)
 
 [track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green.flac
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-# composer      = "Miles Davis"
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []  # MB: (none)
 
 [track."fd61a03af4f77d870fc21e05e7e80678"]   # 04. All Blues.flac
-# title         = "All Blues"
-# artist        = "Miles Davis"
-# composer      = "Miles Davis"
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 4
-# lyrics        = []  # MB: (none)
 
 === released with overrides and a sparse table set
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 
 [album]
-# album            = "Kind of Blue"
-# albumartist      = "Miles Davis"
-# albumartist_sort = "Davis, Miles"
-genre            = "Jazz"                # MB: (none)
-# date             = "1997"
-# original_date    = "1959-08-17"
-# compilation      = []                  # MB: (none)
-artist           = "Miles Davis Sextet"  # MB: "Miles Davis"
+genre  = "Jazz"
+artist = "Miles Davis Sextet"
 
 [track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green.flac
-date          = "1958"        # MB: "1997"
-# title         = "Blue in Green"
-# artist        = "Miles Davis"
-composer      = "Bill Evans"  # MB: "Miles Davis"
-# composer_sort = []          # MB: (none)
-# disc          = 1
-# number        = 3
-# lyrics        = []          # MB: (none)
+date     = "1958"
+composer = "Bill Evans"
 
 [track."fd61a03af4f77d870fc21e05e7e80678"]   # 04. All Blues.flac
-# title         = "All Blues"
-artist        = []    # MB: "Miles Davis"
-# composer      = "Miles Davis"
-# composer_sort = []  # MB: (none)
-# disc          = 1
-# number        = 4
-lyrics        = """
+artist = []
+lyrics = """
 First line
 Second \"line\"
 """
 
 === local with shared audio and differing dates
 # turnip: this file holds every tag value; delete a line to clear that tag.
-# turnip rewrites this file when it adds a track or changes the release, and
-# keeps the values but not other comments.
 mb_release = ""
 
 [album]
@@ -108,11 +59,9 @@ number = 9
 
 === non-album bucket
 # turnip: this file holds every tag value; delete a line to clear that tag.
-# turnip rewrites this file when it adds a track or changes the release, and
-# keeps the values but not other comments.
 mb_release = ""
-gain       = "track"
-art        = "track"
+gain = "track"
+art = "track"
 
 [album]
 album       = "[Non-Album Tracks]"
@@ -124,15 +73,11 @@ title  = "Into the AM Weekend Mix"
 artist = "OVERWERK"
 
 === short tags.fields in its own order
-# turnip: edit a value to override MusicBrainz, delete the line to drop it.
-# turnip rewrites this file on creation, refresh, and --release, and keeps
-# overrides but not other comments. Change the release with tag --release.
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
 mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 
 [album]
-# album       = "Kind of Blue"
-# albumartist = "Miles Davis"
 
 [track."9f86d081884c7d659a2feaa0c55ad015"]   # 01. So What.flac
-# title = "So What"
 

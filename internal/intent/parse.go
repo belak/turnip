@@ -218,7 +218,11 @@ func (p *parser) match(in *Intent, files []File) {
 				if e.Comment != "" {
 					desc += " (" + e.Comment + ")"
 				}
-				p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", desc)
+				if e.Name != "" {
+					p.fail("entry for audio %s matches no file; if the file was renamed, change its key, or run turnip rename again if one was interrupted", desc)
+				} else {
+					p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", desc)
+				}
 			}
 			continue
 		}
@@ -332,17 +336,23 @@ func scanHeadings(data []byte) map[string]string {
 		if m == nil {
 			continue
 		}
-		key := m[1]
-		if strings.HasPrefix(key, `"`) || strings.HasPrefix(key, `'`) {
-			var kv struct {
-				K string `toml:"k"`
-			}
-			if err := toml.Unmarshal([]byte("k = "+key), &kv); err != nil {
-				continue
-			}
-			key = kv.K
-		}
+		key := unquoteKey(m[1])
 		out[key] = strings.TrimSpace(m[2])
 	}
 	return out
+}
+
+// unquoteKey reads a table key as written in a heading: bare, or a basic
+// or literal string.
+func unquoteKey(key string) string {
+	if !strings.HasPrefix(key, `"`) && !strings.HasPrefix(key, `'`) {
+		return key
+	}
+	var kv struct {
+		K string `toml:"k"`
+	}
+	if err := toml.Unmarshal([]byte("k = "+key), &kv); err != nil {
+		return key
+	}
+	return kv.K
 }

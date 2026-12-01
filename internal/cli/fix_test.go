@@ -107,7 +107,7 @@ func TestFixPregap(t *testing.T) {
 	assert.Equal(t, []string{"0"}, got["TRACKNUMBER"])
 	assert.Equal(t, []string{"2"}, got["TRACKTOTAL"], "MusicBrainz does not count the pregap track")
 	assert.Equal(t, []string{"rt-1-0"}, got["MUSICBRAINZ_RELEASETRACKID"])
-	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), "# number        = 0\n")
+	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), "]   # 00. Hidden.flac\n")
 
 	code, out, _ = e.cmd(t, "fix", target)
 	assert.Equal(t, exitOK, code)

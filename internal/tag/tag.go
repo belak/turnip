@@ -101,11 +101,6 @@ type Input struct {
 	// local and to show the old release.
 	Prior *mb.Release
 	Keep  []string
-	// Names, when set, are the names the files will have once renamed
-	// (aligned with the album's files), as inside fix: a rewritten
-	// turnip.toml names them after its table headings and in the keys of
-	// files that share audio.
-	Names []string
 }
 
 // Plan is the tag stage's work for one album.
@@ -115,12 +110,13 @@ type Plan struct {
 	// Release is the target release, nil for a local album.
 	Release *mb.Release
 	// Intent is the turnip.toml to write, or nil to leave it. Old is the
-	// file it replaces, and Backup says to copy Old aside first.
+	// file it replaces, and Backup says to copy Old aside first, as when
+	// the album changes kind and the file is written anew.
 	Intent []byte
 	Old    []byte
 	Backup bool
-	// Proposed is the turnip.toml the editor opens: Intent, or the text
-	// planned from.
+	// Proposed is the turnip.toml the editor opens: what the plan would
+	// leave, written or not.
 	Proposed []byte
 	// CacheID and CacheRaw are the release to store in the cache.
 	CacheID  string

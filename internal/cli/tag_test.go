@@ -155,7 +155,7 @@ func TestTagEdit(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1))
 
 	seen := editor(t,
-		replace(`# genre            = []`, `genr = "Jazz"`),
+		replace("\n[album]\n", "\n[album]\ngenr = \"Jazz\"\n"),
 		replace(`genr = "Jazz"`, "# my note\ngenre = \"Jazz\""),
 	)
 	code, out, stderr := e.answer(t, "e\na\n", "tag", dir)
@@ -185,7 +185,7 @@ func TestTagEditReleaseIsARematch(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "was      "+mbid(1))
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["ALBUM"])
-	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `# album            = "Other"`)
+	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `mb_release = "`+mbid(2)+`"`)
 }
 
 func TestTagQuitKeepsEdits(t *testing.T) {
@@ -221,11 +221,13 @@ func TestTagRefresh(t *testing.T) {
 	assert.Equal(t, exitPending, code)
 	assert.Contains(t, out, "refreshed from MusicBrainz")
 	assert.Contains(t, squash(out), "Track 2 → Track 2 (remastered)")
-	assert.Contains(t, out, "turnip.toml: commented lines will be refreshed")
+	assert.False(t, strings.Contains(out, "turnip.toml:"), "a refresh leaves turnip.toml alone")
 
+	before := readFile(t, filepath.Join(dir, "turnip.toml"))
 	code, _, stderr = e.answer(t, "a\n", "tag", "--refresh", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `# title         = "Track 2 (remastered)"`)
+	assert.Equal(t, before, readFile(t, filepath.Join(dir, "turnip.toml")))
+	assert.Equal(t, []string{"Track 2 (remastered)"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
 	code, out, _ = e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitOK, code, out)
 }
@@ -258,7 +260,7 @@ func TestTagKeep(t *testing.T) {
 	assert.Equal(t, []string{"Rock"}, got["GENRE"])
 	assert.Equal(t, []string{"la la\nla 2"}, got["LYRICS"])
 	text := readFile(t, filepath.Join(dir, "turnip.toml"))
-	assert.Contains(t, text, "lyrics        = \"\"\"\nla la\nla 2\"\"\"")
+	assert.Contains(t, text, "lyrics = \"\"\"\nla la\nla 2\"\"\"")
 
 	code, _, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
@@ -348,4 +350,17 @@ func TestDoctor(t *testing.T) {
 // squash collapses runs of spaces, for checking aligned screen lines.
 func squash(s string) string {
 	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r == ' ' }), " ")
+}
+
+// TestTagEditGivenUp saves the editor unchanged after an error: the edit
+// is dropped, not reopened forever.
+func TestTagEditGivenUp(t *testing.T) {
+	e := newEnv(t)
+	dir := e.rip(t, "a", 1)
+	seen := editor(t, replace("\n[album]\n", "\n[album]\nbogus = 1\n"))
+	code, _, stderr := e.answer(t, "e\nq\n", "tag", "--local", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, seen(1), `# error: [album]: unknown field "bogus"`)
+	assert.Equal(t, "", seen(2))
+	assert.Contains(t, stderr, "no changes")
 }

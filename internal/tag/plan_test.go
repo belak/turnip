@@ -125,7 +125,7 @@ func TestScreens(t *testing.T) {
 		in.Keep = []string{"genre"}
 		p := make_(t, in)
 		record(t.Name(), p)
-		assert.Contains(t, string(p.Intent), "genre            = \"Jazz\"")
+		assert.Contains(t, string(p.Intent), "[album]\ngenre = \"Jazz\"\n")
 		assert.Equal(t, []string{"Jazz"}, p.Edits[0].Change.Text["GENRE"])
 		assertIdempotent(t, in, p)
 	})
@@ -148,7 +148,7 @@ func TestScreens(t *testing.T) {
 		p := make_(t, input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue()))
 		record(t.Name(), p)
 		assert.False(t, p.Changes())
-		assert.Equal(t, []string{"title on 01 so what.flac = \"So What\" equals MusicBrainz; removed at the next rewrite"}, p.Screen.Warnings)
+		assert.Equal(t, []string{"title on 01 so what.flac = \"So What\" equals MusicBrainz; delete the line"}, p.Screen.Warnings)
 	})
 
 	t.Run("--refresh with a changed title", func(t *testing.T) {
@@ -157,9 +157,24 @@ func TestScreens(t *testing.T) {
 		in.Refresh, in.Raw = true, []byte(`{}`)
 		p := make_(t, in)
 		record(t.Name(), p)
-		assert.NotZero(t, p.Intent, "the commented line is refreshed")
-		assert.False(t, p.Backup, "only commented lines changed")
+		assert.Zero(t, p.Intent, "a refresh leaves turnip.toml alone")
 		assert.Equal(t, 1, len(p.Edits))
+		assertIdempotent(t, in, p)
+	})
+
+	t.Run("a sparse file keeps its comments through --keep and a refresh", func(t *testing.T) {
+		a, _ := tagged(t)
+		for i := range a.Files {
+			a.Files[i].Tags["GENRE"] = []string{"Jazz"}
+			a.Files[i].Values = meta.FromTags(a.Files[i].Tags)
+		}
+		disk := []byte("# mine\nmb_release = \"" + mbid(1) + "\"   # the remaster\n")
+		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, setTitle(kindOfBlue(), 1, "So What?"))
+		in.Refresh, in.Keep = true, []string{"genre"}
+		p := make_(t, in)
+		record(t.Name(), p)
+		assert.Equal(t, string(disk)+"\n[album]\ngenre = \"Jazz\"\n", string(p.Intent))
+		assert.False(t, p.Backup)
 		assertIdempotent(t, in, p)
 	})
 
@@ -169,16 +184,6 @@ func TestScreens(t *testing.T) {
 		in.Refresh = true
 		p := make_(t, in)
 		assert.False(t, p.Changes())
-	})
-
-	t.Run("--refresh drops your comments only after a backup", func(t *testing.T) {
-		a, disk := tagged(t)
-		disk = append([]byte("# my note\n"), disk...)
-		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, setTitle(kindOfBlue(), 1, "So What?"))
-		in.Refresh = true
-		p := make_(t, in)
-		assert.True(t, p.Backup)
-		assert.False(t, strings.Contains(string(p.Intent), "my note"))
 	})
 
 	t.Run("rematch to another release", func(t *testing.T) {
@@ -192,11 +197,10 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
-		text := string(p.Intent)
-		assert.Contains(t, text, `mb_release = "`+mbid(2)+`"`)
-		assert.Contains(t, text, `composer      = "Bill Evans"`)
-		assert.Contains(t, text, `genre            = "Jazz"`)
-		assert.False(t, strings.Contains(text, "\ntitle "), "now equal to MusicBrainz:\n%s", text)
+		other := mbid(2)
+		assert.Equal(t, string(intent.Edit(disk, intent.Edits{Release: &other})), string(p.Intent), "only mb_release changes")
+		assert.Equal(t, []string{`title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line`}, p.Screen.Warnings)
+		assert.False(t, p.Backup)
 		assertIdempotent(t, in, p)
 	})
 
@@ -209,7 +213,8 @@ func TestScreens(t *testing.T) {
 		record(t.Name(), p)
 		text := string(p.Intent)
 		assert.Contains(t, text, `mb_release = ""`)
-		assert.Contains(t, text, `gain       = "track"`)
+		assert.Contains(t, text, `gain = "track"`)
+		assert.True(t, p.Backup, "the file is written anew")
 		assert.Contains(t, text, `composer = "Bill Evans"`)
 		for _, e := range p.Edits {
 			for k := range e.Change.Text {
@@ -227,7 +232,7 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		text := string(p.Intent)
-		assert.Contains(t, text, `title         = "Blue in Green (alt)"`)
+		assert.Contains(t, text, `title = "Blue in Green (alt)"`)
 		assert.Equal(t, 1, strings.Count(text, "\ntitle "), "only the differing value is an override:\n%s", text)
 		assertIdempotent(t, in, p)
 	})
@@ -278,7 +283,9 @@ func TestScreens(t *testing.T) {
 
 	t.Run("edited text is written as typed", func(t *testing.T) {
 		a, disk := tagged(t)
-		edited := []byte(strings.Replace(string(disk), `# composer      = []  # MB: (none)`, "# keep this\ncomposer = \"Gil Evans\"", 1))
+		head := `[track."` + a.Files[0].AudioID + `"]   # 01 so what.flac`
+		assert.Contains(t, string(disk), head)
+		edited := []byte(strings.Replace(string(disk), head, head+"\n# keep this\ncomposer = \"Gil Evans\"", 1))
 		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue())
 		in.Text = edited
 		p := make_(t, in)
@@ -288,35 +295,6 @@ func TestScreens(t *testing.T) {
 	})
 
 	golden(t, "plans.golden", out.String())
-}
-
-// TestNamesFollowTheRename plans as fix does, with the names rename will
-// give the files: the table comments name them, and a key qualified by a
-// file name follows its file.
-func TestNamesFollowTheRename(t *testing.T) {
-	same := audioID("shared")
-	a := album(
-		file("a.flac", "TITLE", "Intro", "ALBUM", "X", "ALBUMARTIST", "Y", "TRACKNUMBER", "1"),
-		file("b.flac", "TITLE", "Intro (reprise)", "ALBUM", "X", "ALBUMARTIST", "Y", "TRACKNUMBER", "9"),
-	)
-	a.Files[0].AudioID, a.Files[1].AudioID = same, same
-	first := make_(t, input(a, nil, tag.Target{Local: true, Source: tag.FromLocal}, nil))
-	assert.Contains(t, string(first.Intent), `[track."`+same+`:b.flac"]`)
-
-	in := input(a, first.Intent, tag.Target{Local: true, Source: tag.FromIntent}, nil)
-	in.Names = []string{"01. Intro.flac", "09. Intro (reprise).flac"}
-	p := make_(t, in)
-	text := string(p.Intent)
-	assert.Contains(t, text, `[track."`+same+`:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac`)
-	assert.False(t, strings.Contains(text, ":b.flac"))
-
-	// After the rename, the keys match the files again.
-	renamed, disk := applied(a, first.Intent, p)
-	for i := range renamed.Files {
-		renamed.Files[i].Name = in.Names[i]
-	}
-	again := make_(t, input(renamed, disk, tag.Target{Local: true, Source: tag.FromIntent}, nil))
-	assert.False(t, again.Changes())
 }
 
 func TestMakeErrors(t *testing.T) {

@@ -69,7 +69,7 @@ func TestImportKeep(t *testing.T) {
 	code, _, stderr := e.answer(t, "a\n", "import", "--keep", "genre", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Jazz"}, readTags(t, filepath.Join(target, "01. So What.flac"))["GENRE"])
-	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), `genre            = "Jazz"`)
+	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), "[album]\ngenre = \"Jazz\"\n")
 	_, err := os.Stat(filepath.Join(src, "turnip.toml"))
 	assert.True(t, os.IsNotExist(err), "the source gets no turnip.toml")
 }
