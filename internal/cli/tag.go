@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/peterbourgon/ff/v4"
 
@@ -119,20 +118,17 @@ func (a *app) reviewTag(ctx context.Context, tp *tagPlanner, dryRun bool) error 
 			if err := ex.Apply(ctx, tp.plan); err != nil {
 				return err
 			}
-			a.applied(tp.plan.Dir, tp.plan.Intent != nil, ex.Backup, ex.Writer.Done)
+			a.applied(tp.plan.Dir, tp.plan.Intent != nil, ex.Writer.Done)
 			return nil
 		},
 	}
 	return a.runReview(ctx, loop, dryRun)
 }
 
-func (a *app) applied(dir string, intentWritten bool, backup string, files int) {
+func (a *app) applied(dir string, intentWritten bool, files int) {
 	var parts []string
 	if intentWritten {
 		parts = append(parts, intent.FileName+" written")
-	}
-	if backup != "" {
-		parts = append(parts, "old "+intent.FileName+" saved to "+backup)
 	}
 	parts = append(parts, plural(files, "file", "files")+" written")
 	fmt.Fprintf(a.stdout, "%s: %s\n", dir, strings.Join(parts, ", "))
@@ -142,7 +138,6 @@ func (a *app) applied(dir string, intentWritten bool, backup string, files int) 
 type tagPlanner struct {
 	s       *session
 	refresh bool
-	now     func() time.Time
 	in      tag.Input
 	plan    *tag.Plan
 }
@@ -161,12 +156,15 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 			return nil, false, nil
 		}
 	}
-	tp := &tagPlanner{s: s, refresh: refresh, now: a.now}
-	tp.in = tag.Input{Album: s.album, Disk: s.disk, Text: s.disk, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
-	if s.cur != nil {
-		tp.in.Was, tp.in.HasWas = s.cur.Release, true
+	if err := tag.Settled(target, req.Keep, s.cur); err != nil {
+		return nil, false, usageErr(err)
 	}
+	tp := &tagPlanner{s: s, refresh: refresh}
+	tp.in = tag.Input{Album: s.album, Disk: s.disk, Text: s.disk, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
 	if err := tp.make(ctx, target); err != nil {
+		if _, ok := errors.AsType[*tag.RequestError](err); ok {
+			return nil, false, usageErr(err)
+		}
 		return nil, false, failureErr(err)
 	}
 	return tp, true, nil
@@ -175,7 +173,7 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 // make plans against target, fetching the releases it needs.
 func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 	in := tp.in
-	in.Target, in.Release, in.Raw, in.Refresh, in.Prior = target, nil, nil, false, nil
+	in.Target, in.Release, in.Raw, in.Refresh = target, nil, nil, false
 	if !target.Local {
 		r, refreshed, err := tp.s.release(ctx, target.Release, tp.refresh)
 		if err != nil {
@@ -186,13 +184,6 @@ func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 			in.Raw = r.Raw
 		}
 	}
-	if in.HasWas && in.Was != "" && in.Was != target.Release {
-		r, _, err := tp.s.release(ctx, in.Was, false)
-		if err != nil {
-			return fmt.Errorf("the album's current release: %w", err)
-		}
-		in.Prior = r.Release
-	}
 	p, err := tag.Make(in)
 	if err != nil {
 		return err
@@ -202,7 +193,7 @@ func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 }
 
 // replan plans from text saved in the editor. Its mb_release picks the
-// target, against the release the text was proposed for.
+// target.
 func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	cur, err := intent.Parse(text, intentFiles(tp.s.album), tp.s.cfg.Tags.Fields)
 	if err != nil {
@@ -211,7 +202,6 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	target, _ := tag.Choose(tag.Request{}, cur, tp.s.album)
 	prev := tp.plan.Target
 	tp.in.Text, tp.in.Keep = text, nil
-	tp.in.Was, tp.in.HasWas = prev.Release, true
 	if target.Release == prev.Release && target.Local == prev.Local {
 		target.Source = prev.Source
 	}
@@ -228,7 +218,7 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 
 func (tp *tagPlanner) executor() *tag.Executor {
 	return &tag.Executor{
-		Writer: &retag.Writer{FLAC: tp.s.flac}, Cache: tp.s.cache, Backups: tp.s.backups, Now: tp.now,
+		Writer: &retag.Writer{FLAC: tp.s.flac}, Cache: tp.s.cache,
 	}
 }
 

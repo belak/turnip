@@ -43,8 +43,9 @@ error, and 3 when `-n` found changes.
   every other tag is removed, except the ReplayGain tags and pictures,
   which `tag` leaves alone. A released album always gets the
   `MUSICBRAINZ_ALBUMID`, `_RELEASETRACKID`, and `_TRACKID` tags, which
-  matching uses. `--keep genre,lyrics` seeds overrides from the
-  current tags. The change screen waits for `[a] apply`, `[e] edit` (the
+  matching uses. `--keep genre,lyrics` seeds overrides from the current
+  tags into a new `turnip.toml`. Once the file exists, `--release`,
+  `--local`, and `--keep` are refused with what to edit instead. The change screen waits for `[a] apply`, `[e] edit` (the
   proposed `turnip.toml`, re-planned when saved), `[q] quit`, or `[v] show
   all`.
 - `rename [--root R] [-n] DIR` renames the audio files to the track
@@ -54,8 +55,7 @@ error, and 3 when `-n` found changes.
   moves: two files with one name (compared case- and Unicode-folded), an
   existing album directory, a symlink along the path, another filesystem.
   Swapped names go through a temporary name and finish after a crash.
-  `turnip.toml`'s table comments, and the keys of files that share audio,
-  follow the new names.
+  `rename` never touches `turnip.toml`, whose tables are keyed by audio.
 - `gain [-n] DIR` measures ReplayGain with `rsgain` and writes the
   `REPLAYGAIN_*` tags: track and album gain, or with `gain = "track"` in
   `turnip.toml` track gain only. Measurements are cached by the album's
@@ -110,14 +110,15 @@ pregap track's number), or `false` is an error. `mb_release` is a bare
 release ID; turnip takes no URLs anywhere. `gain` and `art` (`"album"` or
 `"track"`) set the modes for those tools.
 
-Turnip writes the whole file only when it creates it, with an empty table
-for each track, and when an album switches between local and released,
-after backing the old file up to `$XDG_STATE_HOME/turnip/backups/`.
-Otherwise it edits the text in place and keeps your comments: `--release`
-changes `mb_release`, `--keep` and a new local track add lines, and
-`rename` points the table comments (and the keys of files that share
-audio) at the new file names. An override that comes to equal
-MusicBrainz is warned about, not removed.
+Turnip writes the file only when it creates it: a table for every track,
+keyed by the track's audio, with a comment naming it (`# 3. Blue in
+Green`). After that it is yours, and turnip only reads it (or writes what
+you save from `e` on the change screen). To change the release, set
+`mb_release`; to make a released album local, delete the file and run
+`tag --local`, which takes the current tags. An override that comes to
+equal MusicBrainz is warned about, not removed. Files with identical audio
+share a table, and a track on a local album with no table keeps its own
+tags.
 
 Releases are cached under `$XDG_CACHE_HOME/turnip/` and never expire;
 `--refresh` fetches again.

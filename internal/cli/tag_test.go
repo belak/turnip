@@ -68,11 +68,20 @@ func TestTagReleaseAndLocal(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
 
-	// Going local keeps every value and drops the MusicBrainz IDs.
-	code, out, stderr := e.answer(t, "a\n", "tag", "--local", dir)
+	// turnip.toml settles the release now: another one, or local, is
+	// refused with what to do instead.
+	code, _, stderr = e.cmd(t, "tag", "-n", "--release", mbid(2), dir)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "set mb_release in it")
+	code, _, stderr = e.cmd(t, "tag", "-n", "--local", dir)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "delete turnip.toml and run turnip tag --local")
+
+	// Going local from the current tags keeps every value and drops the
+	// MusicBrainz IDs.
+	assert.NoError(t, os.Remove(filepath.Join(dir, "turnip.toml")))
+	code, _, stderr = e.answer(t, "a\n", "tag", "--local", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "every value is now in turnip.toml")
-	assert.Contains(t, out, "saved to "+filepath.Join(e.dir, "state", "turnip", "backups"))
 	got := readTags(t, filepath.Join(dir, "02 song2.flac"))
 	assert.Equal(t, []string{"Two"}, got["TITLE"])
 	assert.Zero(t, got["MUSICBRAINZ_ALBUMID"])
@@ -80,7 +89,7 @@ func TestTagReleaseAndLocal(t *testing.T) {
 	assert.Contains(t, text, `mb_release = ""`)
 	assert.Contains(t, text, `title  = "Two"`)
 
-	code, out, _ = e.cmd(t, "tag", dir)
+	code, out, _ := e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, dir+": up to date\n", out)
 }
@@ -173,7 +182,9 @@ func TestTagEdit(t *testing.T) {
 	assert.Equal(t, dir+": up to date\n", out)
 }
 
-func TestTagEditReleaseIsARematch(t *testing.T) {
+// TestTagEditRelease changes mb_release in the editor: the album is tagged
+// against the release the edited text names.
+func TestTagEditRelease(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
 	srv.add(release(1, relOpts{tracks: 2}))
@@ -183,7 +194,7 @@ func TestTagEditReleaseIsARematch(t *testing.T) {
 	editor(t, replace(`mb_release = "`+mbid(1)+`"`, `mb_release = "`+mbid(2)+`"`))
 	code, out, stderr := e.answer(t, "e\na\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "was      "+mbid(1))
+	assert.Contains(t, out, "release  "+mbid(2)+"  from turnip.toml")
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["ALBUM"])
 	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `mb_release = "`+mbid(2)+`"`)
 }
@@ -265,7 +276,11 @@ func TestTagKeep(t *testing.T) {
 	code, _, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
 
-	code, _, stderr = e.cmd(t, "tag", "--keep", "mb_trackid", "-n", dir)
+	code, _, stderr = e.cmd(t, "tag", "--keep", "genre", "-n", dir)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "--keep only seeds a new turnip.toml")
+
+	code, _, stderr = e.cmd(t, "tag", "--keep", "mb_trackid", "-n", e.rip(t, "b", 2, "MUSICBRAINZ_ALBUMID", mbid(1)))
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, "--keep mb_trackid")
 }
@@ -310,6 +325,7 @@ func TestTagCrashAfterIntent(t *testing.T) {
 	assert.Contains(t, out, "from turnip.toml")
 	assert.Equal(t, []string{"Second"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["ALBUM"])
 
+	dir = e.rip(t, "b", 2)
 	e.crashAt(t, crash.ContentRenamed, "a\n", "tag", "--local", dir)
 	code, _, stderr = e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)

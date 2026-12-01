@@ -85,8 +85,8 @@ artist = []
 `, files)
 	assert.NoError(t, err)
 	base := meta.Values{"title": {"Blue in Green"}, "artist": {"Miles Davis"}, "composer": {"MB"}}
-	assert.Equal(t, meta.Values{"title": {"Blue in Green"}, "genre": {"Jazz"}, "composer": {"Bill Evans"}}, in.Effective(1, base))
-	assert.Equal(t, meta.Values{"title": {"Blue in Green"}, "artist": {"Miles Davis"}, "genre": {"Jazz"}, "composer": {"Miles Davis"}}, in.Effective(0, base))
+	assert.Equal(t, meta.Values{"title": {"Blue in Green"}, "genre": {"Jazz"}, "composer": {"Bill Evans"}}, meta.Resolve(base, in.Track(1), in.Album))
+	assert.Equal(t, meta.Values{"title": {"Blue in Green"}, "artist": {"Miles Davis"}, "genre": {"Jazz"}, "composer": {"Miles Davis"}}, meta.Resolve(base, in.Track(0), in.Album))
 }
 
 func TestParseLocalSparse(t *testing.T) {
@@ -94,32 +94,23 @@ func TestParseLocalSparse(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, in.Local())
 	assert.Equal(t, 0, len(in.Entries))
-	assert.Equal(t, meta.Values{}, in.Effective(0, nil))
+	assert.Equal(t, meta.Values{}, meta.Resolve(nil, in.Track(0), in.Album))
 }
 
-func TestParseQualifiedKeys(t *testing.T) {
+func TestParseSharedAudio(t *testing.T) {
 	dup := []intent.File{
-		{Name: "01. Intro.flac", AudioID: idA},
-		{Name: "09. Intro (reprise).flac", AudioID: idA},
+		{Name: "01. Silence.flac", AudioID: idA},
+		{Name: "02. Song.flac", AudioID: idB},
+		{Name: "03. Silence.flac", AudioID: idA},
 	}
 	in, err := parse(t, `mb_release = ""
-[track."`+idA+`:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac
-title = "Intro (reprise)"
-[track."`+idA+`:01. Intro.flac"]
-title = "Intro"
+[track."`+idA+`"]   # 1. Silence, 3. Silence
+genre = "Silence"
 `, dup)
 	assert.NoError(t, err)
-	assert.Equal(t, meta.Layer{"title": {"Intro"}}, in.Track(0))
-	assert.Equal(t, meta.Layer{"title": {"Intro (reprise)"}}, in.Track(1))
-	e, _ := in.Entry(1)
-	assert.Equal(t, "09. Intro (reprise).flac", e.Name)
-	assert.Equal(t, "09. Intro (reprise).flac", e.Comment)
-
-	_, err = parse(t, `mb_release = ""
-[track."`+idA+`"]
-title = "Intro"
-`, dup)
-	assertProblems(t, err, `[track."`+idA+`"]: 01. Intro.flac and 09. Intro (reprise).flac share this audio; key their tables "`+idA+`:01. Intro.flac" and "`+idA+`:09. Intro (reprise).flac"`)
+	assert.Equal(t, meta.Layer{"genre": {"Silence"}}, in.Track(0))
+	assert.Equal(t, meta.Layer{"genre": {"Silence"}}, in.Track(2), "one table for every file with the audio")
+	assert.Zero(t, in.Track(1))
 }
 
 func TestParseOrphans(t *testing.T) {
@@ -129,20 +120,13 @@ func TestParseOrphans(t *testing.T) {
 `, files)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(in.Entries))
-	assert.Equal(t, -1, in.Entries[0].File)
+	assert.Equal(t, 0, len(in.Entries[0].Files))
 
 	_, err = parse(t, `mb_release = ""
 [track."`+idC+`"]   # 05. Gone.flac
 title = "Gone"
 `, files)
 	assertProblems(t, err, "entry for audio "+idC+" (05. Gone.flac) matches no file; was it re-ripped? Delete the entry or change its key")
-
-	// A qualified key whose file was renamed by hand matches nothing.
-	_, err = parse(t, `mb_release = ""
-[track."`+idA+`:old name.flac"]
-title = "X"
-`, files)
-	assertProblems(t, err, "entry for audio "+idA+":old name.flac matches no file; if the file was renamed, change its key, or run turnip rename again if one was interrupted")
 }
 
 func TestParseWarnings(t *testing.T) {
@@ -217,12 +201,7 @@ title = "a\nb"
 		{
 			name: "bad key",
 			doc:  "mb_release = \"\"\n[track.\"01. So What.flac\"]\ntitle = \"x\"\n",
-			want: []string{`[track."01. So What.flac"]: "01. So What.flac" is not an audio identity (32 lowercase hex digits, optionally followed by :<filename>)`},
-		},
-		{
-			name: "two entries match one file",
-			doc:  "mb_release = \"\"\n[track.\"" + idA + "\"]\ntitle = \"x\"\n[track.\"" + idA + ":01. So What.flac\"]\ntitle = \"y\"\n",
-			want: []string{`[track."` + idA + `"] and [track."` + idA + `:01. So What.flac"] both match 01. So What.flac`},
+			want: []string{`[track."01. So What.flac"]: "01. So What.flac" is not an audio identity (32 lowercase hex digits)`},
 		},
 		{
 			name: "track problems name the comment",

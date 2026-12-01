@@ -1,7 +1,6 @@
 package tag
 
 import (
-	"bytes"
 	"cmp"
 	"fmt"
 	"maps"
@@ -121,12 +120,9 @@ func (pl *planner) screen() {
 		s.Header = joinNonEmpty(" · ", v.Get("album"), v.Get("albumartist"), "local")
 		s.Lines = append(s.Lines, "local album  from "+pl.in.Target.Source)
 	}
-	if pl.in.HasWas && pl.in.Was != pl.in.Target.Release {
-		was := "local"
-		if pl.in.Prior != nil {
-			was = pl.in.Prior.ID + "  " + Header(pl.in.Prior)
-		} else if pl.in.Was != "" {
-			was = pl.in.Was
+	if was, ok := intent.ReleaseOf(pl.in.Disk); ok && was != pl.in.Target.Release {
+		if was == "" {
+			was = "local"
 		}
 		s.Lines = append(s.Lines, "was      "+was)
 	}
@@ -145,24 +141,20 @@ func (pl *planner) screen() {
 		s.Tracks = append(s.Tracks, t)
 	}
 
-	var added []string
+	var untabled []string
 	for i, seeded := range pl.seeded {
 		if seeded {
-			added = append(added, pl.files[i].Name+"  new to the album; its values come from its tags")
+			untabled = append(untabled, fmt.Sprintf("%s keeps its own tags; to change them, add [track.%q]",
+				pl.files[i].Name, pl.files[i].AudioID))
 		}
 	}
-	if len(added) > 0 {
-		s.Sections = append(s.Sections, review.Section{Title: "ADDED", Lines: added})
+	if len(untabled) > 0 {
+		s.Sections = append(s.Sections, review.Section{Title: "NO TABLE", Lines: untabled})
 	}
-	s.Notes = append(s.Notes, pl.notes...)
 	switch {
 	case p.Intent == nil:
 	case pl.in.Disk == nil:
 		s.Notes = append(s.Notes, intent.FileName+": will be created")
-	case p.Backup:
-		s.Notes = append(s.Notes, intent.FileName+": will be written anew; the old file is backed up first")
-	case bytes.Equal(pl.in.Text, pl.in.Disk):
-		s.Notes = append(s.Notes, intent.FileName+": will be updated")
 	default:
 		s.Notes = append(s.Notes, intent.FileName+": will be written as edited")
 	}

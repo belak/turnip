@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alecthomas/assert/v2"
 
@@ -75,7 +74,6 @@ func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
 	in := tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Release: release(),
 		Target: tag.Target{Release: releaseID, Source: tag.FromTags}}
 	if disk != nil {
-		in.Was, in.HasWas = intent.ReleaseOf(disk)
 		in.Target.Source = tag.FromIntent
 	}
 	tp, err := tag.Make(in)
@@ -117,7 +115,7 @@ func newWorld(t *testing.T) (world, string) {
 func (w world) executor() *fix.Executor {
 	writer := &retag.Writer{}
 	return &fix.Executor{
-		Tag:    &tag.Executor{Writer: writer, Cache: w.cache, Now: time.Now},
+		Tag:    &tag.Executor{Writer: writer, Cache: w.cache},
 		Gain:   &gain.Executor{Cache: w.cache, RSGain: rsgain.Helper{}, Writer: writer},
 		Writer: writer,
 	}
@@ -160,7 +158,7 @@ func TestStandaloneLaw(t *testing.T) {
 	w, dir := newWorld(t)
 	p, _ := w.plan(t, dir)
 
-	te := &tag.Executor{Writer: &retag.Writer{}, Cache: w.cache, Now: time.Now}
+	te := &tag.Executor{Writer: &retag.Writer{}, Cache: w.cache}
 	assert.NoError(t, te.Apply(ctx, p.Tag))
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})

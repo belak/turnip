@@ -17,9 +17,6 @@ func (l Layer) Lookup(name string) ([]string, bool) {
 	return v, ok
 }
 
-// Clear sets a field to no value.
-func (l Layer) Clear(name string) { l[name] = []string{} }
-
 // Clone returns a deep copy.
 func (l Layer) Clone() Layer {
 	if l == nil {

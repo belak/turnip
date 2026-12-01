@@ -42,12 +42,13 @@ const localHeader = `# turnip: this file holds every tag value; delete a line to
 `
 
 // Released returns the document for a new turnip.toml on a released
-// album: an empty [album] and an empty table for every file, so the keys
-// are there to fill in.
-func Released(release string, files []File, fields []string) Doc {
+// album: an empty [album] and an empty table for every audio, so the keys
+// are there to fill in. comments name each file's track, aligned with
+// files; files that share audio share a table.
+func Released(release string, files []File, comments []string, fields []string) Doc {
 	d := Doc{Release: release, Fields: fields, Album: meta.Layer{}}
-	for i, key := range Keys(files) {
-		d.Tables = append(d.Tables, Table{Key: key, Comment: files[i].Name, Set: meta.Layer{}})
+	for _, g := range groups(files, comments) {
+		d.Tables = append(d.Tables, Table{Key: g.key, Comment: g.comment, Set: meta.Layer{}})
 	}
 	return d
 }
@@ -55,11 +56,16 @@ func Released(release string, files []File, fields []string) Doc {
 // Local returns the document for a new turnip.toml on a local album, from
 // each file's current values (aligned with files): every editable field in
 // fields that has a value. An album-level field equal on every track goes
-// under [album]; any other goes under each track.
-func Local(files []File, values []meta.Values, fields []string) Doc {
+// under [album]; any other goes under each track. Files that share audio
+// get no table, so each keeps its own tags.
+func Local(files []File, values []meta.Values, comments []string, fields []string) Doc {
 	d := Doc{Fields: fields, Album: meta.Layer{}}
-	for i, key := range Keys(files) {
-		d.Tables = append(d.Tables, Table{Key: key, Comment: files[i].Name, Set: meta.Layer{}})
+	table := map[int]int{}
+	for _, g := range groups(files, comments) {
+		if len(g.files) == 1 {
+			table[g.files[0]] = len(d.Tables)
+			d.Tables = append(d.Tables, Table{Key: g.key, Comment: g.comment, Set: meta.Layer{}})
+		}
 	}
 	for _, f := range editable(fields) {
 		shared := f.Album && len(values) > 0 && !slices.ContainsFunc(values, func(v meta.Values) bool {
@@ -72,12 +78,34 @@ func Local(files []File, values []meta.Values, fields []string) Doc {
 			continue
 		}
 		for i, v := range values {
-			if len(v[f.Name]) > 0 {
-				d.Tables[i].Set[f.Name] = slices.Clone(v[f.Name])
+			if t, ok := table[i]; ok && len(v[f.Name]) > 0 {
+				d.Tables[t].Set[f.Name] = slices.Clone(v[f.Name])
 			}
 		}
 	}
 	return d
+}
+
+type group struct {
+	key, comment string
+	files        []int
+}
+
+// groups gathers files by audio, in file order.
+func groups(files []File, comments []string) []group {
+	var out []group
+	at := map[string]int{}
+	for i, f := range files {
+		j, ok := at[f.AudioID]
+		if !ok {
+			at[f.AudioID] = len(out)
+			out = append(out, group{key: f.AudioID, comment: comments[i], files: []int{i}})
+			continue
+		}
+		out[j].files = append(out[j].files, i)
+		out[j].comment += ", " + comments[i]
+	}
+	return out
 }
 
 func editable(fields []string) []meta.Field {

@@ -1,7 +1,6 @@
 package meta
 
 import (
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -201,22 +200,6 @@ func TagValues(fileTags map[string][]string, tags []string) []string {
 		}
 	}
 	return nil
-}
-
-// Names returns the fields set in v, in registry order.
-func (v Values) Names() []string {
-	var out []string
-	for _, f := range registry {
-		if _, ok := v[f.Name]; ok {
-			out = append(out, f.Name)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(v)) {
-		if _, ok := byName[k]; !ok {
-			out = append(out, k)
-		}
-	}
-	return out
 }
 
 // ParseNumber reads "N" or "N/M" as N, 0 included, reporting false for

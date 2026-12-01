@@ -29,11 +29,10 @@ type Plan struct {
 	Screen review.Album
 }
 
-// RenameInput is rename's input inside fix: the fields and turnip.toml
-// come from tag's plan, not the files, so the names are the ones the
-// files will have and the table headings follow them.
+// RenameInput is rename's input inside fix: the fields come from tag's
+// plan, not the tags, so the names are the ones the files will have.
 func RenameInput(a *inspect.Album, t *tag.Plan) rename.Input {
-	return rename.Input{Album: a, Values: t.Effective, Intent: t.Proposed}
+	return rename.Input{Album: a, Values: t.Effective}
 }
 
 // GainInput is gain's input inside fix, with tag's planned mode.

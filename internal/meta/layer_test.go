@@ -63,8 +63,7 @@ func TestResolveLocalHasNoBase(t *testing.T) {
 }
 
 func TestLayerLookup(t *testing.T) {
-	l := meta.Layer{"genre": {"Jazz"}}
-	l.Clear("date")
+	l := meta.Layer{"genre": {"Jazz"}, "date": {}}
 
 	v, ok := l.Lookup("genre")
 	assert.True(t, ok)

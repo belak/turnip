@@ -20,7 +20,6 @@ type session struct {
 	flac     flac.Helper
 	cache    cache.Cache
 	releases cache.Releases
-	backups  intent.Backups
 	mb       *mb.Client
 	album    *inspect.Album
 	// disk is the album's turnip.toml, nil when it has none, and cur it
@@ -43,9 +42,6 @@ func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*sess
 	}
 	s := &session{cfg: cfg, flac: flac.Helper{Path: cfg.Helpers.FLAC}, mb: a.musicBrainz(cfg)}
 	if s.cache, err = cache.Default(); err != nil {
-		return nil, failureErr(err)
-	}
-	if s.backups, err = intent.DefaultBackups(); err != nil {
 		return nil, failureErr(err)
 	}
 	s.releases = cache.Releases{Cache: s.cache, Source: s.mb}

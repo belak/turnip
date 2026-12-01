@@ -12,7 +12,6 @@ import (
 
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fsafe"
-	"github.com/belak/turnip/internal/intent"
 )
 
 // ErrInterrupted reports that the context was cancelled between renames.
@@ -52,20 +51,13 @@ func Gather(n Need) (Facts, error) {
 	return f, nil
 }
 
-// Apply carries out a plan: turnip.toml's headings first, so an
-// interrupted rename leaves keys that name the planned files, then extra
-// links removed, files renamed in order,
+// Apply carries out a plan: extra links removed, files renamed in order,
 // then the album directory moved and the directories it left empty
 // removed. Nothing is ever replaced. Cancelling ctx stops before the next
 // step.
 func Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return errors.New(strings.Join(p.Errors, "; "))
-	}
-	if p.Intent != nil {
-		if err := intent.Write(p.From, p.Intent); err != nil {
-			return err
-		}
 	}
 	for _, name := range p.Unlink {
 		if err := os.Remove(filepath.Join(p.From, name)); err != nil {

@@ -117,20 +117,6 @@ func TestMake(t *testing.T) {
 		}, p.Moves)
 	})
 
-	t.Run("turnip.toml headings follow a swap", func(t *testing.T) {
-		a := &inspect.Album{Dir: target, Files: []inspect.File{track("01. So What.flac", 2, "All Blues"), track("02. All Blues.flac", 1, "So What")}}
-		a.Files[0].AudioID, a.Files[1].AudioID = "same", "same"
-		f := facts(a, root+"/Miles Davis", target)
-		f.Stat[target] = f.Stat[a.Dir]
-		in := input(t, a, f)
-		in.Intent = []byte("mb_release = \"\"\n\n# mine\n[track.\"same:01. So What.flac\"]   # 01. So What.flac\ntitle = \"All Blues\"\n\n[track.\"same:02. All Blues.flac\"]   # 02. All Blues.flac\n")
-		p := rename.Make(in)
-		assert.Equal(t, "mb_release = \"\"\n\n# mine\n[track.\"same:02. All Blues.flac\"]   # 02. All Blues.flac\ntitle = \"All Blues\"\n\n[track.\"same:01. So What.flac\"]   # 01. So What.flac\n", string(p.Intent))
-
-		in.Intent = []byte("mb_release = \"\"\n")
-		assert.Zero(t, rename.Make(in).Intent, "no table, nothing to change")
-	})
-
 	t.Run("a chain renames from the end", func(t *testing.T) {
 		a := &inspect.Album{Dir: target, Files: []inspect.File{
 			track("a.flac", 1, "So What"), // to 01. So What.flac

@@ -29,10 +29,9 @@ value in brackets; an empty answer keeps it. Candidates with the album's
 track count are looked up in full (one request a second) to check
 durations; the others show their track count instead.
 
-**Editing `mb_release` inside `e`** (2.1). The saved text is planned as a
-rematch from the release the edited text was proposed for, exactly as
-with `--release`. Saving the editor unchanged after an error drops the
-edit rather than reopening it.
+**Editing inside `e`** (2.1). The saved text is planned as it is,
+`mb_release` included, and written as typed. Saving the editor unchanged
+after an error drops the edit rather than reopening it.
 
 **Quitting and terminals** (2.1, 5). `q` exits 0 with nothing written.
 Without a terminal and without `-n`, a plan with changes exits 1 ("needs a
@@ -47,11 +46,10 @@ named `.turnip-swap-<hash>.flac`, not `.turnip-swap-<hash>`, so the next run
 reads it as one of the album's tracks, plans its final name from its tags,
 and checks that name's hash.
 
-**Rename order** (2.4). `turnip.toml`'s headings are written first, then
-the files are renamed inside the album directory, then the directory
-moves. Of two names for one file, the one already at its target is kept,
-else the first in name order. Directories emptied by the move are removed
-only under the root, nearest first.
+**Rename order** (2.4). Files are renamed inside the album directory
+first, then the directory moves. Of two names for one file, the one
+already at its target is kept, else the first in name order. Directories
+emptied by the move are removed only under the root, nearest first.
 
 **The ReplayGain family** (1, 2.3). `gain` owns every `REPLAYGAIN_*` tag,
 so it writes exactly the four (or, in track mode, two) it computes and
@@ -105,18 +103,19 @@ since a search result's count leaves the pregap out.
 
 ## v2: decided with Kaleb
 
-**No commented lines; few rewrites** (2.1, 3.1, 3.3). Against 3.1 and
-3.3: `turnip.toml` holds no commented MusicBrainz lines or `# MB:` notes;
-the change screen shows MusicBrainz's values. Turnip writes the whole file
-only when it creates it (a released album's has an empty table per track,
-for the keys) and when the album switches between local and released,
-backing the old file up first. Everything else edits the text in place and
-keeps the user's comments: `--release` sets `mb_release`, `--keep` and a
-new local track add lines or a table, and `rename` updates headings. A
-refresh never touches the file. An override that comes to equal
-MusicBrainz is a warning, never removed; going from local to released
-drops the local values equal to MusicBrainz, since that writes the file
-anew.
+**Turnip writes `turnip.toml` once** (2.1, 3.1, 3.3). Against 3.1 and 3.3:
+turnip writes the file only when it creates it, and never rewrites or
+edits it after; the only other write is the text the user saves from `e`.
+A new file has a table for every track, keyed by audio identity, with a
+comment naming the track (`# 3. Blue in Green`), and no commented
+MusicBrainz values; the change screen shows those. With a file in place,
+`--release`, `--local`, and `--keep` are usage errors that say what to edit:
+set `mb_release` to change the release, or delete the file and run `tag
+--local`, which takes the current tags (the effective values after any
+`tag` run). An override that comes to equal MusicBrainz is a warning, never
+removed. A refresh never touches the file, and there are no backups, since
+turnip never replaces a file it did not just create. On a local album a
+track with no table keeps its own tags, and the screen gives its key.
 
 **Seeding placement** (3.2, 3.6). `tag --local` follows 3.6: album-level
 fields go under `[album]` when every track agrees and under each track
@@ -135,13 +134,12 @@ in the album is cached anyway, except under `-n`, so the next run does not
 fetch again. A release whose changes are declined is not cached, so it
 never becomes the baseline silently.
 
-**Qualified keys and renames** (2.4, 3.0). Against 2.4's "never touches
-`turnip.toml`": `rename` points each renamed file's table at its new name,
-the key of a file that shares audio (`<audio-id>:<filename>`) and the
-heading comment that names it, and writes that before moving any file, so
-an interrupted rename leaves keys naming the planned files and running it
-again finishes. A rename by hand leaves a qualified key behind, and the
-next command reports the entry as matching no file.
+**Shared audio shares a table** (2.4, 3.0). Against 3.0: there are no
+`<audio-id>:<filename>` keys. Files with identical audio (most often
+silent padding tracks) share one table, which applies to all of them, so
+`rename` never touches `turnip.toml` and no rename, by turnip or by hand,
+orphans an entry. On a new local album such files get no table and keep
+their own tags.
 
 **Release IDs only, no URLs** (2.1, 3.1). Against 2.1: `mb_release`,
 `--release`, and the release prompt all take a bare release ID, and a URL

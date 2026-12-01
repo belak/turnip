@@ -66,7 +66,6 @@ type app struct {
 	editorOut io.Writer
 	// mbService overrides the MusicBrainz service, for tests.
 	mbService *MusicBrainz
-	now       func() time.Time
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
@@ -129,7 +128,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
 		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
-		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz, now: time.Now,
+		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
 
 	rootFlags := ff.NewFlagSet("turnip")

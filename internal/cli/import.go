@@ -134,7 +134,7 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 	if err := s.read(ctx, staging, true); err != nil {
 		return nil, err
 	}
-	tp := &tagPlanner{s: &s, refresh: false, now: fp.tp.now, in: fp.tp.in}
+	tp := &tagPlanner{s: &s, in: fp.tp.in}
 	tp.in.Album, tp.in.Disk = s.album, s.disk
 	if fp.tp.in.Text == nil || string(fp.tp.in.Text) == string(fp.tp.in.Disk) {
 		tp.in.Text = s.disk

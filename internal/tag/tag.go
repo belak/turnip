@@ -90,17 +90,9 @@ type Input struct {
 	// with --refresh, or missing from the cache for an album that names
 	// it.
 	Refresh bool
-	// Was is the release the values in Text were written against, ""
-	// for a local album, and HasWas says there is one: false only before
-	// the album has a turnip.toml. Disk's mb_release normally; after an
-	// edit, the release the edited text was proposed for, so editing
-	// mb_release is a rematch as --release is.
-	Was    string
-	HasWas bool
-	// Prior is release Was when the target is another one, needed to go
-	// local and to show the old release.
-	Prior *mb.Release
-	Keep  []string
+	// Keep lists the fields to seed as overrides from the tags, when
+	// turnip.toml is new.
+	Keep []string
 }
 
 // Plan is the tag stage's work for one album.
@@ -109,12 +101,9 @@ type Plan struct {
 	Target Target
 	// Release is the target release, nil for a local album.
 	Release *mb.Release
-	// Intent is the turnip.toml to write, or nil to leave it. Old is the
-	// file it replaces, and Backup says to copy Old aside first, as when
-	// the album changes kind and the file is written anew.
+	// Intent is the turnip.toml to write: a new one, or the text the
+	// user saved in the editor. Nil leaves the file alone.
 	Intent []byte
-	Old    []byte
-	Backup bool
 	// Proposed is the turnip.toml the editor opens: what the plan would
 	// leave, written or not.
 	Proposed []byte

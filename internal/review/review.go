@@ -90,24 +90,6 @@ func (c Change) key() string {
 	return c.Tag + "\x00" + strings.Join(c.Old, "\x01") + "\x00" + strings.Join(c.New, "\x01") + "\x00" + c.Reason + "\x00" + c.Flag
 }
 
-// HasChanges reports whether applying the album changes anything.
-func (a *Album) HasChanges() bool {
-	if a.From != a.To || len(a.Notes) > 0 {
-		return true
-	}
-	for _, t := range a.Tracks {
-		if t.From != t.To {
-			return true
-		}
-		for _, c := range t.Changes {
-			if !c.Same() {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // Options control rendering.
 type Options struct {
 	// All shows unchanged fields too.

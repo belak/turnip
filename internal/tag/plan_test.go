@@ -34,11 +34,7 @@ func rip() *inspect.Album {
 }
 
 func input(a *inspect.Album, disk []byte, target tag.Target, r *mb.Release) tag.Input {
-	in := tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Target: target, Release: r}
-	if disk != nil {
-		in.Was, in.HasWas = intent.ReleaseOf(disk)
-	}
-	return in
+	return tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Target: target, Release: r}
 }
 
 func make_(t *testing.T, in tag.Input) *tag.Plan {
@@ -110,7 +106,6 @@ func TestScreens(t *testing.T) {
 		assert.Equal(t, 0, len(p.Errors))
 		assert.Equal(t, 3, len(p.Edits))
 		assert.Equal(t, mbid(1), p.CacheID)
-		assert.False(t, p.Backup)
 		for _, e := range p.Edits {
 			assert.Zero(t, e.Change.Gain, "tag leaves ReplayGain alone")
 			assert.False(t, e.Change.Pictures)
@@ -162,22 +157,17 @@ func TestScreens(t *testing.T) {
 		assertIdempotent(t, in, p)
 	})
 
-	t.Run("a sparse file keeps its comments through --keep and a refresh", func(t *testing.T) {
+	t.Run("a refresh leaves turnip.toml alone", func(t *testing.T) {
 		a, _ := tagged(t)
-		for i := range a.Files {
-			a.Files[i].Tags["GENRE"] = []string{"Jazz"}
-			a.Files[i].Values = meta.FromTags(a.Files[i].Tags)
-		}
 		disk := []byte("# mine\nmb_release = \"" + mbid(1) + "\"   # the remaster\n")
 		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, setTitle(kindOfBlue(), 1, "So What?"))
-		in.Refresh, in.Keep = true, []string{"genre"}
+		in.Refresh = true
 		p := make_(t, in)
 		record(t.Name(), p)
-		assert.Equal(t, string(disk)+"\n[album]\ngenre = \"Jazz\"\n", string(p.Intent))
-		assert.False(t, p.Backup)
+		assert.Zero(t, p.Intent)
+		assert.Equal(t, 1, len(p.Edits))
 		assertIdempotent(t, in, p)
 	})
-
 	t.Run("--refresh with nothing changed", func(t *testing.T) {
 		a, disk := tagged(t)
 		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue())
@@ -186,57 +176,22 @@ func TestScreens(t *testing.T) {
 		assert.False(t, p.Changes())
 	})
 
-	t.Run("rematch to another release", func(t *testing.T) {
+	t.Run("an edited mb_release is a rematch", func(t *testing.T) {
 		a, _ := tagged(t)
 		disk := []byte("mb_release = \"" + mbid(1) + "\"\n[album]\ngenre = \"Jazz\"\n" +
 			"[track.\"" + a.Files[0].AudioID + "\"]\ntitle = \"So What (Live)\"\n" +
 			"[track.\"" + a.Files[2].AudioID + "\"]\ncomposer = \"Bill Evans\"\n")
+		edited := []byte(strings.Replace(string(disk), mbid(1), mbid(2), 1))
 		next := release(2, "Kind of Blue (Legacy Edition)", "Miles Davis", "So What (Live)", "Freddie Freeloader", "Blue in Green")
-		in := input(a, disk, tag.Target{Release: mbid(2), Source: tag.FromFlag}, next)
-		in.Prior = kindOfBlue()
+		in := input(a, disk, tag.Target{Release: mbid(2), Source: tag.FromIntent}, next)
+		in.Text = edited
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
-		other := mbid(2)
-		assert.Equal(t, string(intent.Edit(disk, intent.Edits{Release: &other})), string(p.Intent), "only mb_release changes")
+		assert.Equal(t, string(edited), string(p.Intent), "written as edited")
 		assert.Equal(t, []string{`title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line`}, p.Screen.Warnings)
-		assert.False(t, p.Backup)
 		assertIdempotent(t, in, p)
 	})
-
-	t.Run("go local", func(t *testing.T) {
-		a, _ := tagged(t)
-		disk := []byte("mb_release = \"" + mbid(1) + "\"\ngain = \"track\"\n[track.\"" + a.Files[2].AudioID + "\"]\ncomposer = \"Bill Evans\"\n")
-		in := input(a, disk, tag.Target{Local: true, Source: tag.FromLocal}, nil)
-		in.Prior = kindOfBlue()
-		p := make_(t, in)
-		record(t.Name(), p)
-		text := string(p.Intent)
-		assert.Contains(t, text, `mb_release = ""`)
-		assert.Contains(t, text, `gain = "track"`)
-		assert.True(t, p.Backup, "the file is written anew")
-		assert.Contains(t, text, `composer = "Bill Evans"`)
-		for _, e := range p.Edits {
-			for k := range e.Change.Text {
-				assert.False(t, strings.HasPrefix(k, "MUSICBRAINZ_"), "%s kept", k)
-			}
-		}
-		assertIdempotent(t, in, p)
-	})
-
-	t.Run("local to released keeps only differing values", func(t *testing.T) {
-		a, _ := tagged(t)
-		local := make_(t, input(a, nil, tag.Target{Local: true, Source: tag.FromLocal}, nil))
-		disk := []byte(strings.Replace(string(local.Intent), `title  = "Blue in Green"`, `title  = "Blue in Green (alt)"`, 1))
-		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromFlag}, kindOfBlue())
-		p := make_(t, in)
-		record(t.Name(), p)
-		text := string(p.Intent)
-		assert.Contains(t, text, `title = "Blue in Green (alt)"`)
-		assert.Equal(t, 1, strings.Count(text, "\ntitle "), "only the differing value is an override:\n%s", text)
-		assertIdempotent(t, in, p)
-	})
-
 	t.Run("a local album gains a track", func(t *testing.T) {
 		two := album(
 			file("Into the AM.flac", "TITLE", "Into the AM", "ALBUM", "Into the AM", "ALBUMARTIST", "OVERWERK"),
@@ -246,10 +201,10 @@ func TestScreens(t *testing.T) {
 		in := input(two, first.Intent, tag.Target{Local: true, Source: tag.FromIntent}, nil)
 		p := make_(t, in)
 		record(t.Name(), p)
-		assert.Contains(t, string(p.Intent), `title = "Daybreak"`)
-		assertIdempotent(t, in, p)
+		assert.Zero(t, p.Intent, "turnip.toml is left alone")
+		assert.False(t, p.Changes(), "the new file keeps its tags")
+		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac keeps its own tags; to change them, add [track."`)
 	})
-
 	t.Run("a local value clears a tag", func(t *testing.T) {
 		a := album(file("a.flac", "TITLE", "A", "ALBUM", "X", "ALBUMARTIST", "Y", "GENRE", "Pop"))
 		disk := []byte("mb_release = \"\"\n[album]\nalbum = \"X\"\nalbumartist = \"Y\"\n[track.\"" + a.Files[0].AudioID + "\"]\ntitle = \"A\"\n")
@@ -283,7 +238,7 @@ func TestScreens(t *testing.T) {
 
 	t.Run("edited text is written as typed", func(t *testing.T) {
 		a, disk := tagged(t)
-		head := `[track."` + a.Files[0].AudioID + `"]   # 01 so what.flac`
+		head := `[track."` + a.Files[0].AudioID + `"]   # 1. So What`
 		assert.Contains(t, string(disk), head)
 		edited := []byte(strings.Replace(string(disk), head, head+"\n# keep this\ncomposer = \"Gil Evans\"", 1))
 		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue())
@@ -310,6 +265,36 @@ func TestMakeErrors(t *testing.T) {
 
 	_, err = tag.Make(input(a, nil, tag.Target{Release: mbid(1)}, nil))
 	assert.Error(t, err)
+}
+
+// TestExistingIntentAnswers checks that a request turnip.toml settles is
+// refused with what to edit, since turnip writes the file only once.
+func TestExistingIntentAnswers(t *testing.T) {
+	a, disk := tagged(t)
+	local := []byte("mb_release = \"\"\n")
+	cases := []struct {
+		name string
+		in   tag.Input
+		want string
+	}{
+		{"another release", input(a, disk, tag.Target{Release: mbid(2), Source: tag.FromFlag}, kindOfBlue()), "set mb_release in it"},
+		{"local", input(a, disk, tag.Target{Local: true, Source: tag.FromLocal}, nil), "delete turnip.toml and run turnip tag --local"},
+		{"released", input(a, local, tag.Target{Release: mbid(1), Source: tag.FromFlag}, kindOfBlue()), "set mb_release in it"},
+	}
+	keep := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue())
+	keep.Keep = []string{"genre"}
+	cases = append(cases, struct {
+		name string
+		in   tag.Input
+		want string
+	}{"--keep", keep, "--keep only seeds a new turnip.toml"})
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := tag.Make(c.in)
+			assert.Error(t, err)
+			assert.Contains(t, err.Error(), c.want)
+		})
+	}
 }
 
 func TestFieldsLimitWhatIsWritten(t *testing.T) {

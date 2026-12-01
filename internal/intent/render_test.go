@@ -15,6 +15,8 @@ import (
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
+var releasedComments = []string{"1. So What", "3. Blue in Green", "4. All Blues"}
+
 var releasedFiles = []intent.File{
 	{Name: "01. So What.flac", AudioID: idA},
 	{Name: "03. Blue in Green.flac", AudioID: idB},
@@ -28,9 +30,9 @@ type goldenDoc struct {
 }
 
 func goldenDocs() []goldenDoc {
-	skeleton := intent.Released(release, releasedFiles, meta.TagFields())
+	skeleton := intent.Released(release, releasedFiles, releasedComments, meta.TagFields())
 
-	overrides := intent.Released(release, releasedFiles, meta.TagFields())
+	overrides := intent.Released(release, releasedFiles, releasedComments, meta.TagFields())
 	overrides.Album = meta.Layer{"genre": {"Jazz"}, "artist": {"Miles Davis Sextet"}}
 	overrides.Tables[1].Set = meta.Layer{"composer": {"Bill Evans"}, "date": {"1958"}}
 	overrides.Tables[2].Set = meta.Layer{"lyrics": {"First line\nSecond \"line\"\n"}, "artist": {}}
@@ -45,19 +47,21 @@ func goldenDocs() []goldenDoc {
 		{"album": {"Into the AM"}, "albumartist": {"OVERWERK"}, "date": {"2015"}, "title": {"Intro"}, "number": {"1"}, "artist": {"OVERWERK"}},
 		{"album": {"Into the AM"}, "albumartist": {"OVERWERK"}, "date": {"2016"}, "title": {"Song"}, "number": {"2"}, "artist": {"OVERWERK"}},
 		{"album": {"Into the AM"}, "albumartist": {"OVERWERK"}, "date": {"2015"}, "title": {"Intro (reprise)"}, "number": {"9"}, "artist": {"OVERWERK"}, "mb_trackid": {"x"}},
-	}, meta.TagFields())
+	}, []string{"1. Intro", "2. Song", "9. Intro (reprise)"}, meta.TagFields())
+	sharedReleased := intent.Released(release, dupFiles, []string{"1. Intro", "2. Song", "9. Intro (reprise)"}, meta.TagFields())
 
 	bucketFiles := []intent.File{{Name: "Into the AM Weekend Mix.flac", AudioID: idA}}
-	bucket := intent.Local(bucketFiles, []meta.Values{{"title": {"Into the AM Weekend Mix"}, "albumartist": {"OVERWERK"}, "artist": {"OVERWERK"}}}, meta.TagFields())
+	bucket := intent.Local(bucketFiles, []meta.Values{{"title": {"Into the AM Weekend Mix"}, "albumartist": {"OVERWERK"}, "artist": {"OVERWERK"}}}, []string{"Into the AM Weekend Mix"}, meta.TagFields())
 	bucket.Gain, bucket.Art = intent.ModeTrack, intent.ModeTrack
 	bucket.Album = meta.Layer{"album": {"[Non-Album Tracks]"}, "albumartist": {"OVERWERK"}, "date": {}}
 
-	short := intent.Released(release, releasedFiles[:1], []string{"title", "album", "albumartist"})
+	short := intent.Released(release, releasedFiles[:1], releasedComments[:1], []string{"title", "album", "albumartist"})
 
 	return []goldenDoc{
 		{name: "released skeleton", doc: skeleton, files: releasedFiles},
 		{name: "released with overrides and a sparse table set", doc: overrides, files: releasedFiles},
 		{name: "local with shared audio and differing dates", doc: local, files: dupFiles},
+		{name: "released with shared audio", doc: sharedReleased, files: dupFiles},
 		{name: "non-album bucket", doc: bucket, files: bucketFiles},
 		{name: "short tags.fields in its own order", doc: short, files: releasedFiles[:1]},
 	}
@@ -127,13 +131,4 @@ func indexOf(t *testing.T, in *intent.Intent, key string) int {
 	}
 	t.Fatalf("no entry %q", key)
 	return -1
-}
-
-func TestKeys(t *testing.T) {
-	got := intent.Keys([]intent.File{
-		{Name: "a.flac", AudioID: idA},
-		{Name: "b.flac", AudioID: idB},
-		{Name: "c.flac", AudioID: idA},
-	})
-	assert.Equal(t, []string{idA + ":a.flac", idB, idA + ":c.flac"}, got)
 }

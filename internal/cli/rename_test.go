@@ -3,7 +3,6 @@ package cli
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -92,10 +91,10 @@ func TestRenameSwapCrash(t *testing.T) {
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02. Two.flac"))["TITLE"])
 }
 
-// TestRenameQualifiedKeys renames two files with the same audio, whose
-// tables are keyed by audio and file name: rename moves the keys with the
-// files, and a rename by hand is an error.
-func TestRenameQualifiedKeys(t *testing.T) {
+// TestRenameLeavesIntent renames files that share audio: turnip.toml is
+// left as it is, and its entries still match, since they are keyed by
+// audio alone.
+func TestRenameLeavesIntent(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "Artist", "Album (2000)")
 	for _, f := range []struct{ name, title, n string }{{"a.flac", "Intro", "1"}, {"b.flac", "Intro (reprise)", "9"}} {
@@ -104,20 +103,14 @@ func TestRenameQualifiedKeys(t *testing.T) {
 	code, _, stderr := e.answer(t, "a\n", "tag", "--local", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	toml := filepath.Join(dir, "turnip.toml")
-	assert.Contains(t, readFile(t, toml), `:b.flac"]   # b.flac`)
+	before := readFile(t, toml)
 
-	code, out, stderr := e.answer(t, "a\n", "rename", dir)
+	code, _, stderr = e.answer(t, "a\n", "rename", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "turnip.toml: its table headings follow the new names")
-	text := readFile(t, toml)
-	assert.Contains(t, text, `:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac`)
-	assert.False(t, strings.Contains(text, "b.flac"))
-	code, out, _ = e.cmd(t, "tag", dir)
-	assert.Equal(t, exitOK, code, out)
-	assert.Equal(t, dir+": up to date\n", out)
-
-	assert.NoError(t, os.Rename(filepath.Join(dir, "01. Intro.flac"), filepath.Join(dir, "x.flac")))
-	code, _, stderr = e.cmd(t, "tag", "-n", dir)
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stderr, ":01. Intro.flac (01. Intro.flac) matches no file; if the file was renamed, change its key")
+	assert.Equal(t, before, readFile(t, toml))
+	for _, tool := range []string{"tag", "rename"} {
+		code, out, _ := e.cmd(t, tool, dir)
+		assert.Equal(t, exitOK, code, tool)
+		assert.Equal(t, dir+": up to date\n", out, tool)
+	}
 }

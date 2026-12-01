@@ -51,13 +51,10 @@ func TestMap(t *testing.T) {
 	m := Map(r, locals)
 	assert.Equal(t, []string{"rta2", "rtb1", "", "rta1", ""}, m.Tracks)
 	assert.Equal(t, []string{ByPosition, ByReleaseTrack, "", ByRecording, ""}, m.By)
-	assert.Equal(t, []int{2, 4}, m.Unmapped())
-	assert.Equal(t, 0, len(m.Free(r)))
 
 	// A release track ID the release lacks is no match.
 	m = Map(r, []Local{local("", "", 0, "MUSICBRAINZ_RELEASETRACKID", "gone")})
 	assert.Equal(t, []string{""}, m.Tracks)
-	assert.Equal(t, 3, len(m.Free(r)))
 }
 
 func TestMapUnknownLength(t *testing.T) {

@@ -98,13 +98,9 @@ func assertIdempotent(t *testing.T, in tag.Input, p *tag.Plan) {
 	t.Helper()
 	a, disk := applied(in.Album, in.Disk, p)
 	in.Album, in.Disk, in.Text = a, disk, disk
-	in.Was, in.HasWas = in.Target.Release, true
 	in.Raw, in.Refresh, in.Keep = nil, false, nil
 	if in.Target.Source == tag.FromFlag || in.Target.Source == tag.FromLocal || in.Target.Source == tag.FromTags {
 		in.Target.Source = tag.FromIntent
-	}
-	if in.Target.Release != "" {
-		in.Prior = nil
 	}
 	again, err := tag.Make(in)
 	assert.NoError(t, err)

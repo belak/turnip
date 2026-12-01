@@ -17,29 +17,6 @@ const (
 	Image         // embedded front cover
 )
 
-func (t Type) String() string {
-	switch t {
-	case String:
-		return "string"
-	case Date:
-		return "date"
-	case Int:
-		return "int"
-	case Bool:
-		return "bool"
-	case MBID:
-		return "mbid"
-	case MBIDList:
-		return "mbid list"
-	case Analysis:
-		return "analysis"
-	case Image:
-		return "image"
-	default:
-		return "unknown"
-	}
-}
-
 // Field describes one managed metadata field. tag writes the fields in
 // tags.fields and removes every other tag but the ReplayGain ones.
 type Field struct {

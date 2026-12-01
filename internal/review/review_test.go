@@ -142,10 +142,3 @@ func TestColor(t *testing.T) {
 		assert.NotContains(t, out, code)
 	}
 }
-
-func TestHasChanges(t *testing.T) {
-	a := &Album{From: "a", To: "a", Tracks: []Track{{From: "x", To: "x", Changes: []Change{{Tag: "TITLE", Old: vals("x"), New: vals("x")}}}}}
-	assert.False(t, a.HasChanges())
-	a.Tracks[0].To = "y"
-	assert.True(t, a.HasChanges())
-}

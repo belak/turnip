@@ -1,11 +1,12 @@
 // Package intent reads and writes turnip.toml, an album's intent file: the
 // release, the gain and art modes, and the field values set for the album
-// and for each track, keyed by audio identity.
+// and for each track, keyed by audio identity. Turnip writes the file only
+// when it creates it; after that it is the user's.
 package intent
 
 import (
-	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/belak/turnip/internal/meta"
@@ -23,7 +24,9 @@ const (
 	ModeTrack Mode = "track"
 )
 
-// Intent is a parsed turnip.toml.
+// Intent is a parsed turnip.toml. Track tables are keyed by audio
+// identity, so renames and retags need no bookkeeping, and files that
+// share audio share a table.
 type Intent struct {
 	// Release is the MusicBrainz release ID, or "" for a local album.
 	Release string
@@ -45,25 +48,22 @@ func (in *Intent) Local() bool { return in.Release == "" }
 
 // Entry is one [track] table.
 type Entry struct {
-	// Key is the table key as written: an audio identity, or
-	// "<audio-id>:<filename>" for audio that two files share.
-	Key     string
-	AudioID string
-	// Name is the file name of a qualified key, else "".
-	Name string
+	// Key is the table key: an audio identity.
+	Key string
 	// Comment is the comment after the table heading, which names the
-	// file when turnip wrote it.
+	// track when turnip wrote it.
 	Comment string
 	Fields  meta.Layer
-	// File is the index of the album file the entry matches, or -1 when
-	// its audio matches no file (only possible for an empty table).
-	File int
+	// Files are the album files with this audio, by index: one, or more
+	// when files share audio. None for a table whose audio matches no
+	// file, which is possible only for an empty table.
+	Files []int
 }
 
-// Entry returns the entry matching album file i.
+// Entry returns the entry for album file i.
 func (in *Intent) Entry(i int) (Entry, bool) {
 	for _, e := range in.Entries {
-		if e.File == i {
+		if slices.Contains(e.Files, i) {
 			return e, true
 		}
 	}
@@ -74,12 +74,6 @@ func (in *Intent) Entry(i int) (Entry, bool) {
 func (in *Intent) Track(i int) meta.Layer {
 	e, _ := in.Entry(i)
 	return e.Fields
-}
-
-// Effective returns album file i's effective values over base: its own
-// table, else [album], else base. A local album's base is nil.
-func (in *Intent) Effective(i int, base meta.Values) meta.Values {
-	return meta.Resolve(base, in.Track(i), in.Album)
 }
 
 // File is an album file as Parse matches entries to it.
@@ -102,32 +96,3 @@ var audioIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // IsAudioID reports whether s is an audio identity: 32 lowercase hex
 // digits.
 func IsAudioID(s string) bool { return audioIDRe.MatchString(s) }
-
-// Keys returns the table key for each file: its audio identity, or
-// "<audio-id>:<filename>" when another file has the same audio.
-func Keys(files []File) []string {
-	count := map[string]int{}
-	for _, f := range files {
-		count[f.AudioID]++
-	}
-	out := make([]string, len(files))
-	for i, f := range files {
-		out[i] = f.AudioID
-		if count[f.AudioID] > 1 {
-			out[i] = f.AudioID + ":" + f.Name
-		}
-	}
-	return out
-}
-
-// splitKey reads a table key into its audio identity and file name.
-func splitKey(key string) (id, name string, err error) {
-	id, name, qualified := strings.Cut(key, ":")
-	if !IsAudioID(id) {
-		return "", "", fmt.Errorf("%q is not an audio identity (32 lowercase hex digits, optionally followed by :<filename>)", key)
-	}
-	if qualified && name == "" {
-		return "", "", fmt.Errorf("%q has an empty file name after the colon", key)
-	}
-	return id, name, nil
-}

@@ -87,17 +87,15 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 			p.fail("track must be a table of [track.\"<audio-id>\"] tables")
 		}
 		for _, key := range slices.Sorted(maps.Keys(t)) {
-			e := Entry{Key: key, Comment: headings[key], File: -1}
+			e := Entry{Key: key, Comment: headings[key]}
 			where := fmt.Sprintf("[track.%s]", quote(key))
 			if e.Comment != "" {
 				where += " (" + e.Comment + ")"
 			}
-			id, name, err := splitKey(key)
-			if err != nil {
-				p.fail("%s: %v", where, err)
+			if !IsAudioID(key) {
+				p.fail("%s: %q is not an audio identity (32 lowercase hex digits)", where, key)
 				continue
 			}
-			e.AudioID, e.Name = id, name
 			tt, isTable := t[key].(map[string]any)
 			if !isTable {
 				p.fail("%s must be a table", where)
@@ -182,55 +180,23 @@ func (p *parser) layer(where string, t map[string]any) meta.Layer {
 	return l
 }
 
-// match points each entry at the album file its key names.
+// match points each entry at the album files with its audio. An entry
+// with values whose audio matches no file is an error.
 func (p *parser) match(in *Intent, files []File) {
 	byID := map[string][]int{}
 	for i, f := range files {
 		byID[f.AudioID] = append(byID[f.AudioID], i)
 	}
-	matchedBy := map[int]string{}
 	for j := range in.Entries {
 		e := &in.Entries[j]
-		where := fmt.Sprintf("[track.%s]", quote(e.Key))
-		cands := byID[e.AudioID]
-		switch {
-		case e.Name != "":
-			for _, i := range cands {
-				if files[i].Name == e.Name {
-					e.File = i
-				}
+		e.Files = byID[e.Key]
+		if len(e.Files) == 0 && len(e.Fields) > 0 {
+			desc := e.Key
+			if e.Comment != "" {
+				desc += " (" + e.Comment + ")"
 			}
-		case len(cands) == 1:
-			e.File = cands[0]
-		case len(cands) > 1:
-			var names, keys []string
-			for _, i := range cands {
-				names = append(names, files[i].Name)
-				keys = append(keys, quote(e.AudioID+":"+files[i].Name))
-			}
-			p.fail("%s: %s share this audio; key their tables %s",
-				where, strings.Join(names, " and "), strings.Join(keys, " and "))
-			continue
+			p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", desc)
 		}
-		if e.File < 0 {
-			if len(e.Fields) > 0 {
-				desc := e.Key
-				if e.Comment != "" {
-					desc += " (" + e.Comment + ")"
-				}
-				if e.Name != "" {
-					p.fail("entry for audio %s matches no file; if the file was renamed, change its key, or run turnip rename again if one was interrupted", desc)
-				} else {
-					p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", desc)
-				}
-			}
-			continue
-		}
-		if other, dup := matchedBy[e.File]; dup {
-			p.fail("[track.%s] and %s both match %s", quote(other), where, files[e.File].Name)
-			continue
-		}
-		matchedBy[e.File] = e.Key
 	}
 }
 

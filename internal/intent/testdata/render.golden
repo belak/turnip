@@ -5,11 +5,11 @@ mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 
 [album]
 
-[track."9f86d081884c7d659a2feaa0c55ad015"]   # 01. So What.flac
+[track."9f86d081884c7d659a2feaa0c55ad015"]   # 1. So What
 
-[track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green.flac
+[track."60303ae22b998861bce3b28f33eec1be"]   # 3. Blue in Green
 
-[track."fd61a03af4f77d870fc21e05e7e80678"]   # 04. All Blues.flac
+[track."fd61a03af4f77d870fc21e05e7e80678"]   # 4. All Blues
 
 === released with overrides and a sparse table set
 # turnip: set a field to override MusicBrainz, for the album under [album]
@@ -20,11 +20,11 @@ mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 genre  = "Jazz"
 artist = "Miles Davis Sextet"
 
-[track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green.flac
+[track."60303ae22b998861bce3b28f33eec1be"]   # 3. Blue in Green
 date     = "1958"
 composer = "Bill Evans"
 
-[track."fd61a03af4f77d870fc21e05e7e80678"]   # 04. All Blues.flac
+[track."fd61a03af4f77d870fc21e05e7e80678"]   # 4. All Blues
 artist = []
 lyrics = """
 First line
@@ -39,23 +39,22 @@ mb_release = ""
 album       = "Into the AM"
 albumartist = "OVERWERK"
 
-[track."9f86d081884c7d659a2feaa0c55ad015:01. Intro.flac"]   # 01. Intro.flac
-date   = "2015"
-title  = "Intro"
-artist = "OVERWERK"
-number = 1
-
-[track."60303ae22b998861bce3b28f33eec1be"]   # 02. Song.flac
+[track."60303ae22b998861bce3b28f33eec1be"]   # 2. Song
 date   = "2016"
 title  = "Song"
 artist = "OVERWERK"
 number = 2
 
-[track."9f86d081884c7d659a2feaa0c55ad015:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac
-date   = "2015"
-title  = "Intro (reprise)"
-artist = "OVERWERK"
-number = 9
+=== released with shared audio
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
+
+[album]
+
+[track."9f86d081884c7d659a2feaa0c55ad015"]   # 1. Intro, 9. Intro (reprise)
+
+[track."60303ae22b998861bce3b28f33eec1be"]   # 2. Song
 
 === non-album bucket
 # turnip: this file holds every tag value; delete a line to clear that tag.
@@ -68,7 +67,7 @@ album       = "[Non-Album Tracks]"
 albumartist = "OVERWERK"
 date        = []
 
-[track."9f86d081884c7d659a2feaa0c55ad015"]   # Into the AM Weekend Mix.flac
+[track."9f86d081884c7d659a2feaa0c55ad015"]   # Into the AM Weekend Mix
 title  = "Into the AM Weekend Mix"
 artist = "OVERWERK"
 
@@ -79,5 +78,5 @@ mb_release = "7e2d1c3a-0f5b-4d8a-9c1e-2b3a4c5d6e7f"
 
 [album]
 
-[track."9f86d081884c7d659a2feaa0c55ad015"]   # 01. So What.flac
+[track."9f86d081884c7d659a2feaa0c55ad015"]   # 1. So What
 

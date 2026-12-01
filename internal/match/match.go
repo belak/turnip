@@ -40,9 +40,6 @@ type Hint struct {
 	Disc      int
 }
 
-// Empty reports whether the hint holds nothing.
-func (h Hint) Empty() bool { return h == Hint{} }
-
 var hintRes = []*regexp.Regexp{
 	regexp.MustCompile(`^(?P<disc>\d+)-(?P<number>\d+)\s+(?P<title>\S.*)$`),
 	regexp.MustCompile(`^(?P<number>\d+)\.\s+(?P<title>\S.*)$`),
@@ -192,32 +189,6 @@ func Map(r *mb.Release, locals []Local) Mapping {
 func within(d time.Duration, ms int) bool {
 	diff := d - time.Duration(ms)*time.Millisecond
 	return diff.Abs() <= Tolerance
-}
-
-// Unmapped lists the files without a release track.
-func (m Mapping) Unmapped() []int {
-	var out []int
-	for i, id := range m.Tracks {
-		if id == "" {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
-// Free lists the release tracks no file maps to.
-func (m Mapping) Free(r *mb.Release) []mb.TrackRef {
-	used := map[string]bool{}
-	for _, id := range m.Tracks {
-		used[id] = true
-	}
-	var out []mb.TrackRef
-	for _, t := range r.Tracks() {
-		if !used[t.Track.ID] {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // Prefs are the configured media and country preferences, earliest

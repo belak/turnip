@@ -134,7 +134,7 @@ func (a *app) reviewFix(ctx context.Context, fp *fixPlanner, dryRun bool) error 
 			if err != nil {
 				return err
 			}
-			a.applied(p.Tag.Dir, p.Tag.Intent != nil, ex.Tag.Backup, ex.Writer.Done)
+			a.applied(p.Tag.Dir, p.Tag.Intent != nil, ex.Writer.Done)
 			a.renamed(p.Rename)
 			return nil
 		},
