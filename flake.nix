@@ -62,8 +62,6 @@
                 gotools
                 golangci-lint
                 just
-                sqlc
-                sqlite
                 treefmt
                 nixfmt
               ]
