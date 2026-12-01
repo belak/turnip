@@ -101,6 +101,11 @@ type Input struct {
 	// local and to show the old release.
 	Prior *mb.Release
 	Keep  []string
+	// Names, when set, are the names the files will have once renamed
+	// (aligned with the album's files), as inside fix: a rewritten
+	// turnip.toml names them after its table headings and in the keys of
+	// files that share audio.
+	Names []string
 }
 
 // Plan is the tag stage's work for one album.

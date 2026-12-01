@@ -35,6 +35,15 @@ func RenameInput(a *inspect.Album, t *tag.Plan) rename.Input {
 	return rename.Input{Album: a, Values: t.Effective}
 }
 
+// Names returns the names rename gives the files, for tag's Input.Names,
+// or nil when the rename cannot happen.
+func Names(r *rename.Plan) []string {
+	if len(r.Errors) > 0 {
+		return nil
+	}
+	return r.Names
+}
+
 // GainInput is gain's input inside fix, with tag's planned mode.
 func GainInput(a *inspect.Album, t *tag.Plan) gain.Input {
 	return gain.Input{Album: a, Mode: t.Gain}

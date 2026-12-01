@@ -290,6 +290,35 @@ func TestScreens(t *testing.T) {
 	golden(t, "plans.golden", out.String())
 }
 
+// TestNamesFollowTheRename plans as fix does, with the names rename will
+// give the files: the table comments name them, and a key qualified by a
+// file name follows its file.
+func TestNamesFollowTheRename(t *testing.T) {
+	same := audioID("shared")
+	a := album(
+		file("a.flac", "TITLE", "Intro", "ALBUM", "X", "ALBUMARTIST", "Y", "TRACKNUMBER", "1"),
+		file("b.flac", "TITLE", "Intro (reprise)", "ALBUM", "X", "ALBUMARTIST", "Y", "TRACKNUMBER", "9"),
+	)
+	a.Files[0].AudioID, a.Files[1].AudioID = same, same
+	first := make_(t, input(a, nil, tag.Target{Local: true, Source: tag.FromLocal}, nil))
+	assert.Contains(t, string(first.Intent), `[track."`+same+`:b.flac"]`)
+
+	in := input(a, first.Intent, tag.Target{Local: true, Source: tag.FromIntent}, nil)
+	in.Names = []string{"01. Intro.flac", "09. Intro (reprise).flac"}
+	p := make_(t, in)
+	text := string(p.Intent)
+	assert.Contains(t, text, `[track."`+same+`:09. Intro (reprise).flac"]   # 09. Intro (reprise).flac`)
+	assert.False(t, strings.Contains(text, ":b.flac"))
+
+	// After the rename, the keys match the files again.
+	renamed, disk := applied(a, first.Intent, p)
+	for i := range renamed.Files {
+		renamed.Files[i].Name = in.Names[i]
+	}
+	again := make_(t, input(renamed, disk, tag.Target{Local: true, Source: tag.FromIntent}, nil))
+	assert.False(t, again.Changes())
+}
+
 func TestMakeErrors(t *testing.T) {
 	a := rip()
 	_, err := tag.Make(input(a, []byte("mb_release = 1\n"), tag.Target{Local: true}, nil))

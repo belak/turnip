@@ -146,6 +146,14 @@ Each copied file is checked by content hash, and each audio file also by
 `flac -t` and its audio identity. `-n` removes a leftover staging
 directory too, since that is not a change to the album.
 
+**Qualified keys and renames** (2.4, 3.0). A key qualified by a file name
+breaks when the file is renamed, yet 2.4 says `rename` never touches
+`turnip.toml` and cannot orphan an entry. Inside `fix` and `import`,
+`tag` plans with the names `rename` will give, so the table comments name
+the new files and a qualified key follows its file (a rewrite). A
+standalone `rename` of files that share audio still leaves their qualified
+keys behind; the next `tag` reports the entries as matching no file.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

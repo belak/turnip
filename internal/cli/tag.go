@@ -202,6 +202,19 @@ func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 	return nil
 }
 
+// remake plans again with the files' final names, from the releases
+// already in hand.
+func (tp *tagPlanner) remake(names []string) error {
+	in := tp.in
+	in.Names = names
+	p, err := tag.Make(in)
+	if err != nil {
+		return err
+	}
+	tp.in, tp.plan = in, p
+	return nil
+}
+
 // replan plans from text saved in the editor. Its mb_release picks the
 // target, against the release the text was proposed for.
 func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {

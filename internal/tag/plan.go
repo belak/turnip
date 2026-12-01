@@ -55,13 +55,28 @@ func Make(in Input) (*Plan, error) {
 	pl.track = make([]meta.Layer, len(pl.files))
 	pl.keys = make([]string, len(pl.files))
 	pl.seeded = make([]bool, len(pl.files))
-	defaults := intent.Keys(pl.files)
+	pl.names = make([]string, len(pl.files))
+	final := make([]intent.File, len(pl.files))
+	for i, f := range pl.files {
+		pl.names[i] = f.Name
+		if in.Names != nil {
+			pl.names[i] = in.Names[i]
+		}
+		final[i] = intent.File{Name: pl.names[i], AudioID: f.AudioID}
+	}
+	pl.final = final
+	defaults := intent.Keys(final)
 	for i := range pl.files {
 		pl.keys[i] = defaults[i]
 		if pl.cur != nil {
 			if e, ok := pl.cur.Entry(i); ok {
 				pl.keys[i], pl.hasEntry = e.Key, append(pl.hasEntry, i)
 				pl.track[i] = e.Fields.Clone()
+				if e.Name != "" && e.Name != pl.names[i] {
+					// A qualified key names the file; it follows the
+					// rename, which needs a rewrite.
+					pl.keys[i], pl.rekey = e.AudioID+":"+pl.names[i], true
+				}
 			}
 		}
 		if pl.track[i] == nil {
@@ -102,6 +117,11 @@ type planner struct {
 	keys  []string
 	// hasEntry lists the files with a table in turnip.toml.
 	hasEntry []int
+	// names are the files' names after any rename, and rekey is set when
+	// a qualified key has to follow one.
+	names []string
+	final []intent.File
+	rekey bool
 	// seeded marks local files new to the album, seeded from their tags.
 	seeded []bool
 	// mapping is each file's release track ID; positions their disc and
@@ -162,7 +182,7 @@ func (pl *planner) released() {
 	creation := !pl.in.HasWas
 	rematch := pl.in.HasWas && pl.in.Was != r.ID
 	keepAdded := pl.keep()
-	pl.rewrite = creation || rematch || keepAdded
+	pl.rewrite = creation || rematch || keepAdded || pl.rekey
 
 	redundant := pl.redundant()
 	if pl.in.Refresh && !pl.rewrite {
@@ -307,12 +327,12 @@ func (pl *planner) releasedDoc(without []override) intent.Doc {
 	if pl.cur != nil {
 		d.Gain, d.Art = pl.cur.Gain, pl.cur.Art
 	}
-	for i, f := range pl.files {
+	for i := range pl.files {
 		set := layer(pl.track[i], i)
 		if pl.cur != nil && !slices.Contains(pl.hasEntry, i) && len(set) == 0 {
 			continue
 		}
-		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: f.Name, Set: set, Base: pl.base[i]})
+		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: pl.names[i], Set: set, Base: pl.base[i]})
 	}
 	return d
 }
@@ -327,7 +347,7 @@ func (pl *planner) local() {
 				pl.seed(i)
 			}
 		}
-		if pl.keep() {
+		if pl.keep() || pl.rekey {
 			pl.rewrite = true
 		}
 	}
@@ -335,11 +355,11 @@ func (pl *planner) local() {
 	if pl.cur != nil {
 		d.Gain, d.Art = pl.cur.Gain, pl.cur.Art
 	}
-	for i, f := range pl.files {
+	for i := range pl.files {
 		if pl.cur != nil && pl.cur.Local() && !slices.Contains(pl.hasEntry, i) && len(pl.track[i]) == 0 {
 			continue
 		}
-		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: f.Name, Set: pl.track[i]})
+		d.Tables = append(d.Tables, intent.Table{Key: pl.keys[i], Comment: pl.names[i], Set: pl.track[i]})
 	}
 	pl.doc = d
 }
@@ -373,7 +393,7 @@ func (pl *planner) goLocal() {
 			}
 		}
 	}
-	d := intent.Local(pl.files, values, pl.in.Fields)
+	d := intent.Local(pl.final, values, pl.in.Fields)
 	pl.album = d.Album
 	for i, t := range d.Tables {
 		pl.track[i] = t.Set
