@@ -76,6 +76,8 @@ planning again changes nothing.
   files with tags, audio identity, durations, and pictures
 - `internal/doctor` - helper checks
 - `internal/fixture` - test FLAC and image generation
+- `internal/testkit` - helpers shared by tests: `Golden` (`-update`), the MusicBrainz
+  `Release` builder, `File`/`Album`/`ApplyEdits`
 
 ## Rules
 
@@ -89,6 +91,10 @@ planning again changes nothing.
   change, non-Go files included), `just lint`, and `just test`.
 - No cgo, no ORM, no Cobra. The stack is ff/v4, go-toml/v2, expr-lang/expr,
   and `go.senan.xyz/taglib`.
+- Test at the lowest layer that owns the behavior. Stage packages hold the
+  cases and goldens; `internal/cli` tests only wiring: one happy path and
+  idempotent re-run per command, usage and exit codes, the review loop
+  (`review_test.go`, with a stub plan), prompts, and crash points.
 - Test audio is generated in tests with `flac`, never copied from the real
   library. MusicBrainz tests use responses in the service's JSON format:
   `internal/mb/testdata/release.json`, and a local fake server in

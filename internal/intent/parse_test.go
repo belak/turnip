@@ -161,6 +161,11 @@ func TestParseErrors(t *testing.T) {
 			want: []string{"mb_release is missing; set mb_release, or run turnip tag --local"},
 		},
 		{
+			name: "mb_release not a string",
+			doc:  "mb_release = 5\n",
+			want: []string{"mb_release must be a string"},
+		},
+		{
 			name: "mb_release not an ID",
 			doc:  `mb_release = "https://musicbrainz.org/release/` + release + `"`,
 			want: []string{`mb_release "https://musicbrainz.org/release/` + release + `" is not a MusicBrainz release ID`},

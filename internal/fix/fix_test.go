@@ -2,9 +2,7 @@ package fix_test
 
 import (
 	"context"
-	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -29,20 +27,15 @@ import (
 	"github.com/belak/turnip/internal/rsgain"
 	"github.com/belak/turnip/internal/tag"
 	"github.com/belak/turnip/internal/tags"
+	"github.com/belak/turnip/internal/testkit"
 )
 
-const releaseID = "00000000-0000-4000-8000-000000000001"
+var releaseID = testkit.MBID(1)
 
 func release() *mb.Release {
-	r := &mb.Release{ID: releaseID, Title: "Kind of Blue", Date: "1959", ArtistCredit: []mb.Credit{{Name: "Miles Davis", Artist: mb.Artist{ID: "a", Name: "Miles Davis"}}}}
-	m := mb.Medium{Position: 1, Format: "CD"}
-	for i, title := range []string{"So What", "Blue in Green"} {
-		length := 400
-		m.Tracks = append(m.Tracks, mb.Track{ID: fmt.Sprintf("rt-%d", i+1), Position: i + 1, Number: strconv.Itoa(i + 1),
-			Title: title, Length: &length, Recording: mb.Recording{ID: fmt.Sprintf("rec-%d", i+1)}})
-	}
-	r.Media = []mb.Medium{m}
-	return r
+	return testkit.Release(1, testkit.ReleaseOpts{
+		Title: "Kind of Blue", Artist: "Miles Davis", Date: "1959", Titles: []string{"So What", "Blue in Green"},
+	})
 }
 
 type world struct {
@@ -72,10 +65,7 @@ func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
 	disk, err := intent.Read(dir)
 	assert.NoError(t, err)
 	in := tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Release: release(),
-		Target: tag.Target{Release: releaseID, Source: tag.FromTags}}
-	if disk != nil {
-		in.Target.Source = tag.FromIntent
-	}
+		Target: tag.Target{Release: releaseID}, From: tag.FromTags}
 	tp, err := tag.Make(in)
 	assert.NoError(t, err)
 
@@ -115,7 +105,7 @@ func newWorld(t *testing.T) (world, string) {
 func (w world) executor() *fix.Executor {
 	writer := &retag.Writer{}
 	return &fix.Executor{
-		Tag:    &tag.Executor{Writer: writer, Cache: w.cache},
+		Tag:    &tag.Executor{Writer: writer},
 		Gain:   &gain.Executor{Cache: w.cache, RSGain: rsgain.Helper{}, Writer: writer},
 		Writer: writer,
 	}
@@ -131,7 +121,7 @@ func TestIdempotent(t *testing.T) {
 	assert.Equal(t, 2, len(p.Edits), "one write per file")
 	var b strings.Builder
 	review.Render(&b, &p.Screen, review.Options{})
-	golden(t, strings.ReplaceAll(b.String(), filepath.Dir(w.root), "/tmp"))
+	testkit.Golden(t, "screen.golden", strings.ReplaceAll(b.String(), filepath.Dir(w.root), "/tmp"))
 
 	ex := w.executor()
 	_, err := ex.Apply(context.Background(), p, gin)
@@ -158,7 +148,7 @@ func TestStandaloneLaw(t *testing.T) {
 	w, dir := newWorld(t)
 	p, _ := w.plan(t, dir)
 
-	te := &tag.Executor{Writer: &retag.Writer{}, Cache: w.cache}
+	te := &tag.Executor{Writer: &retag.Writer{}}
 	assert.NoError(t, te.Apply(ctx, p.Tag))
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
@@ -187,20 +177,6 @@ func TestStandaloneLaw(t *testing.T) {
 	artAlone := art.Make(ain)
 	assert.Equal(t, p.Art.Summary, artAlone.Summary)
 	assert.Equal(t, changes(p.Art.Edits), changes(artAlone.Edits))
-}
-
-var update = flag.Bool("update", false, "rewrite golden files")
-
-func golden(t *testing.T, out string) {
-	t.Helper()
-	path := filepath.Join("testdata", "screen.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(path, []byte(out), 0o644))
-	}
-	want, err := os.ReadFile(path)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), out)
 }
 
 func fileRefs(a *inspect.Album) []intent.File {

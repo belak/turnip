@@ -268,3 +268,8 @@ func testEditor(stepsFile, doc string) int {
 	}
 	return 0
 }
+
+// squash collapses runs of spaces, for checking aligned screen lines.
+func squash(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r == ' ' }), " ")
+}

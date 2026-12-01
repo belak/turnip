@@ -117,6 +117,13 @@ removed. A refresh never touches the file, and there are no backups, since
 turnip never replaces a file it did not just create. On a local album a
 track with no table keeps its own tags, and the screen gives its key.
 
+**The release cache is written at fetch** (2.1, 7). Against 2.1: a fetched
+release is cached as soon as it arrives, like the Cover Art Archive's
+listings and images, not on approval. Fetching is read-only for the album,
+and a quit or `-n` no longer throws the fetch away, so trying several
+candidates or covers does not fetch twice. The "refreshed" and "fetched"
+labels on the screen show on the run that fetched.
+
 **Seeding placement** (3.2, 3.6). `tag --local` follows 3.6: album-level
 fields go under `[album]` when every track agrees and under each track
 otherwise, and track-level fields (such as `artist`) always go under each

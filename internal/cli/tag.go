@@ -99,11 +99,6 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 func (a *app) reviewTag(ctx context.Context, tp *tagPlanner, dryRun bool) error {
 	p := tp.plan
 	if !p.Changes() && len(p.Errors) == 0 {
-		if !dryRun {
-			if err := tp.executor().WriteCache(p); err != nil {
-				return failureErr(err)
-			}
-		}
 		fmt.Fprintf(a.stdout, "%s: up to date\n", p.Dir)
 		return nil
 	}
@@ -146,7 +141,7 @@ type tagPlanner struct {
 // names it, and makes the first plan. It reports false when the user
 // skipped the album.
 func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, refresh bool) (*tagPlanner, bool, error) {
-	target, ok := tag.Choose(req, s.cur, s.album)
+	target, from, ok := tag.Choose(req, s.cur, s.album)
 	if !ok {
 		if !a.tty {
 			return nil, false, usageErr(fmt.Errorf("%s: no release; pass --release ID or --local, or run on a terminal to search", s.album.Dir))
@@ -155,12 +150,14 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 			fmt.Fprintf(a.stdout, "%s: skipped\n", s.album.Dir)
 			return nil, false, nil
 		}
+		from = tag.FromPrompt
 	}
+	// Refuse before fetching the release; tag.Make checks it too.
 	if err := tag.Settled(target, req.Keep, s.cur); err != nil {
 		return nil, false, usageErr(err)
 	}
 	tp := &tagPlanner{s: s, refresh: refresh}
-	tp.in = tag.Input{Album: s.album, Disk: s.disk, Text: s.disk, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
+	tp.in = tag.Input{Album: s.album, Disk: s.disk, Text: s.disk, From: from, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
 	if err := tp.make(ctx, target); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {
 			return nil, false, usageErr(err)
@@ -173,16 +170,13 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 // make plans against target, fetching the releases it needs.
 func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 	in := tp.in
-	in.Target, in.Release, in.Raw, in.Refresh = target, nil, nil, false
+	in.Target, in.Release, in.Fetched, in.Refresh = target, nil, false, false
 	if !target.Local {
 		r, refreshed, err := tp.s.release(ctx, target.Release, tp.refresh)
 		if err != nil {
 			return err
 		}
-		in.Release, in.Refresh = r.Release, refreshed
-		if r.Fetched {
-			in.Raw = r.Raw
-		}
+		in.Release, in.Fetched, in.Refresh = r.Release, r.Fetched, refreshed
 	}
 	p, err := tag.Make(in)
 	if err != nil {
@@ -199,12 +193,8 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	if err != nil {
 		return err
 	}
-	target, _ := tag.Choose(tag.Request{}, cur, tp.s.album)
-	prev := tp.plan.Target
-	tp.in.Text, tp.in.Keep = text, nil
-	if target.Release == prev.Release && target.Local == prev.Local {
-		target.Source = prev.Source
-	}
+	target, from, _ := tag.Choose(tag.Request{}, cur, tp.s.album)
+	tp.in.Text, tp.in.From, tp.in.Keep = text, from, nil
 	if err := tp.make(ctx, target); err != nil {
 		if _, ok := errors.AsType[*intent.Error](err); ok {
 			return err
@@ -217,9 +207,7 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 }
 
 func (tp *tagPlanner) executor() *tag.Executor {
-	return &tag.Executor{
-		Writer: &retag.Writer{FLAC: tp.s.flac}, Cache: tp.s.cache,
-	}
+	return &tag.Executor{Writer: &retag.Writer{FLAC: tp.s.flac}}
 }
 
 // chooseRelease is the release prompt: search candidates, a pasted ID,
@@ -269,7 +257,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 		case "s":
 			return tag.Target{}, false
 		case "l":
-			return tag.Target{Local: true, Source: tag.FromPrompt}, true
+			return tag.Target{Local: true}, true
 		case "/":
 			if t, ok := a.prompt(fmt.Sprintf("album [%s]:", title)); ok && t != "" {
 				title = t
@@ -281,13 +269,13 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 			continue
 		}
 		if n := pick(answer, len(cands)); n > 0 {
-			return tag.Target{Release: cands[n-1].Release.ID, Source: tag.FromPrompt}, true
+			return tag.Target{Release: cands[n-1].Release.ID}, true
 		}
 		if !mb.IsMBID(answer) {
 			a.warn("%q is not a MusicBrainz release ID", answer)
 			continue
 		}
-		return tag.Target{Release: answer, Source: tag.FromPrompt}, true
+		return tag.Target{Release: answer}, true
 	}
 }
 

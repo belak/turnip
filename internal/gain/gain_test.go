@@ -2,8 +2,6 @@ package gain_test
 
 import (
 	"context"
-	"flag"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,21 +14,18 @@ import (
 	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
-	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/rsgain"
 	"github.com/belak/turnip/internal/tags"
+	"github.com/belak/turnip/internal/testkit"
 )
 
-var update = flag.Bool("update", false, "rewrite golden files")
-
+// file is a two-second track.
 func file(name, id string, kv ...string) inspect.File {
-	t := map[string][]string{}
-	for i := 0; i+1 < len(kv); i += 2 {
-		t[kv[i]] = append(t[kv[i]], kv[i+1])
-	}
-	return inspect.File{Name: name, AudioID: id, Tags: t, Values: meta.FromTags(t), Audio: tags.Audio{Length: 2 * time.Second}}
+	f := testkit.FileWithID(name, id, kv...)
+	f.Audio.Length = 2 * time.Second
+	return f
 }
 
 const (
@@ -58,21 +53,6 @@ func measured(album bool) map[string]gain.Measurement {
 		gain.Key([]string{idA}, false): {Tracks: map[string]gain.Value{idA: a}},
 		gain.Key([]string{idB}, false): {Tracks: map[string]gain.Value{idB: b}},
 	}
-}
-
-// applied returns the album with a plan's edits applied, as the executor
-// writes them.
-func applied(a *inspect.Album, p *gain.Plan) *inspect.Album {
-	out := &inspect.Album{Dir: a.Dir}
-	for _, f := range a.Files {
-		for _, e := range p.Edits {
-			if e.Name == f.Name {
-				f.Tags = e.Change.Apply(f.Tags)
-			}
-		}
-		out.Files = append(out.Files, f)
-	}
-	return out
 }
 
 func TestMake(t *testing.T) {
@@ -106,7 +86,7 @@ func TestMake(t *testing.T) {
 				_, hasAlbum := e.Change.Gain["REPLAYGAIN_ALBUM_GAIN"]
 				assert.Equal(t, mode == "", hasAlbum)
 			}
-			in.Album = applied(in.Album, p)
+			in.Album = testkit.ApplyEdits(in.Album, p.Edits)
 			again := gain.Make(in)
 			assert.False(t, again.Changes(), "idempotent")
 			assert.Equal(t, "ReplayGain: up to date ("+map[intent.Mode]string{"": "album gain", intent.ModeTrack: "track gain"}[mode]+")", again.Summary)
@@ -128,14 +108,7 @@ func TestMake(t *testing.T) {
 		assert.NotEqual(t, gain.Needs(gain.Input{Album: album()}), gain.Needs(gain.Input{Album: a}))
 	})
 
-	path := filepath.Join("testdata", "plans.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(path, []byte(golden.String()), 0o644))
-	}
-	want, err := os.ReadFile(path)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), golden.String())
+	testkit.Golden(t, "plans.golden", golden.String())
 }
 
 // TestApply measures real files with rsgain, writes the tags, and plans

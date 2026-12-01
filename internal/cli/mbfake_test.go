@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -109,64 +108,6 @@ func (s *mbServer) requests() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.hits...)
-}
-
-// mbid returns test release ID n.
-func mbid(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
-
-func credit(name string) []mb.Credit {
-	return []mb.Credit{{Name: name, Artist: mb.Artist{ID: "artist-" + name, Name: name, SortName: name}}}
-}
-
-// relOpts describes a fake release. Tracks are 400 ms long, as the
-// generated fixtures are, titled "Track N" unless titles is set.
-type relOpts struct {
-	title, artist, date string
-	tracks              int
-	titles              []string
-	// pregap adds a hidden track 0 titled "Hidden".
-	pregap bool
-}
-
-func release(n int, o relOpts) *mb.Release {
-	if o.title == "" {
-		o.title = "Album"
-	}
-	if o.artist == "" {
-		o.artist = "Artist"
-	}
-	if o.date == "" {
-		o.date = "2000"
-	}
-	if o.tracks == 0 {
-		o.tracks = 2
-	}
-	r := &mb.Release{
-		ID: mbid(n), Title: o.title, Date: o.date, Country: "US", Status: "Official",
-		ArtistCredit: credit(o.artist),
-		ReleaseGroup: mb.ReleaseGroup{ID: fmt.Sprintf("10000000-0000-4000-8000-%012d", n), Title: o.title, FirstReleaseDate: "1999"},
-		LabelInfo:    []mb.LabelInfo{{CatalogNumber: "CAT-" + strconv.Itoa(n)}},
-	}
-	m := mb.Medium{Position: 1, Format: "CD", TrackCount: o.tracks}
-	for p := 1; p <= o.tracks; p++ {
-		title := fmt.Sprintf("Track %d", p)
-		if p <= len(o.titles) {
-			title = o.titles[p-1]
-		}
-		length := 400
-		m.Tracks = append(m.Tracks, mb.Track{
-			ID: fmt.Sprintf("rt-%d-%d", n, p), Position: p, Number: strconv.Itoa(p), Title: title, Length: &length,
-			ArtistCredit: credit(o.artist),
-			Recording:    mb.Recording{ID: fmt.Sprintf("rec-%d-%d", n, p), Title: title},
-		})
-	}
-	if o.pregap {
-		length := 400
-		m.Pregap = &mb.Track{ID: fmt.Sprintf("rt-%d-0", n), Position: 0, Number: "0", Title: "Hidden", Length: &length,
-			ArtistCredit: credit(o.artist), Recording: mb.Recording{ID: fmt.Sprintf("rec-%d-0", n), Title: "Hidden"}}
-	}
-	r.Media = []mb.Medium{m}
-	return r
 }
 
 // update changes a stored release, as an upstream edit.

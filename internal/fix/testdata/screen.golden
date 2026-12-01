@@ -1,30 +1,32 @@
-Kind of Blue · Miles Davis · 1959                           2 files → 2 tracks
+Kind of Blue · Miles Davis · 1959 US · CAT-1                2 files → 2 tracks
 /tmp/music/incoming/kob/  →  /tmp/music/Miles Davis/Kind of Blue (1959)/
 release  00000000-0000-4000-8000-000000000001  from tags
 
 ALBUM (every track)
-  ALBUM                      kind of blue  →  Kind of Blue  MB
-                             ~~~~    ~~~~     ~~~~    ~~~~
-  ALBUMARTISTSORT                          +  Miles Davis   MB
-  DATE                                     +  1959          MB
-  DISCTOTAL                                +  1             MB
-  MUSICBRAINZ_ALBUMARTISTID                +  a             MB
-  ARTIST                                   +  Miles Davis   MB
-  DISCNUMBER                               +  1             MB
-  TRACKTOTAL                               +  2             MB
-  MUSICBRAINZ_ARTISTID                     +  a             MB
+  ALBUM                       kind of blue  →  Kind of Blue                          MB
+                              ~~~~    ~~~~     ~~~~    ~~~~
+  ALBUMARTISTSORT                           +  Miles Davis                           MB
+  DATE                                      +  1959                                  MB
+  ORIGINALDATE                              +  1999                                  MB
+  DISCTOTAL                                 +  1                                     MB
+  MUSICBRAINZ_ALBUMARTISTID                 +  artist-Miles Davis                    MB
+  MUSICBRAINZ_RELEASEGROUPID                +  10000000-0000-4000-8000-000000000001  MB
+  ARTIST                                    +  Miles Davis                           MB
+  DISCNUMBER                                +  1                                     MB
+  TRACKTOTAL                                +  2                                     MB
+  MUSICBRAINZ_ARTISTID                      +  artist-Miles Davis                    MB
 
 TRACKS
   1  01 x.flac  →  01. So What.flac                                   0:00 / 0:00
      TITLE                       track 1  →  So What  MB
                                  ~~~~~ ~     ~~ ~~~~
      MUSICBRAINZ_TRACKID                  +  rec-1    MB
-     MUSICBRAINZ_RELEASETRACKID           +  rt-1     MB
+     MUSICBRAINZ_RELEASETRACKID           +  rt-1-1   MB
   2  02 x.flac  →  02. Blue in Green.flac                             0:00 / 0:00
      TITLE                       track 2  →  Blue in Green  MB
                                  ~~~~~ ~     ~~~~ ~~ +++++
      MUSICBRAINZ_TRACKID                  +  rec-2          MB
-     MUSICBRAINZ_RELEASETRACKID           +  rt-2           MB
+     MUSICBRAINZ_RELEASETRACKID           +  rt-1-2         MB
 
 REMOVED (every track)
   COMMENT  rip  removed
@@ -33,4 +35,4 @@ turnip.toml: will be created
 art: cover.jpg from the front cover in 01 x.flac, 200×200 JPEG, will be written
 ReplayGain: will measure 2 tracks (album gain)
 
-2 tracks · album moved · 2 renamed · 9 album fields · 2 titles rewritten · 2 artists rewritten · 1 tag removed
+2 tracks · album moved · 2 renamed · 11 album fields · 2 titles rewritten · 2 artists rewritten · 1 tag removed

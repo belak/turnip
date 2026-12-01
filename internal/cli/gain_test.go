@@ -29,15 +29,23 @@ func TestGain(t *testing.T) {
 	code, out, _ = e.cmd(t, "gain", dir)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, dir+": up to date\n", out)
+}
 
-	// Track mode removes the album tags, from the cache when it can.
+// Track mode removes the album tags, from the cache when it can; a lost
+// cache costs a measurement and no data.
+func TestGainTrackMode(t *testing.T) {
+	e := newEnv(t)
+	dir := e.rip(t, "a", 2)
+	code, _, stderr := e.answer(t, "a\n", "gain", dir)
+	assert.Equal(t, exitOK, code, stderr)
+
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\ngain = \"track\"\n"), 0o644))
-	code, out, stderr = e.answer(t, "a\n", "gain", dir)
+	code, out, stderr := e.answer(t, "a\n", "gain", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "2 files written")
 	assert.Zero(t, readTags(t, filepath.Join(dir, "01 song1.flac"))["REPLAYGAIN_ALBUM_GAIN"])
+	assert.NotZero(t, readTags(t, filepath.Join(dir, "01 song1.flac"))["REPLAYGAIN_TRACK_GAIN"])
 
-	// A lost cache costs a measurement and no data.
 	assert.NoError(t, os.RemoveAll(filepath.Join(e.dir, "cache")))
 	code, out, _ = e.cmd(t, "gain", "-n", dir)
 	assert.Equal(t, exitPending, code)
@@ -46,10 +54,4 @@ func TestGain(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	code, out, _ = e.cmd(t, "gain", dir)
 	assert.Equal(t, exitOK, code, out)
-
-	// A bad turnip.toml is reported.
-	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\ngian = \"track\"\n"), 0o644))
-	code, _, stderr = e.cmd(t, "gain", dir)
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stderr, `unknown key "gian"`)
 }

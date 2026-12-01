@@ -2,7 +2,6 @@ package art_test
 
 import (
 	"context"
-	"flag"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,9 +19,8 @@ import (
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tags"
+	"github.com/belak/turnip/internal/testkit"
 )
-
-var update = flag.Bool("update", false, "rewrite golden files")
 
 func policy() art.Policy { return art.FromConfig(config.Default().Art) }
 
@@ -154,13 +152,7 @@ func TestMake(t *testing.T) {
 		assert.Equal(t, "art: no cover found", p.Summary)
 	})
 
-	path := filepath.Join("testdata", "plans.golden")
-	if *update {
-		assert.NoError(t, os.WriteFile(path, []byte(golden.String()), 0o644))
-	}
-	want, err := os.ReadFile(path)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), golden.String())
+	testkit.Golden(t, "plans.golden", golden.String())
 }
 
 type caa struct {

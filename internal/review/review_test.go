@@ -1,17 +1,14 @@
 package review
 
 import (
-	"flag"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alecthomas/assert/v2"
-)
 
-var update = flag.Bool("update", false, "rewrite golden files")
+	"github.com/belak/turnip/internal/testkit"
+)
 
 func vals(s ...string) []string { return s }
 
@@ -119,14 +116,7 @@ func TestRenderGolden(t *testing.T) {
 		Render(&b, c.album, c.opts)
 	}
 
-	golden := filepath.Join("testdata", "screen.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(golden, []byte(b.String()), 0o644))
-	}
-	want, err := os.ReadFile(golden)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), b.String())
+	testkit.Golden(t, "screen.golden", b.String())
 }
 
 func TestColor(t *testing.T) {

@@ -1,9 +1,7 @@
 package paths
 
 import (
-	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,9 +11,8 @@ import (
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/testkit"
 )
-
-var update = flag.Bool("update", false, "rewrite golden files")
 
 func defaultRenderer(t *testing.T) *Renderer {
 	t.Helper()
@@ -150,14 +147,7 @@ func TestGolden(t *testing.T) {
 		}
 	}
 
-	golden := filepath.Join("testdata", "render.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(golden, []byte(b.String()), 0o644))
-	}
-	want, err := os.ReadFile(golden)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), b.String())
+	testkit.Golden(t, "render.golden", b.String())
 }
 
 func TestBareRenderer(t *testing.T) {

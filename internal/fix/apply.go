@@ -19,18 +19,15 @@ type Executor struct {
 	Writer *retag.Writer
 }
 
-// Apply writes a plan in order: turnip.toml and the release cache entry,
-// then ReplayGain measured (read-only) when the cache lacks it, the cover
-// file, one staged write per file, and last the renames. gin is the gain
+// Apply writes a plan in order: turnip.toml, then ReplayGain measured
+// (read-only) when the cache lacks it, the cover file, one staged write
+// per file, and last the renames. gin is the gain
 // input the plan was made from.
 func (e *Executor) Apply(ctx context.Context, p *Plan, gin gain.Input) (*Plan, error) {
 	if len(p.Errors) > 0 {
 		return p, errors.New(strings.Join(p.Errors, "; "))
 	}
 	if err := e.Tag.WriteIntent(p.Tag); err != nil {
-		return p, err
-	}
-	if err := e.Tag.WriteCache(p.Tag); err != nil {
 		return p, err
 	}
 	if len(p.Gain.Measure) > 0 {

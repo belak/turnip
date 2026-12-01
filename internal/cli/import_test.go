@@ -9,14 +9,15 @@ import (
 
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
+	"github.com/belak/turnip/internal/testkit"
 )
 
 func importEnv(t *testing.T) (*env, *mbServer, string, string) {
 	t.Helper()
 	e := newEnv(t)
 	srv := newMBServer(t)
-	srv.add(release(1, relOpts{tracks: 2, titles: []string{"So What", "Blue in Green"}}))
-	src := e.rip(t, "kob", 2, "MUSICBRAINZ_ALBUMID", mbid(1))
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"So What", "Blue in Green"}}))
+	src := e.rip(t, "kob", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
 	fixture.WriteFile(t, filepath.Join(src, "rip.log"), []byte("log"))
 	fixture.WriteFile(t, filepath.Join(src, "list.m3u"), []byte("m3u"))
 	return e, srv, src, filepath.Join(e.root, "Artist", "Album (2000)")
@@ -65,7 +66,7 @@ func TestImportMove(t *testing.T) {
 func TestImportKeep(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	assert.NoError(t, os.WriteFile(filepath.Join(src, "list.m3u"), nil, 0o644))
-	writeAlbum(t, src, 2, "MUSICBRAINZ_ALBUMID", mbid(1), "GENRE", "Jazz")
+	writeAlbum(t, src, 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "GENRE", "Jazz")
 	code, _, stderr := e.answer(t, "a\n", "import", "--keep", "genre", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Jazz"}, readTags(t, filepath.Join(target, "01. So What.flac"))["GENRE"])

@@ -1,9 +1,6 @@
 package intent_test
 
 import (
-	"flag"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,9 +8,8 @@ import (
 
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/testkit"
 )
-
-var update = flag.Bool("update", false, "rewrite golden files")
 
 var releasedComments = []string{"1. So What", "3. Blue in Green", "4. All Blues"}
 
@@ -74,14 +70,7 @@ func TestRenderGolden(t *testing.T) {
 		b.Write(intent.Render(g.doc))
 		b.WriteString("\n")
 	}
-	golden := filepath.Join("testdata", "render.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(golden, []byte(b.String()), 0o644))
-	}
-	want, err := os.ReadFile(golden)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), b.String())
+	testkit.Golden(t, "render.golden", b.String())
 }
 
 // TestRenderRoundTrip checks that what Render writes, Parse reads back as

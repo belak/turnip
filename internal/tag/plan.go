@@ -392,9 +392,6 @@ func (pl *planner) finish() {
 	if pl.cur != nil {
 		p.Gain, p.Art = pl.cur.Gain, pl.cur.Art
 	}
-	if pl.in.Raw != nil && pl.in.Release != nil {
-		p.CacheID, p.CacheRaw = pl.in.Release.ID, pl.in.Raw
-	}
 	pl.screen()
 }
 

@@ -27,8 +27,6 @@ const (
 type Target struct {
 	Release string
 	Local   bool
-	// Source says how it was chosen.
-	Source string
 }
 
 // Request is what the command asked for.
@@ -41,23 +39,24 @@ type Request struct {
 }
 
 // Choose finds the target in order: --local or --release, then
-// turnip.toml, then a MUSICBRAINZ_ALBUMID every file agrees on. It reports
-// false when none applies and the release has to be asked for.
-func Choose(req Request, cur *intent.Intent, a *inspect.Album) (Target, bool) {
+// turnip.toml, then a MUSICBRAINZ_ALBUMID every file agrees on. It also
+// returns how it was found, for the screen. It reports false when none
+// applies and the release has to be asked for.
+func Choose(req Request, cur *intent.Intent, a *inspect.Album) (t Target, from string, ok bool) {
 	switch {
 	case req.Local:
-		return Target{Local: true, Source: FromLocal}, true
+		return Target{Local: true}, FromLocal, true
 	case req.Release != "":
-		return Target{Release: req.Release, Source: FromFlag}, true
+		return Target{Release: req.Release}, FromFlag, true
 	case cur != nil && cur.Local():
-		return Target{Local: true, Source: FromIntent}, true
+		return Target{Local: true}, FromIntent, true
 	case cur != nil:
-		return Target{Release: cur.Release, Source: FromIntent}, true
+		return Target{Release: cur.Release}, FromIntent, true
 	}
 	if id := TagRelease(a); id != "" {
-		return Target{Release: id, Source: FromTags}, true
+		return Target{Release: id}, FromTags, true
 	}
-	return Target{}, false
+	return Target{}, "", false
 }
 
 // TagRelease returns the MUSICBRAINZ_ALBUMID every file agrees on, or "".
@@ -82,10 +81,13 @@ type Input struct {
 	// Fields is tags.fields.
 	Fields []string
 	Target Target
-	// Release is the target release, nil for a local album, and Raw its
-	// JSON when it was fetched rather than read from the cache.
+	// From says how the target was chosen. It is ignored, and
+	// turnip.toml is the source, when the album already has one.
+	From string
+	// Release is the target release, nil for a local album, and Fetched
+	// is set when it came from MusicBrainz rather than the cache.
 	Release *mb.Release
-	Raw     []byte
+	Fetched bool
 	// Refresh is set when the release was fetched as a refresh: asked for
 	// with --refresh, or missing from the cache for an album that names
 	// it.
@@ -99,6 +101,9 @@ type Input struct {
 type Plan struct {
 	Dir    string
 	Target Target
+	// From says how the target was chosen. It is ignored, and
+	// turnip.toml is the source, when the album already has one.
+	From string
 	// Release is the target release, nil for a local album.
 	Release *mb.Release
 	// Intent is the turnip.toml to write: a new one, or the text the
@@ -107,9 +112,6 @@ type Plan struct {
 	// Proposed is the turnip.toml the editor opens: what the plan would
 	// leave, written or not.
 	Proposed []byte
-	// CacheID and CacheRaw are the release to store in the cache.
-	CacheID  string
-	CacheRaw []byte
 	Edits    []retag.Edit
 	// Effective holds each file's effective fields, aligned with the
 	// album's files, derived fields included.

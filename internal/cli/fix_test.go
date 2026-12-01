@@ -10,14 +10,15 @@ import (
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/tags"
+	"github.com/belak/turnip/internal/testkit"
 )
 
 func TestFix(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
-	srv.add(release(1, relOpts{tracks: 2, titles: []string{"So What", "Blue in Green"}}))
-	srv.cover(mbid(1), fixture.JPEG(t, 1200, 1200))
-	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1), "COMMENT", "rip")
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"So What", "Blue in Green"}}))
+	srv.cover(testkit.MBID(1), fixture.JPEG(t, 1200, 1200))
+	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "COMMENT", "rip")
 	fixture.WriteFile(t, filepath.Join(dir, "rip.log"), []byte("log"))
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
 
@@ -95,11 +96,11 @@ func TestFixCrash(t *testing.T) {
 func TestFixPregap(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
-	srv.add(release(1, relOpts{tracks: 2, pregap: true}))
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Pregap: true}))
 	dir := e.rip(t, "a", 2)
 	fixture.FLAC{Tags: fixture.Tags("TITLE", "hidden", "TRACKNUMBER", "0"), Tone: 900}.Write(t, filepath.Join(dir, "00 hidden.flac"))
 
-	code, out, stderr := e.answer(t, "a\n", "fix", "--release", mbid(1), dir)
+	code, out, stderr := e.answer(t, "a\n", "fix", "--release", testkit.MBID(1), dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, squash(out), "0 00 hidden.flac → 00. Hidden.flac")
 	target := filepath.Join(e.root, "Artist", "Album (2000)")

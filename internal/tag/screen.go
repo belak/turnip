@@ -98,17 +98,26 @@ func (pl *planner) order() []int {
 	return idx
 }
 
+// from says how the target was chosen: the album's turnip.toml, when it
+// has one, names it.
+func (pl *planner) from() string {
+	if pl.in.Disk != nil {
+		return FromIntent
+	}
+	return pl.in.From
+}
+
 func (pl *planner) screen() {
 	p := pl.p
 	s := review.Album{Files: len(pl.files), From: pl.a.Dir, To: pl.a.Dir, Errors: p.Errors, Warnings: pl.warnings}
 	r := pl.in.Release
 	if r != nil {
 		s.Header = Header(r)
-		line := "release  " + r.ID + "  from " + pl.in.Target.Source
+		line := "release  " + r.ID + "  from " + pl.from()
 		switch {
 		case pl.in.Refresh:
 			line += ", refreshed from MusicBrainz"
-		case pl.in.Raw != nil:
+		case pl.in.Fetched:
 			line += ", fetched from MusicBrainz"
 		}
 		s.Lines = append(s.Lines, line)
@@ -118,7 +127,7 @@ func (pl *planner) screen() {
 			v = p.Effective[0]
 		}
 		s.Header = joinNonEmpty(" · ", v.Get("album"), v.Get("albumartist"), "local")
-		s.Lines = append(s.Lines, "local album  from "+pl.in.Target.Source)
+		s.Lines = append(s.Lines, "local album  from "+pl.from())
 	}
 	if was, ok := intent.ReleaseOf(pl.in.Disk); ok && was != pl.in.Target.Release {
 		if was == "" {

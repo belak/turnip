@@ -58,17 +58,6 @@ func TestRenameRoot(t *testing.T) {
 	assert.Contains(t, out, filepath.Join(other, "Artist", "Album (2000)"))
 }
 
-func TestRenameConflict(t *testing.T) {
-	e := newEnv(t)
-	dir := e.rip(t, "a", 1)
-	assert.NoError(t, os.MkdirAll(filepath.Join(e.root, "Artist", "Album (2000)"), 0o755))
-	before := hashTree(t, e.dir)
-	code, out, _ := e.cmd(t, "rename", "-n", dir)
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, out, "error: "+filepath.Join(e.root, "Artist", "Album (2000)")+"/ already exists")
-	assert.Equal(t, before, hashTree(t, e.dir))
-}
-
 // TestRenameSwapCrash kills rename after the first step of a swap, with
 // one file aside. The next run finishes the swap.
 func TestRenameSwapCrash(t *testing.T) {

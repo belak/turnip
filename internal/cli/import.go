@@ -142,9 +142,6 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 	if err := tp.make(ctx, fp.tp.plan.Target); err != nil {
 		return nil, failureErr(err)
 	}
-	// The release was fetched for the source's plan; keep it for the
-	// cache entry and the screen's label.
-	tp.plan.CacheID, tp.plan.CacheRaw = fp.tp.plan.CacheID, fp.tp.plan.CacheRaw
 	onCopy := &fixPlanner{a: a, s: &s, tp: tp, root: fp.root}
 	if err := onCopy.compose(ctx); err != nil {
 		return nil, err

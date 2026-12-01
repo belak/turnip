@@ -2,7 +2,6 @@ package rename_test
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,9 +17,8 @@ import (
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/review"
+	"github.com/belak/turnip/internal/testkit"
 )
-
-var update = flag.Bool("update", false, "rewrite golden files")
 
 const (
 	root = "/music"
@@ -242,14 +240,7 @@ func TestMake(t *testing.T) {
 		assert.Contains(t, p.Errors[0], "track is outside the album directory Miles Davis/Kind of Blue (1959)")
 	})
 
-	path := filepath.Join("testdata", "plans.golden")
-	if *update {
-		assert.NoError(t, os.MkdirAll("testdata", 0o755))
-		assert.NoError(t, os.WriteFile(path, []byte(golden.String()), 0o644))
-	}
-	want, err := os.ReadFile(path)
-	assert.NoError(t, err)
-	assert.Equal(t, string(want), golden.String())
+	testkit.Golden(t, "plans.golden", golden.String())
 }
 
 // TestApply runs a plan against real files and plans again: the second

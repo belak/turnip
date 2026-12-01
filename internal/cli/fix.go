@@ -109,11 +109,6 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 // reviewFix shows a fix plan and applies it once approved.
 func (a *app) reviewFix(ctx context.Context, fp *fixPlanner, dryRun bool) error {
 	if !fp.plan.Changes() && len(fp.plan.Errors) == 0 {
-		if !dryRun {
-			if err := fp.tp.executor().WriteCache(fp.tp.plan); err != nil {
-				return failureErr(err)
-			}
-		}
 		fmt.Fprintf(a.stdout, "%s: up to date\n", fp.plan.Tag.Dir)
 		return nil
 	}

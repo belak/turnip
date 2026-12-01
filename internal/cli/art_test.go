@@ -10,13 +10,14 @@ import (
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/tags"
+	"github.com/belak/turnip/internal/testkit"
 )
 
 func TestArt(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
-	srv.cover(mbid(1), fixture.JPEG(t, 1200, 1200))
-	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1))
+	srv.cover(testkit.MBID(1), fixture.JPEG(t, 1200, 1200))
+	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
 	fixture.WriteJPEG(t, filepath.Join(dir, "folder.jpg"), 600, 600)
 
 	code, out, stderr := e.cmd(t, "art", "-n", dir)
@@ -43,18 +44,6 @@ func TestArt(t *testing.T) {
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, dir+": up to date\n", out)
 	assert.Equal(t, hits, len(srv.requests()), "a cover file needs no network")
-
-	// A cover dropped in is picked up.
-	fixture.WriteFile(t, filepath.Join(dir, "cover.jpg"), fixture.JPEG(t, 400, 400))
-	code, out, _ = e.cmd(t, "art", "-n", dir)
-	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "keep cover.jpg, 400×400 JPEG")
-
-	// Two cover files are an error.
-	fixture.WriteFile(t, filepath.Join(dir, "cover.png"), fixture.PNG(t, 10, 10))
-	code, out, _ = e.cmd(t, "art", "-n", dir)
-	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, out, "error: cover.jpg and cover.png both exist; delete one")
 }
 
 func TestArtTrackMode(t *testing.T) {

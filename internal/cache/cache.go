@@ -97,19 +97,16 @@ type ReleaseSource interface {
 	Release(ctx context.Context, id string) (*mb.Release, []byte, error)
 }
 
-// Release is a release with the JSON it was decoded from.
+// Release is a release, and whether it came from MusicBrainz rather than
+// the cache.
 type Release struct {
 	*mb.Release
-	Raw []byte
-	// Fetched is set when it came from MusicBrainz rather than the cache,
-	// and Cached is what the cache held, if anything.
 	Fetched bool
-	Cached  *mb.Release
 }
 
-// Releases reads releases from the cache, fetching on a miss. It never
-// writes the cache: a fetched release is stored only once a write that
-// uses it is approved (PutRelease).
+// Releases reads releases from the cache, fetching on a miss and storing
+// what it fetches. Fetching is read-only for the album, so the cache is
+// written at once, not on approval.
 type Releases struct {
 	Cache  Cache
 	Source ReleaseSource
@@ -118,24 +115,26 @@ type Releases struct {
 // Get returns a release, from the cache when it is there and refresh is
 // false, else from the source.
 func (r Releases) Get(ctx context.Context, id string, refresh bool) (*Release, error) {
-	raw, err := r.Cache.Get(ReleasePath(id))
-	if err != nil {
-		return nil, err
-	}
-	var cached *mb.Release
-	if raw != nil {
-		if cached, err = mb.Decode(raw); err != nil {
-			cached = nil
+	if !refresh {
+		raw, err := r.Cache.Get(ReleasePath(id))
+		if err != nil {
+			return nil, err
+		}
+		if raw != nil {
+			// An entry that does not decode is a miss.
+			if cached, err := mb.Decode(raw); err == nil {
+				return &Release{Release: cached}, nil
+			}
 		}
 	}
-	if cached != nil && !refresh {
-		return &Release{Release: cached, Raw: raw, Cached: cached}, nil
-	}
-	rel, fresh, err := r.Source.Release(ctx, id)
+	rel, raw, err := r.Source.Release(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return &Release{Release: rel, Raw: fresh, Fetched: true, Cached: cached}, nil
+	if err := r.Cache.PutRelease(id, raw); err != nil {
+		return nil, err
+	}
+	return &Release{Release: rel, Fetched: true}, nil
 }
 
 // PutRelease stores a release's JSON.
