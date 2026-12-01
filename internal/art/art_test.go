@@ -15,31 +15,6 @@ func policy() Policy {
 	return FromConfig(config.Default().Art)
 }
 
-func TestChoose(t *testing.T) {
-	p := policy()
-	tests := []struct {
-		name  string
-		cands []Candidate
-		want  string
-	}{
-		{name: "exact stem", cands: []Candidate{{Name: "cover.jpg"}}, want: "cover.jpg"},
-		{name: "case-insensitive", cands: []Candidate{{Name: "Folder.PNG"}}, want: "Folder.PNG"},
-		{name: "descriptive name gets nothing", cands: []Candidate{{Name: "Kind of Blue - Front.jpg"}, {Name: "back.jpg"}}},
-		{name: "cover-name order", cands: []Candidate{{Name: "folder.jpg", Width: 2000, Height: 2000}, {Name: "front.jpg", Width: 10, Height: 10}}, want: "front.jpg"},
-		{name: "largest wins a tie", cands: []Candidate{{Name: "cover.png", Width: 500, Height: 500}, {Name: "Cover.jpg", Width: 1200, Height: 1200}}, want: "Cover.jpg"},
-		{name: "not an image", cands: []Candidate{{Name: "cover.pdf"}}},
-		{name: "in a disc directory", cands: []Candidate{{Name: "CD1/cover.jpg"}}, want: "CD1/cover.jpg"},
-		{name: "none", cands: nil},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := p.Choose(tt.cands)
-			assert.Equal(t, tt.want != "", ok)
-			assert.Equal(t, tt.want, got.Name)
-		})
-	}
-}
-
 func TestProgressive(t *testing.T) {
 	progressiveJPEG, err := os.ReadFile(filepath.Join("testdata", "progressive.jpg"))
 	assert.NoError(t, err)

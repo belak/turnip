@@ -114,6 +114,22 @@ files missing from the cache are measured in one rsgain run without
 `--album`, which reports each file on its own. An album rsgain finds
 entirely silent is an error.
 
+**Choosing a cover** (2.2). Ties on pixel count go to the first of: the
+cover file (only on `--refresh`), the `art.cover_names` images, the files'
+embedded fronts, the Cover Art Archive's. A refresh whose new cover has
+the other format writes it and removes the old file, so there is still one
+cover file. With no image anywhere, `art` changes nothing. In track mode a
+file with no front cover loses its other pictures. When the Cover Art
+Archive cannot be reached, `art` warns and chooses from the local images.
+
+**The Cover Art Archive cache** (7). The listing is cached and used until
+`--refresh`; images are cached by ID and never fetched twice. The fetch is
+read-only for the album, so it is cached at once rather than on approval.
+
+**Warnings with nothing to do** (3.5). A plan with no changes prints "up to
+date" and no screen, so its warnings (such as a `cover.jpg` that
+`art = "track"` ignores) are not shown.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

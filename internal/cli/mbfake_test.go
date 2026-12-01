@@ -22,6 +22,8 @@ type mbServer struct {
 	mu       sync.Mutex
 	releases map[string]*mb.Release
 	covers   map[string][]byte
+	// base is the server's URL.
+	base string
 	// hits lists every request.
 	hits []string
 }
@@ -33,6 +35,7 @@ func newMBServer(t *testing.T) *mbServer {
 	s := &mbServer{releases: map[string]*mb.Release{}, covers: map[string][]byte{}}
 	srv := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(srv.Close)
+	s.base = srv.URL
 	old := mbService
 	mbService = &MusicBrainz{URL: srv.URL + "/ws/2", CoverArtURL: srv.URL + "/caa"}
 	t.Cleanup(func() { mbService = old })
@@ -46,14 +49,19 @@ func (s *mbServer) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if id, ok := strings.CutPrefix(r.URL.Path, "/caa/release/"); ok {
-		id = strings.TrimSuffix(id, "/front")
-		s.hits = append(s.hits, "cover "+id)
-		if data, ok := s.covers[id]; ok {
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/caa/release/"); ok {
+		id, image, isImage := strings.Cut(rest, "/")
+		data, has := s.covers[id]
+		switch {
+		case isImage && has && image == "1.jpg":
+			s.hits = append(s.hits, "cover "+id)
 			_, _ = w.Write(data)
-			return
+		case !isImage && has:
+			s.hits = append(s.hits, "cover index "+id)
+			_, _ = fmt.Fprintf(w, `{"images":[{"id":1,"types":["Front"],"front":true,"approved":true,"image":"%s/caa/release/%s/1.jpg"}]}`, s.base, id)
+		default:
+			http.NotFound(w, r)
 		}
-		http.NotFound(w, r)
 		return
 	}
 	if r.URL.Path == "/ws/2/release" && r.URL.Query().Get("fmt") == "json" {
@@ -88,6 +96,13 @@ func (s *mbServer) add(r *mb.Release) *mb.Release {
 	defer s.mu.Unlock()
 	s.releases[r.ID] = r
 	return r
+}
+
+// cover sets a release's front cover in the Cover Art Archive.
+func (s *mbServer) cover(id string, data []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.covers[id] = data
 }
 
 func (s *mbServer) requests() []string {

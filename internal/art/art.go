@@ -1,7 +1,8 @@
-// Package art implements the cover art policy: choosing an album's cover
-// image and the embedded copy derived from it. The master cover.<ext>
-// keeps the chosen image as it is. Each transform returns its input unchanged when the input
-// already satisfies the policy, so applying it again never re-encodes.
+// Package art is the art stage: it chooses an album's cover file and
+// embeds a copy of it in every file (stage.go), under the cover art
+// policy here. The cover file keeps the chosen image as it is. Each
+// transform returns its input unchanged when the input already satisfies
+// the policy, so applying it again never re-encodes.
 package art
 
 import (
@@ -12,7 +13,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"golang.org/x/image/draw"
@@ -26,7 +26,7 @@ const (
 	PNG  = "png"
 )
 
-// CoverStem is the file name of the master cover, before its extension.
+// CoverStem is the file name of the cover, before its extension.
 const CoverStem = "cover"
 
 // Policy holds the configured limits.
@@ -91,49 +91,6 @@ func IsImageName(name string) bool {
 	default:
 		return false
 	}
-}
-
-// Candidate is an image file that could become the cover.
-type Candidate struct {
-	// Name is the path relative to the album directory.
-	Name   string
-	Width  int
-	Height int
-}
-
-// Choose picks the cover from candidates: images whose file stem equals a
-// cover name, compared case-insensitively, in cover-name order, then the
-// largest. It returns false when none qualifies.
-func (p Policy) Choose(cands []Candidate) (Candidate, bool) {
-	rank := func(c Candidate) int {
-		base := filepath.Base(c.Name)
-		stem := strings.TrimSuffix(base, filepath.Ext(base))
-		for i, n := range p.Names {
-			if strings.EqualFold(stem, n) {
-				return i
-			}
-		}
-		return -1
-	}
-	var matched []Candidate
-	for _, c := range cands {
-		if IsImageName(c.Name) && rank(c) >= 0 {
-			matched = append(matched, c)
-		}
-	}
-	if len(matched) == 0 {
-		return Candidate{}, false
-	}
-	slices.SortStableFunc(matched, func(a, b Candidate) int {
-		if ra, rb := rank(a), rank(b); ra != rb {
-			return ra - rb
-		}
-		if aa, ab := a.Width*a.Height, b.Width*b.Height; aa != ab {
-			return ab - aa
-		}
-		return strings.Compare(a.Name, b.Name)
-	})
-	return matched[0], true
 }
 
 // Embedded returns the embedded front cover for a master cover: a baseline

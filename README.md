@@ -10,7 +10,7 @@ support is limited.
 
 ## Status
 
-Built so far: `tag`, `rename`, `gain`, and `doctor`. `art`, `fix`, and
+Built so far: `tag`, `rename`, `gain`, `art`, and `doctor`. `fix` and
 `import` come next.
 
 ```sh
@@ -52,6 +52,14 @@ error, and 3 when `-n` found changes.
   `REPLAYGAIN_*` tags: track and album gain, or with `gain = "track"` in
   `turnip.toml` track gain only. Measurements are cached by the album's
   audio identities, so renames and retags never cost a re-measure.
+- `art [--refresh] [-n] DIR` owns the cover. `cover.jpg` or `cover.png` in
+  the album directory is the intent: it is embedded in every file as a
+  baseline JPEG of at most `art.embed_max` (1024) on a side, and every other
+  picture is removed. With no cover file, the largest of the
+  `art.cover_names` images, the files' embedded fronts, and the Cover Art
+  Archive's front is written as the cover file, in its own format.
+  `--refresh` redoes that choice. With `art = "track"`, each file keeps its
+  own front cover, normalized the same way.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

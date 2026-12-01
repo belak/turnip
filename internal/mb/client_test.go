@@ -2,6 +2,7 @@ package mb
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -78,22 +79,41 @@ func TestClientRetry(t *testing.T) {
 	}
 }
 
-func TestFrontCover(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/release/has/front" {
+func TestCoverArt(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/release/has":
+			_, _ = fmt.Fprintf(w, `{"images":[{"id":"12","types":["Back"],"front":false,"approved":true,"image":"%[1]s/b.png"},
+				{"id":34,"types":["Front"],"front":true,"approved":true,"image":"%[1]s/f.jpg"}]}`, srv.URL)
+		case "/f.jpg":
 			_, _ = w.Write([]byte("jpeg"))
-			return
+		default:
+			http.NotFound(w, r)
 		}
-		http.NotFound(w, r)
 	}))
 	defer srv.Close()
+	ctx := context.Background()
 	c := &Client{CoverArtURL: srv.URL}
-	data, err := c.FrontCover(context.Background(), "has")
+	images, raw, err := c.CoverArtIndex(ctx, "has")
+	assert.NoError(t, err)
+	assert.NotZero(t, raw)
+	assert.Equal(t, 2, len(images))
+	assert.Equal(t, "12", images[0].ID)
+	front, ok := Front(images)
+	assert.True(t, ok)
+	assert.Equal(t, "34", front.ID)
+	assert.Equal(t, ".jpg", front.Ext())
+	data, err := c.CoverArtImage(ctx, front.Image)
 	assert.NoError(t, err)
 	assert.Equal(t, "jpeg", string(data))
-	data, err = c.FrontCover(context.Background(), "none")
+
+	images, raw, err = c.CoverArtIndex(ctx, "none")
 	assert.NoError(t, err)
-	assert.Zero(t, data)
+	assert.Zero(t, images)
+	assert.NotZero(t, raw, "an empty listing is cached too")
+	_, ok = Front(images)
+	assert.False(t, ok)
 }
 
 func TestClientNotFound(t *testing.T) {

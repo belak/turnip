@@ -61,37 +61,6 @@ func (c *Client) Release(ctx context.Context, id string) (*Release, []byte, erro
 	return r, body, err
 }
 
-// FrontCover fetches a release's front cover from the Cover Art Archive,
-// or nil when it has none.
-func (c *Client) FrontCover(ctx context.Context, id string) ([]byte, error) {
-	base := c.CoverArtURL
-	if base == "" {
-		base = DefaultCoverArtURL
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/")+"/release/"+id+"/front", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", c.UserAgent)
-	res, err := c.client().Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("fetch front cover: %w", err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	switch res.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return nil, nil
-	default:
-		return nil, fmt.Errorf("fetch front cover: %s", res.Status)
-	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
-	if err != nil {
-		return nil, fmt.Errorf("fetch front cover: %w", err)
-	}
-	return body, nil
-}
-
 func (c *Client) client() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP

@@ -139,7 +139,9 @@ func codePointNote(old, new string) (int, string) {
 		ne--
 	}
 	od, nd := or[i:oe], nr[i:ne]
-	if !subtle(od) && !subtle(nd) {
+	// A long difference is visible as it is; the note is for the small,
+	// easily missed ones.
+	if (!subtle(od) && !subtle(nd)) || len(od) > 3 || len(nd) > 3 {
 		return -1, ""
 	}
 	switch {

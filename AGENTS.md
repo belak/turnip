@@ -68,7 +68,8 @@ planning again changes nothing.
 - `internal/match` - track mapping, filename hints, candidate ranking
 - `internal/fsafe` - containment, symlink refusal, staging, verified copies
 - `internal/lock` - the single-writer flock
-- `internal/art` - cover choice and the art policy
+- `internal/art` - the art stage: the cover file, candidates, embedding,
+  track mode; the image policy; the Cover Art Archive through the cache
 - `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album
   or track mode, scan only)
 - `internal/crash` - crash points for hard-kill tests
