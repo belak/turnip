@@ -66,11 +66,13 @@ func TestTagsAreUnique(t *testing.T) {
 			other, dup := seen[tag]
 			assert.False(t, dup, "tag %s on both %s and %s", tag, other, f.Name)
 			seen[tag] = f.Name
-			assert.True(t, IsKeptTag(tag))
+			got, ok := ForTag(tag)
+			assert.True(t, ok)
+			assert.Equal(t, f.Name, got.Name)
 		}
 	}
-	assert.False(t, IsKeptTag("ENCODER"))
-	assert.False(t, IsKeptTag("YEAR"))
+	_, ok := ForTag("ENCODER")
+	assert.False(t, ok)
 }
 
 func tags(kv ...string) map[string][]string {

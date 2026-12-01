@@ -93,7 +93,7 @@ func IsImageName(name string) bool {
 	}
 }
 
-// Embedded returns the embedded front cover for a master cover: a baseline
+// Embedded returns the embedded front cover for a cover image: a baseline
 // JPEG with neither side over EmbedMax. A cover that already is one is
 // returned as is.
 func (p Policy) Embedded(cover []byte) ([]byte, error) {

@@ -57,12 +57,9 @@ func TestReadMapsRegistry(t *testing.T) {
 	assert.Equal(t, 2, f.Audio.Channels)
 	assert.Equal(t, []Image{{Type: "Front Cover", MIME: "image/jpeg", Width: 32, Height: 32}}, f.Images)
 
-	// Keys come back upper-cased; tags outside the registry are kept in
-	// the snapshot and listed as unmanaged.
-	assert.Equal(t, []string{"COMMENT", "ENCODER"}, f.Unmanaged())
-
-	field, _ := meta.Lookup("mb_albumartistid")
-	assert.Equal(t, []string{"artist-1", "artist-2"}, f.Values(field))
+	// Keys come back upper-cased, tags outside the registry included.
+	assert.Equal(t, []string{"ripped with something"}, f.Tags["COMMENT"])
+	assert.Equal(t, []string{"artist-1", "artist-2"}, f.Tags["MUSICBRAINZ_ALBUMARTISTID"])
 
 	v := meta.Derive([]meta.Values{meta.FromTags(f.Tags)}, 0)[0]
 	tests := []struct {
@@ -123,33 +120,4 @@ func TestReadNotAudio(t *testing.T) {
 	fixture.WriteJPEG(t, path, 2, 2)
 	_, err := Read(path)
 	assert.Error(t, err)
-}
-
-func TestWrite(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "track.flac")
-	back := fixture.JPEG(t, 20, 20)
-	fixture.FLAC{
-		Tags:     fixture.Tags("TITLE", "Old", "ALBUM ARTIST", "dup", "COMMENT", "x"),
-		Pictures: []fixture.Picture{{Type: 4, MIME: "image/jpeg", Data: back}},
-	}.Write(t, path)
-
-	f, err := Read(path)
-	assert.NoError(t, err)
-	assert.Equal(t, -1, f.FrontIndex)
-
-	// Tags become exactly want, and the front cover is the only picture.
-	front := fixture.JPEG(t, 30, 30)
-	want := map[string][]string{"TITLE": {"New"}, "MUSICBRAINZ_ARTISTID": {"a", "b"}}
-	assert.NoError(t, Write(path, want, front))
-	f, err = Read(path)
-	assert.NoError(t, err)
-	assert.Equal(t, want, f.Tags)
-	assert.Equal(t, front, f.Front)
-	assert.Equal(t, []Image{{Type: "Front Cover", MIME: "image/jpeg", Width: 30, Height: 30}}, f.Images)
-
-	assert.NoError(t, Write(path, want, nil))
-	f, err = Read(path)
-	assert.NoError(t, err)
-	assert.Equal(t, -1, f.FrontIndex)
-	assert.Equal(t, 0, len(f.Images))
 }

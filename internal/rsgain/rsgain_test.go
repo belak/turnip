@@ -31,7 +31,7 @@ func TestMeasure(t *testing.T) {
 		before = append(before, h)
 	}
 
-	res, err := Measure(context.Background(), files)
+	res, err := Helper{}.Measure(context.Background(), files, true)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, len(res))
 	for _, r := range res {
@@ -100,12 +100,12 @@ func TestMeasureSilentAlbum(t *testing.T) {
 	for _, f := range files {
 		fixture.FLAC{Silent: true}.Write(t, f)
 	}
-	_, err := Measure(context.Background(), files)
+	_, err := Helper{}.Measure(context.Background(), files, true)
 	assert.IsError(t, err, ErrSilentAlbum)
 
 	// One silent track in an otherwise audible album is fine.
 	fixture.FLAC{}.Write(t, files[1])
-	res, err := Measure(context.Background(), files)
+	res, err := Helper{}.Measure(context.Background(), files, true)
 	assert.NoError(t, err)
 	assert.Equal(t, 0.0, res[0].TrackPeak)
 	assert.True(t, res[1].TrackPeak > 0)

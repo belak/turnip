@@ -51,17 +51,6 @@ const localHeader = `# turnip: this file holds every tag value; delete a line to
 # keeps the values but not other comments.
 `
 
-// Released returns the document for a new turnip.toml on a released
-// album: a table for every file, in order, with its track's release values
-// (base, aligned with files) as commented lines and nothing set.
-func Released(release string, files []File, base []meta.Values, fields []string) Doc {
-	d := Doc{Release: release, Fields: fields, Album: meta.Layer{}, Base: base}
-	for i, key := range Keys(files) {
-		d.Tables = append(d.Tables, Table{Key: key, Comment: files[i].Name, Set: meta.Layer{}, Base: base[i]})
-	}
-	return d
-}
-
 // Local returns the document for a new turnip.toml on a local album, from
 // each file's current values (aligned with files): every editable field in
 // fields that has a value. An album-level field equal on every track goes

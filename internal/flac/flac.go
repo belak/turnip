@@ -89,11 +89,6 @@ func (h Helper) bin() string {
 	return h.Path
 }
 
-// DecodedMD5 decodes the file with flac from PATH; see Helper.DecodedMD5.
-func DecodedMD5(ctx context.Context, path string) (string, error) {
-	return Helper{}.DecodedMD5(ctx, path)
-}
-
 // DecodedMD5 decodes the file and returns the MD5 of its PCM, in the same
 // form STREAMINFO uses: little-endian signed samples, interleaved.
 func (h Helper) DecodedMD5(ctx context.Context, path string) (string, error) {
@@ -119,12 +114,6 @@ func (h Helper) DecodedMD5(ctx context.Context, path string) (string, error) {
 	return hex.EncodeToString(h5.Sum(nil)), nil
 }
 
-// AudioIdentity returns the audio identity using flac from PATH; see
-// Helper.AudioIdentity.
-func AudioIdentity(ctx context.Context, path string) (string, error) {
-	return Helper{}.AudioIdentity(ctx, path)
-}
-
 // AudioIdentity returns the file's audio identity: its STREAMINFO MD5 as
 // hex, or its decoded-audio MD5 when STREAMINFO has none. It is the same
 // for a file that is renamed, retagged, re-padded, or re-encoded
@@ -140,9 +129,6 @@ func (h Helper) AudioIdentity(ctx context.Context, path string) (string, error) 
 	return h.DecodedMD5(ctx, path)
 }
 
-// Test runs flac -t from PATH; see Helper.Test.
-func Test(ctx context.Context, path string) error { return Helper{}.Test(ctx, path) }
-
 // Test runs flac -t, which decodes the file and checks the STREAMINFO MD5
 // when one is set.
 func (h Helper) Test(ctx context.Context, path string) error {
@@ -152,11 +138,6 @@ func (h Helper) Test(ctx context.Context, path string) error {
 		return fmt.Errorf("flac --test %s: %w: %s", path, err, trim(string(out)))
 	}
 	return nil
-}
-
-// Verify checks a staged file with flac from PATH; see Helper.Verify.
-func Verify(ctx context.Context, path, want string) error {
-	return Helper{}.Verify(ctx, path, want)
 }
 
 // Verify checks a staged file: flac -t passes and its audio identity

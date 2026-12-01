@@ -37,30 +37,3 @@ func Version(ctx context.Context, name string) (path, version string, err error)
 	}
 	return path, version, nil
 }
-
-// Versions caches helper versions for one command. A helper that is
-// missing or fails has an empty version and its error.
-type Versions struct {
-	ctx  context.Context
-	seen map[string]result
-}
-
-type result struct {
-	version string
-	err     error
-}
-
-// NewVersions returns an empty cache that looks helpers up with ctx.
-func NewVersions(ctx context.Context) *Versions {
-	return &Versions{ctx: ctx, seen: map[string]result{}}
-}
-
-// Get returns a helper's version, or "" and why it is unavailable.
-func (v *Versions) Get(name string) (string, error) {
-	r, ok := v.seen[name]
-	if !ok {
-		_, r.version, r.err = Version(v.ctx, name)
-		v.seen[name] = r
-	}
-	return r.version, r.err
-}

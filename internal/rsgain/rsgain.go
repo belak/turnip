@@ -19,15 +19,11 @@ import (
 // Target is the ReplayGain 2 reference loudness in LUFS.
 const Target = -18
 
-// SettingsKey identifies the album-mode measurement settings. Stored
-// analysis with a different key is stale.
-const SettingsKey = "rsgain rg2 -18lufs sample-peak album"
-
-// Settings identifies the measurement settings of a mode: album gain, or
-// each track alone.
+// Settings identifies the measurement settings of a mode, album gain or
+// each track alone. A cached measurement with other settings is stale.
 func Settings(album bool) string {
 	if album {
-		return SettingsKey
+		return "rsgain rg2 -18lufs sample-peak album"
 	}
 	return "rsgain rg2 -18lufs sample-peak track"
 }
@@ -56,11 +52,6 @@ func Args(files []string, album bool) []string {
 	}
 	args = append(args, "--tagmode=s", "--loudness="+strconv.Itoa(Target), "--output", "--quiet", "--")
 	return append(args, files...)
-}
-
-// Measure runs rsgain from PATH in album mode; see Helper.Measure.
-func Measure(ctx context.Context, files []string) ([]Result, error) {
-	return Helper{}.Measure(ctx, files, true)
 }
 
 // Helper runs the rsgain helper. Its zero value runs rsgain from PATH.

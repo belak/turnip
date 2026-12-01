@@ -14,9 +14,9 @@ config, file formats, and commands change without migrations. Record spec
 ambiguities in `SPEC-GAPS.md` instead of inventing behavior, and do not
 edit the spec or anything under `~/Code/ai-research` or `~/.dotfiles`.
 
-v2 is built in slices (spec section 9). Until the last one, the v1
-packages `catalog`, `db`, `lock`, `scan`, `mirror`, `encode`, and `mp3`
-stay in the tree, compiled and tested but unused by the CLI.
+There is no database, lock, or registry: every command works on one album
+directory. The v1 mirror, encode, and MP3 frame-hash code is in git
+history (before the v2 slices) for a later mirror tool.
 
 Architecture (spec section 8): stages are pure functions of values
 (`inspect.Album`, `intent.Intent`, `mb.Release`, `config.Config`) that
@@ -47,34 +47,25 @@ planning again changes nothing.
   root, sidecar selection, verified copies, "already imported", comparing
   the copy's plan with the source's, `--move`
 - `internal/retag` - staged, verified selective writes to album files
-- `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
-  and art
+- `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases, gain
+  measurements, Cover Art Archive listings and images
 - `internal/config` - TOML loading, validation, embedded `default.toml`
-- `internal/glob` - `**` path globs for sidecar and mirror filters
+- `internal/glob` - `**` path globs for the sidecar filter
 - `internal/meta` - field registry and per-track field values: from
   MusicBrainz, from tags, derived, and as file tags
 - `internal/paths` - Expr path rendering and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
-- `internal/db` - migrations (`migrations/`), sqlc queries (`queries/`),
-  generated code in `dbq/` (`just generate`)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
   by audio identity, field resolution, rendering, the file and its
   backups; golden output in `testdata/render.golden`
-- `internal/catalog` - v1: loads and records albums (removed in v2)
 - `internal/review` - the change screen: grouping, word diff, code-point
   notes, colors; golden output in `testdata/screen.golden`
-- `internal/mirror` - v1, removed in v2: plans and applies `mirror NAME`: encode or copy,
-  retag, move, cover.jpg, ReplayGain on the mirror's files, and deletes of
-  everything else in the root
-- `internal/encode` - the fixed probe, format gate, decode, encode stages,
-  encode keys, WAV reading, and the decoded-duration check
-- `internal/mp3` - the MPEG frame hash that proves a retag kept the audio
-- `internal/helper` - helper lookup and versions
-- `internal/mb` - MusicBrainz client, Cover Art Archive fronts, rate
-  limiter, and release JSON
+- `internal/helper` - helper versions, for doctor
+- `internal/mb` - MusicBrainz client (lookup, search), Cover Art Archive
+  listings and images, rate limiter, release JSON, release ID parsing
 - `internal/match` - track mapping, filename hints, candidate ranking
-- `internal/fsafe` - containment, symlink refusal, staging, verified copies
-- `internal/lock` - the single-writer flock
+- `internal/fsafe` - verified copies, no-clobber publishing, linked-name
+  checks
 - `internal/art` - the art stage: the cover file, candidates, embedding,
   track mode; the image policy; the Cover Art Archive through the cache
 - `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album
@@ -82,7 +73,6 @@ planning again changes nothing.
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
-- `internal/scan` - album directory discovery
 - `internal/inspect` - reads an album directory into an `Album`: audio
   files with tags, audio identity, durations, and pictures
 - `internal/doctor` - helper checks
@@ -94,18 +84,17 @@ planning again changes nothing.
   ignores. Keep scratch review reports in runtime-managed artifact
   directories, not in the repo root.
 - Use the justfile recipes (`just test`, `just lint`, `just build`,
-  `just generate`) instead of calling `go` directly.
-- Run `just check` before every commit: it regenerates code, then runs
-  `just fmt --ci` (fails on any file treefmt would change, non-Go files
-  included), `just lint`, and `just test`. Commit anything it regenerated,
-  since CI's `check-generate` fails on uncommitted generated output.
+  `just golden`) instead of calling `go` directly.
+- Run `just check` before every commit: it runs `go generate` (nothing
+  generates today), `just fmt --ci` (fails on any file treefmt would
+  change, non-Go files included), `just lint`, and `just test`.
 - No cgo, no ORM, no Cobra. The stack is ff/v4, go-toml/v2, expr-lang/expr,
-  ncruces/go-sqlite3, sqlc, `github.com/belak/x/migrate`, and
-  `go.senan.xyz/taglib`.
-- Test audio is generated in tests with `flac` (and MP3s with `lame`),
-  never copied from the real library. MusicBrainz tests use responses in the service's JSON format:
+  and `go.senan.xyz/taglib`.
+- Test audio is generated in tests with `flac`, never copied from the real
+  library. MusicBrainz tests use responses in the service's JSON format:
   `internal/mb/testdata/release.json`, and a local fake server in
-  `internal/cli/mbfake_test.go` that also serves Cover Art Archive fronts.
+  `internal/cli/mbfake_test.go` that also answers searches and serves
+  Cover Art Archive listings and images.
   Every CLI test points at a fake or dead URL, so none reaches the real
   service. The one checked-in
   image, `internal/art/testdata/progressive.jpg`, is a synthetic gradient

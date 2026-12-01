@@ -10,7 +10,7 @@ build: generate
     mkdir -p tmp
     CGO_ENABLED=0 go build -o tmp/turnip ./cmd/turnip
 
-# Generate code (sqlc)
+# Generate code (go generate)
 [group('build')]
 generate:
     go generate ./...

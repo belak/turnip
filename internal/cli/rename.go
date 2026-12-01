@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
@@ -52,11 +53,17 @@ func (s *session) root(flag string) (string, error) {
 	if path == "" {
 		return "", usageErr(errors.New("no root: pass --root or set paths.root"))
 	}
-	r, err := fsafe.NewRoot(path)
+	abs, err := filepath.Abs(path)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs)
+	}
 	if err != nil {
 		return "", usageErr(fmt.Errorf("root: %w", err))
 	}
-	return r.Path, nil
+	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
+		return "", usageErr(fmt.Errorf("root: %s is not a directory", abs))
+	}
+	return abs, nil
 }
 
 // renamePlan plans an album's renames from values.

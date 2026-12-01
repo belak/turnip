@@ -42,6 +42,16 @@ var releasedFiles = []intent.File{
 	{Name: "04. All Blues.flac", AudioID: idC},
 }
 
+// released is the document tag writes when it creates turnip.toml on a
+// released album: a table for every file, nothing set.
+func released(release string, files []intent.File, base []meta.Values, fields []string) intent.Doc {
+	d := intent.Doc{Release: release, Fields: fields, Album: meta.Layer{}, Base: base}
+	for i, key := range intent.Keys(files) {
+		d.Tables = append(d.Tables, intent.Table{Key: key, Comment: files[i].Name, Set: meta.Layer{}, Base: base[i]})
+	}
+	return d
+}
+
 type goldenDoc struct {
 	name  string
 	doc   intent.Doc
@@ -49,9 +59,9 @@ type goldenDoc struct {
 }
 
 func goldenDocs() []goldenDoc {
-	skeleton := intent.Released(release, releasedFiles, releaseBase(), meta.TagFields())
+	skeleton := released(release, releasedFiles, releaseBase(), meta.TagFields())
 
-	overrides := intent.Released(release, releasedFiles, releaseBase(), meta.TagFields())
+	overrides := released(release, releasedFiles, releaseBase(), meta.TagFields())
 	overrides.Album = meta.Layer{"genre": {"Jazz"}, "artist": {"Miles Davis Sextet"}}
 	overrides.Tables[1].Set = meta.Layer{"composer": {"Bill Evans"}, "date": {"1958"}}
 	overrides.Tables[2].Set = meta.Layer{"lyrics": {"First line\nSecond \"line\"\n"}, "artist": {}}
@@ -73,7 +83,7 @@ func goldenDocs() []goldenDoc {
 	bucket.Gain, bucket.Art = intent.ModeTrack, intent.ModeTrack
 	bucket.Album = meta.Layer{"album": {"[Non-Album Tracks]"}, "albumartist": {"OVERWERK"}, "date": {}}
 
-	short := intent.Released(release, releasedFiles[:1], releaseBase()[:1], []string{"title", "album", "albumartist"})
+	short := released(release, releasedFiles[:1], releaseBase()[:1], []string{"title", "album", "albumartist"})
 
 	return []goldenDoc{
 		{name: "released skeleton", doc: skeleton, files: releasedFiles},

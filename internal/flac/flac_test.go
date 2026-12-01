@@ -28,29 +28,29 @@ func TestAudioIdentity(t *testing.T) {
 	assert.False(t, IsZero(stream))
 
 	// The decoded digest is the same thing STREAMINFO records.
-	decoded, err := DecodedMD5(ctx, withMD5)
+	decoded, err := Helper{}.DecodedMD5(ctx, withMD5)
 	assert.NoError(t, err)
 	assert.Equal(t, stream, decoded)
 	hiStream, err := StreamMD5(hiRes)
 	assert.NoError(t, err)
-	hiDecoded, err := DecodedMD5(ctx, hiRes)
+	hiDecoded, err := Helper{}.DecodedMD5(ctx, hiRes)
 	assert.NoError(t, err)
 	assert.Equal(t, hiStream, hiDecoded)
 
 	zero, err := StreamMD5(without)
 	assert.NoError(t, err)
 	assert.True(t, IsZero(zero))
-	id, err := AudioIdentity(ctx, without)
+	id, err := Helper{}.AudioIdentity(ctx, without)
 	assert.NoError(t, err)
 	assert.Equal(t, stream, id, "same audio, different tags")
 
-	otherID, err := AudioIdentity(ctx, other)
+	otherID, err := Helper{}.AudioIdentity(ctx, other)
 	assert.NoError(t, err)
 	assert.NotEqual(t, stream, otherID)
 
-	assert.NoError(t, Verify(ctx, withMD5, stream))
-	assert.NoError(t, Verify(ctx, without, stream))
-	assert.Error(t, Verify(ctx, other, stream))
+	assert.NoError(t, Helper{}.Verify(ctx, withMD5, stream))
+	assert.NoError(t, Helper{}.Verify(ctx, without, stream))
+	assert.Error(t, Helper{}.Verify(ctx, other, stream))
 }
 
 func TestCorrupt(t *testing.T) {
@@ -64,7 +64,7 @@ func TestCorrupt(t *testing.T) {
 		data[i] ^= 0xff
 	}
 	assert.NoError(t, os.WriteFile(path, data, 0o644))
-	assert.Error(t, Test(ctx, path))
+	assert.Error(t, Helper{}.Test(ctx, path))
 
 	notFLAC := filepath.Join(t.TempDir(), "x.flac")
 	assert.NoError(t, os.WriteFile(notFLAC, []byte("hello world, not audio"), 0o644))

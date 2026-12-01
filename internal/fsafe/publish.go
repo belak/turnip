@@ -14,8 +14,8 @@ var ErrExists = errors.New("destination exists")
 // Publish moves src to dst without ever replacing an existing dst: it uses
 // the platform's no-replace rename, or, where the filesystem lacks one (as
 // NFS does), a hard link followed by removing src. A crash between those
-// two steps leaves both names on one file; Settle finishes the move.
-// Replacing a catalog-owned file is a plain os.Rename, not Publish.
+// two steps leaves both names on one file, which rename settles.
+// Replacing a file turnip owns is a plain os.Rename, not Publish.
 func Publish(src, dst string) error {
 	err := renameNoReplace(src, dst)
 	switch {

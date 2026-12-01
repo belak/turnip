@@ -40,8 +40,8 @@ func (t Type) String() string {
 	}
 }
 
-// Field describes one managed metadata field. Both trees are stripped to
-// the tags listed by the registry on every write.
+// Field describes one managed metadata field. tag writes the fields in
+// tags.fields and removes every other tag but the ReplayGain ones.
 type Field struct {
 	Name     string
 	Type     Type
@@ -98,16 +98,14 @@ var registry = []Field{
 }
 
 var (
-	byName   = map[string]Field{}
-	byTag    = map[string]Field{}
-	keptTags = map[string]bool{}
+	byName = map[string]Field{}
+	byTag  = map[string]Field{}
 )
 
 func init() {
 	for _, f := range registry {
 		byName[f.Name] = f
 		for _, tag := range f.Tags {
-			keptTags[tag] = true
 			byTag[tag] = f
 		}
 	}
@@ -124,8 +122,8 @@ func Fields() []Field {
 	return append([]Field(nil), registry...)
 }
 
-// Stored reports whether a field's values are kept per track in the
-// library, as opposed to derived, measured, or the cover.
+// Stored reports whether a field's values are read from the tags, as
+// opposed to derived, measured, or the cover.
 func (f Field) Stored() bool {
 	return !f.Derived && f.Type != Analysis && f.Type != Image
 }
@@ -164,10 +162,4 @@ func (f Field) Multi() bool { return f.Type == MBIDList }
 func Lookup(name string) (Field, bool) {
 	f, ok := byName[name]
 	return f, ok
-}
-
-// IsKeptTag reports whether a file tag belongs to a registry field. Any
-// other tag is stripped on write.
-func IsKeptTag(tag string) bool {
-	return keptTags[tag]
 }
