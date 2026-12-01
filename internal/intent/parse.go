@@ -252,49 +252,43 @@ func warnings(in *Intent, files []File) []string {
 
 var dateRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 
-// convert reads a field's TOML value. Each type clears with its zero
-// value: "" for text and dates, 0 for numbers, false for flags, and [] for
-// lists. A cleared field is an empty, non-nil list.
+// convert reads a field's TOML value. A field holds a list of values, so
+// [] clears any field; a single value must be a real one.
 func convert(f meta.Field, v any) ([]string, error) {
-	switch {
-	case f.Multi():
-		arr, ok := v.([]any)
-		if !ok {
-			return nil, errors.New("want an array of strings, or [] to clear")
+	if arr, ok := v.([]any); ok {
+		if len(arr) == 0 {
+			return []string{}, nil
+		}
+		if !f.Multi() {
+			return nil, errors.New("holds one value, not a list; [] clears it")
 		}
 		out := make([]string, 0, len(arr))
 		for _, x := range arr {
 			s, ok := x.(string)
 			if !ok || s == "" {
-				return nil, errors.New("want an array of non-empty strings")
+				return nil, errors.New("want a list of non-empty strings")
 			}
 			out = append(out, s)
 		}
 		return out, nil
+	}
+	switch {
+	case f.Multi():
+		return nil, errors.New("want a list of strings, or [] to clear")
 	case f.Type == meta.Int:
 		x, ok := v.(int64)
-		if !ok || x < 0 {
-			return nil, errors.New("want a number, or 0 to clear")
-		}
-		if x == 0 {
-			return []string{}, nil
+		if !ok || x <= 0 {
+			return nil, errors.New("want a positive number, or [] to clear")
 		}
 		return []string{strconv.FormatInt(x, 10)}, nil
 	case f.Type == meta.Bool:
-		x, ok := v.(bool)
-		if !ok {
-			return nil, errors.New("want true, or false to clear")
+		if x, ok := v.(bool); ok && x {
+			return []string{"1"}, nil
 		}
-		if !x {
-			return []string{}, nil
-		}
-		return []string{"1"}, nil
+		return nil, errors.New("want true, or [] to clear")
 	case f.Type == meta.Date:
 		switch x := v.(type) {
 		case string:
-			if x == "" {
-				return []string{}, nil
-			}
 			if dateRe.MatchString(x) {
 				return []string{x}, nil
 			}
@@ -305,17 +299,14 @@ func convert(f meta.Field, v any) ([]string, error) {
 				return []string{s}, nil
 			}
 		}
-		return nil, errors.New(`want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`)
+		return nil, errors.New(`want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`)
 	default:
 		s, ok := v.(string)
-		if !ok {
-			return nil, errors.New(`want a string, or "" to clear`)
+		if !ok || s == "" {
+			return nil, errors.New("want a non-empty string, or [] to clear")
 		}
 		if f.Name != "lyrics" && strings.ContainsAny(s, "\n\r") {
 			return nil, errors.New("must be one line")
-		}
-		if s == "" {
-			return []string{}, nil
 		}
 		return []string{s}, nil
 	}

@@ -228,11 +228,12 @@ func writeLines(b *strings.Builder, lines []line) {
 }
 
 // value formats a field's value as TOML: integers and flags as such,
-// multi-valued fields as arrays, lyrics with line breaks as a multi-line
-// string, and everything else as a string. No value is the type's zero
-// value: 0, false, [], or "".
+// multi-valued fields as lists, lyrics with line breaks as a multi-line
+// string, and everything else as a string. No value is [].
 func value(f meta.Field, v []string) string {
 	switch {
+	case len(v) == 0 || (f.Type == meta.Bool && !meta.ParseBool(v[0])):
+		return "[]"
 	case f.Multi():
 		parts := make([]string, len(v))
 		for i, s := range v {
@@ -240,16 +241,12 @@ func value(f meta.Field, v []string) string {
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
 	case f.Type == meta.Int:
-		if len(v) > 0 {
-			if n, err := strconv.Atoi(v[0]); err == nil && n > 0 {
-				return strconv.Itoa(n)
-			}
+		if n, err := strconv.Atoi(v[0]); err == nil && n > 0 {
+			return strconv.Itoa(n)
 		}
-		return "0"
+		return quote(v[0])
 	case f.Type == meta.Bool:
-		return strconv.FormatBool(len(v) > 0 && meta.ParseBool(v[0]))
-	case len(v) == 0:
-		return `""`
+		return "true"
 	case strings.ContainsAny(v[0], "\n\r"):
 		return multiline(v[0])
 	default:

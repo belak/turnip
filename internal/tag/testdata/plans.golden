@@ -44,37 +44,37 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = []  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
 # title         = "Freddie Freeloader"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 2
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 # title         = "Blue in Green"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 === TestScreens/--keep_seeds_genre
 Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
@@ -121,37 +121,37 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-genre            = "Jazz"   # MB: (none)
+genre            = "Jazz"  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = []    # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
 # title         = "Freddie Freeloader"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 2
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 # title         = "Blue in Green"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 === TestScreens/a_sparse_hand-written_turnip.toml
 Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
@@ -205,37 +205,37 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = []  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
 # title         = "Freddie Freeloader (take 2)"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 2
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 # title         = "Blue in Green"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 === TestScreens/rematch_to_another_release
 Kind of Blue (Legacy Edition) · Miles Davis · 1997 US · CK 2   3 files → 3 tracks
@@ -279,28 +279,28 @@ mb_release = "00000000-0000-4000-8000-000000000002"
 # album            = "Kind of Blue (Legacy Edition)"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-genre            = "Jazz"   # MB: (none)
+genre            = "Jazz"  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = []    # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What (Live)"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 # title         = "Blue in Green"
 # artist        = "Miles Davis"
 composer      = "Bill Evans"  # MB: (none)
-# composer_sort = ""          # MB: (none)
+# composer_sort = []          # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""          # MB: (none)
+# lyrics        = []          # MB: (none)
 
 === TestScreens/go_local
 Kind of Blue · Miles Davis · local                          3 files → 3 tracks
@@ -410,37 +410,37 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 # album            = "Kind of Blue"
 # albumartist      = "Miles Davis"
 # albumartist_sort = "Miles Davis"
-# genre            = ""     # MB: (none)
+# genre            = []  # MB: (none)
 # date             = "1997"
 # original_date    = "1959-08-17"
-# compilation      = false  # MB: (none)
+# compilation      = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
 # title         = "Freddie Freeloader"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 2
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 title         = "Blue in Green (alt)"  # MB: "Blue in Green"
 # artist        = "Miles Davis"
-# composer      = ""                   # MB: (none)
-# composer_sort = ""                   # MB: (none)
+# composer      = []                   # MB: (none)
+# composer_sort = []                   # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""                   # MB: (none)
+# lyrics        = []                   # MB: (none)
 
 === TestScreens/a_local_album_gains_a_track
 Into the AM · OVERWERK · local                              2 files → 2 tracks
@@ -560,42 +560,42 @@ turnip.toml: will be created
 mb_release = "00000000-0000-4000-8000-000000000001"
 
 [album]
-# genre       = ""     # MB: (none)
-# compilation = false  # MB: (none)
+# genre       = []  # MB: (none)
+# compilation = []  # MB: (none)
 
 [track."53d8a1f983012650e14f977db9149e23"]   # 01 so what.flac
 # title         = "So What"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 1
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."58d7b5d825e8111b1026a9209fc879df"]   # 02 freddie.flac
 # title         = "Freddie Freeloader"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 2
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 03 blue.flac
 # title         = "Blue in Green"
 # artist        = "Miles Davis"
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
 # disc          = 1
 # number        = 3
-# lyrics        = ""  # MB: (none)
+# lyrics        = []  # MB: (none)
 
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
-# title         = ""  # MB: (none)
-# artist        = ""  # MB: (none)
-# composer      = ""  # MB: (none)
-# composer_sort = ""  # MB: (none)
-# disc          = 0   # MB: (none)
-# number        = 0   # MB: (none)
-# lyrics        = ""  # MB: (none)
+# title         = []  # MB: (none)
+# artist        = []  # MB: (none)
+# composer      = []  # MB: (none)
+# composer_sort = []  # MB: (none)
+# disc          = []  # MB: (none)
+# number        = []  # MB: (none)
+# lyrics        = []  # MB: (none)
 

@@ -278,7 +278,7 @@ func TestScreens(t *testing.T) {
 
 	t.Run("edited text is written as typed", func(t *testing.T) {
 		a, disk := tagged(t)
-		edited := []byte(strings.Replace(string(disk), `# composer      = ""  # MB: (none)`, "# keep this\ncomposer = \"Gil Evans\"", 1))
+		edited := []byte(strings.Replace(string(disk), `# composer      = []  # MB: (none)`, "# keep this\ncomposer = \"Gil Evans\"", 1))
 		in := input(a, disk, tag.Target{Release: mbid(1), Source: tag.FromIntent}, kindOfBlue())
 		in.Text = edited
 		p := make_(t, in)

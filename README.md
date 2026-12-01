@@ -101,8 +101,8 @@ composer = "Bill Evans"            # MB: "Miles Davis"
 ```
 
 A local album (`mb_release = ""`) holds every value, and a deleted line
-clears its tag. A field clears with its type's zero value: `""` for text
-and dates, `0` for numbers, `false` for flags.
+clears its tag. `[]` clears any field; an empty string, `0`, or `false`
+is an error.
 `mb_release` is a bare release ID; turnip takes no URLs anywhere. `gain`
 and `art` (`"album"` or `"track"`) set the modes for those tools. Turnip rewrites the file only on creation, a refresh
 that changes its commented lines, a rematch, or `--keep`, and backs up a

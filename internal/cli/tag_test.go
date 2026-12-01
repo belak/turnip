@@ -155,7 +155,7 @@ func TestTagEdit(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", mbid(1))
 
 	seen := editor(t,
-		replace(`# genre            = ""`, `genr = "Jazz"`),
+		replace(`# genre            = []`, `genr = "Jazz"`),
 		replace(`genr = "Jazz"`, "# my note\ngenre = \"Jazz\""),
 	)
 	code, out, stderr := e.answer(t, "e\na\n", "tag", dir)

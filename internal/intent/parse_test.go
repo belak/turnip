@@ -48,7 +48,7 @@ line "two"
 """
 
 [track.`+idA+`]
-composer = ""
+composer = []
 `, files)
 	assert.NoError(t, err)
 	assert.Equal(t, release, in.Release)
@@ -69,7 +69,7 @@ composer = ""
 func TestParseClearsRequiredIsError(t *testing.T) {
 	_, err := parse(t, `mb_release = ""
 [track."`+idA+`"]
-title = ""
+title = []
 `, files)
 	assertProblems(t, err, `[track."`+idA+`"]: title cannot be empty`)
 }
@@ -81,7 +81,7 @@ genre = "Jazz"
 composer = "Miles Davis"
 [track."`+idB+`"]
 composer = "Bill Evans"
-artist = ""
+artist = []
 `, files)
 	assert.NoError(t, err)
 	base := meta.Values{"title": {"Blue in Green"}, "artist": {"Miles Davis"}, "composer": {"MB"}}
@@ -153,7 +153,7 @@ artist = "X"
 [track."`+idA+`"]
 genre = "Bop"
 [track."`+idB+`"]
-genre = ""
+genre = []
 artist = "Y"
 `, files)
 	assert.NoError(t, err)
@@ -202,13 +202,13 @@ original_date = false
 title = "a\nb"
 `,
 			want: []string{
-				`[album]: compilation: want true, or false to clear`,
-				`[album]: disc: want a number, or 0 to clear`,
-				`[album]: original_date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
-				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
+				`[album]: compilation: want true, or [] to clear`,
+				`[album]: disc: want a positive number, or [] to clear`,
+				`[album]: original_date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
+				`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
 				`[album]: unknown field "genr"`,
 				`[album]: mb_albumid cannot be set in turnip.toml`,
-				`[album]: number: want a number, or 0 to clear`,
+				`[album]: number: want a positive number, or [] to clear`,
 				`[album]: rg_track_gain cannot be set in turnip.toml`,
 				`[album]: title: must be one line`,
 				`[album]: year cannot be set in turnip.toml`,
@@ -226,13 +226,13 @@ title = "a\nb"
 		},
 		{
 			name: "track problems name the comment",
-			doc:  "mb_release = \"\"\n[track.\"" + idB + "\"]  # 03. Blue in Green.flac\nalbum = \"\"\n",
+			doc:  "mb_release = \"\"\n[track.\"" + idB + "\"]  # 03. Blue in Green.flac\nalbum = []\n",
 			want: []string{`[track."` + idB + `"] (03. Blue in Green.flac): album cannot be empty`},
 		},
 		{
 			name: "array on a single-valued field",
 			doc:  "mb_release = \"\"\n[album]\ngenre = [\"Jazz\", \"Bop\"]\n",
-			want: []string{`[album]: genre: want a string, or "" to clear`},
+			want: []string{`[album]: genre: holds one value, not a list; [] clears it`},
 		},
 	}
 	for _, c := range cases {
@@ -251,10 +251,10 @@ func TestParseFieldsNotWritten(t *testing.T) {
 func TestParseClears(t *testing.T) {
 	in, err := parse(t, `mb_release = ""
 [album]
-genre = ""
-date = ""
-disc = 0
-compilation = false
+genre = []
+date = []
+disc = []
+compilation = []
 `, files)
 	assert.NoError(t, err)
 	for _, name := range []string{"genre", "date", "disc", "compilation"} {
@@ -284,14 +284,14 @@ func assertProblems(t *testing.T, err error, want ...string) {
 	}
 }
 
-// TestParseClearsMatchTheType checks that a clear is the field type's
-// zero value, and that another type's is an error.
-func TestParseClearsMatchTheType(t *testing.T) {
-	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = \"\"\ndate = 0\n[track.\""+idA+"\"]\nnumber = \"\"\ntitle = []\n", files)
+// TestParseOnlyEmptyListsClear checks that [] is the only clear: an empty
+// string, 0, or false is an error, not a silent clear.
+func TestParseOnlyEmptyListsClear(t *testing.T) {
+	_, err := parse(t, "mb_release = \"\"\n[album]\ncompilation = false\ndate = \"\"\n[track.\""+idA+"\"]\nnumber = 0\ngenre = \"\"\n", files)
 	assertProblems(t, err,
-		`[album]: compilation: want true, or false to clear`,
-		`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or "" to clear`,
-		`[track."`+idA+`"]: number: want a number, or 0 to clear`,
-		`[track."`+idA+`"]: title: want a string, or "" to clear`,
+		`[album]: compilation: want true, or [] to clear`,
+		`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
+		`[track."`+idA+`"]: number: want a positive number, or [] to clear`,
+		`[track."`+idA+`"]: genre: want a non-empty string, or [] to clear`,
 	)
 }

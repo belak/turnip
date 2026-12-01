@@ -138,17 +138,23 @@ the new files and a qualified key follows its file (a rewrite). A
 standalone `rename` of files that share audio still leaves their qualified
 keys behind; the next `tag` reports the entries as matching no file.
 
+**Pregap tracks** (2.1, 3.1). A release can have a track 0: MusicBrainz
+lists it as the medium's `pregap` (mmhmm,
+`0643e593-4e93-4dd3-a048-6b297da73a67`). Turnip does not yet decode it,
+`meta` drops a number 0, the default template names a track without a
+positive number `Title.flac`, and `turnip.toml` takes only positive
+numbers. A rip with the hidden track as its own file fails to map.
+
 ## v2: decided with Kaleb
 
 **Release IDs only, no URLs** (2.1, 3.1). Against 2.1: `mb_release`,
 `--release`, and the release prompt all take a bare release ID, and a URL
 is an error ("is not a MusicBrainz release ID").
 
-**Clearing** (3.1). Each type clears with its zero value: `""` for text
-and dates, `0` for numbers, `false` for flags, and `[]` for lists. Another
-type's zero value (`""` on a number, `[]` on a string) is a type error. The
-spec says `""` (or `[]`) clears any field; generated files write the
-per-type form.
+**Clearing** (3.1). A field holds a list of values, so `[]` clears any
+field, and generated files write `[]` for "no value". A single value must
+be a real one: `""`, `false`, and `0` are errors that say to use `[]`. The
+spec also lets `""` clear; `0` could not, since a pregap track is number 0.
 
 **`paths.root` has no default** (2.4, 6). Section 6 lists `root =
 "~/music"` among values that all have defaults, but the root must be set
