@@ -19,9 +19,18 @@ import (
 // Target is the ReplayGain 2 reference loudness in LUFS.
 const Target = -18
 
-// SettingsKey identifies the measurement settings. Stored analysis with a
-// different key is stale.
+// SettingsKey identifies the album-mode measurement settings. Stored
+// analysis with a different key is stale.
 const SettingsKey = "rsgain rg2 -18lufs sample-peak album"
+
+// Settings identifies the measurement settings of a mode: album gain, or
+// each track alone.
+func Settings(album bool) string {
+	if album {
+		return SettingsKey
+	}
+	return "rsgain rg2 -18lufs sample-peak track"
+}
 
 // ErrSilentAlbum reports an album in which rsgain measured no loudness at
 // all. An entirely silent album is almost certainly a bad rip, so it is
@@ -38,31 +47,52 @@ type Result struct {
 }
 
 // Args returns the rsgain arguments for an album's files: custom mode,
-// album gain, scan only (-s s), tab-delimited output, quiet.
-func Args(files []string) []string {
-	args := []string{"custom", "--album", "--tagmode=s", "--loudness=" + strconv.Itoa(Target), "--output", "--quiet", "--"}
+// album gain when album is set, scan only (-s s), tab-delimited output,
+// quiet.
+func Args(files []string, album bool) []string {
+	args := []string{"custom"}
+	if album {
+		args = append(args, "--album")
+	}
+	args = append(args, "--tagmode=s", "--loudness="+strconv.Itoa(Target), "--output", "--quiet", "--")
 	return append(args, files...)
 }
 
-// Measure runs rsgain over one album's files, in order, and returns one
-// result per file. The files are never modified.
+// Measure runs rsgain from PATH in album mode; see Helper.Measure.
 func Measure(ctx context.Context, files []string) ([]Result, error) {
+	return Helper{}.Measure(ctx, files, true)
+}
+
+// Helper runs the rsgain helper. Its zero value runs rsgain from PATH.
+type Helper struct {
+	// Path is the rsgain binary: a name looked up on PATH, or a path.
+	Path string
+}
+
+// Measure runs rsgain over one album's files, in order, and returns one
+// result per file: with album gain when album is set, else each track's
+// own, with the album fields zero. The files are never modified.
+func (h Helper) Measure(ctx context.Context, files []string, album bool) ([]Result, error) {
 	if len(files) == 0 {
 		return nil, nil
 	}
-	cmd := exec.CommandContext(ctx, "rsgain", Args(files)...)
+	bin := h.Path
+	if bin == "" {
+		bin = "rsgain"
+	}
+	cmd := exec.CommandContext(ctx, bin, Args(files, album)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("rsgain: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return Parse(&stdout, files)
+	return Parse(&stdout, files, album)
 }
 
 // Parse reads rsgain's tab-delimited output: a header, one row per file in
-// argument order, then an Album row.
-func Parse(r io.Reader, files []string) ([]Result, error) {
+// argument order, then in album mode an Album row.
+func Parse(r io.Reader, files []string, album bool) ([]Result, error) {
 	cr := csv.NewReader(r)
 	cr.Comma = '\t'
 	cr.LazyQuotes = true
@@ -89,7 +119,11 @@ func Parse(r io.Reader, files []string) ([]Result, error) {
 		return nil, fmt.Errorf("unexpected rsgain header %q", strings.Join(header, "\t"))
 	}
 	body := rows[1:]
-	if len(body) != len(files)+1 {
+	want := len(files)
+	if album {
+		want++
+	}
+	if len(body) != want {
 		return nil, fmt.Errorf("rsgain reported %d rows for %d files", len(body), len(files))
 	}
 
@@ -108,10 +142,6 @@ func Parse(r io.Reader, files []string) ([]Result, error) {
 		return gain, peak, nil
 	}
 
-	album := body[len(body)-1]
-	if album[0] != "Album" {
-		return nil, fmt.Errorf("rsgain output has no Album row")
-	}
 	out := make([]Result, len(files))
 	for i, f := range files {
 		row := body[i]
@@ -124,8 +154,18 @@ func Parse(r io.Reader, files []string) ([]Result, error) {
 		}
 		out[i] = Result{TrackGain: gain, TrackPeak: peak}
 	}
+	if !album {
+		if silent(out) {
+			return nil, ErrSilentAlbum
+		}
+		return out, nil
+	}
 
-	albumGain, albumPeak, err := parse(album, "album")
+	row := body[len(body)-1]
+	if row[0] != "Album" {
+		return nil, fmt.Errorf("rsgain output has no Album row")
+	}
+	albumGain, albumPeak, err := parse(row, "album")
 	if err != nil {
 		if silent(out) {
 			return nil, ErrSilentAlbum

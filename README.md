@@ -10,7 +10,7 @@ support is limited.
 
 ## Status
 
-Built so far: `tag`, `rename`, and `doctor`. `gain`, `art`, `fix`, and
+Built so far: `tag`, `rename`, `gain`, and `doctor`. `art`, `fix`, and
 `import` come next.
 
 ```sh
@@ -48,6 +48,10 @@ error, and 3 when `-n` found changes.
   existing album directory, a symlink along the path, another filesystem.
   Swapped names go through a temporary name and finish after a crash.
   `rename` never touches `turnip.toml`.
+- `gain [-n] DIR` measures ReplayGain with `rsgain` and writes the
+  `REPLAYGAIN_*` tags: track and album gain, or with `gain = "track"` in
+  `turnip.toml` track gain only. Measurements are cached by the album's
+  audio identities, so renames and retags never cost a re-measure.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

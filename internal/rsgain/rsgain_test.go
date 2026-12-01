@@ -75,7 +75,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Parse(strings.NewReader(tt.out), tt.files)
+			got, err := Parse(strings.NewReader(tt.out), tt.files, true)
 			if tt.wantErr != "" {
 				assert.Error(t, err)
 				assert.Contains(t, err.Error(), tt.wantErr)
@@ -109,4 +109,25 @@ func TestMeasureSilentAlbum(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 0.0, res[0].TrackPeak)
 	assert.True(t, res[1].TrackPeak > 0)
+}
+
+func TestMeasureTrackMode(t *testing.T) {
+	dir := t.TempDir()
+	files := []string{filepath.Join(dir, "a.flac"), filepath.Join(dir, "b.flac")}
+	fixture.FLAC{Tone: 880}.Write(t, files[0])
+	fixture.FLAC{Tone: 440}.Write(t, files[1])
+
+	res, err := Helper{Path: "rsgain"}.Measure(context.Background(), files, false)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(res))
+	for _, r := range res {
+		assert.True(t, r.TrackGain < 0, "%v", r)
+		assert.Equal(t, 0.0, r.AlbumGain)
+		assert.Equal(t, 0.0, r.AlbumPeak)
+	}
+	assert.Equal(t, []string{"custom", "--tagmode=s", "--loudness=-18", "--output", "--quiet", "--", "x"}, Args([]string{"x"}, false))
+	assert.NotEqual(t, Settings(true), Settings(false))
+
+	_, err = Helper{Path: filepath.Join(dir, "missing")}.Measure(context.Background(), files, false)
+	assert.Error(t, err)
 }

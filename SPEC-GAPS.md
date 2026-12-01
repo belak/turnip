@@ -107,6 +107,13 @@ first, then the directory moves. Of two names for one file, the one
 already at its target is kept, else the first in name order. Directories
 emptied by the move are removed only under the root, nearest first.
 
+**The ReplayGain family** (1, 2.3). `gain` owns every `REPLAYGAIN_*` tag,
+so it writes exactly the four (or, in track mode, two) it computes and
+removes others such as `REPLAYGAIN_REFERENCE_LOUDNESS`. In track mode the
+files missing from the cache are measured in one rsgain run without
+`--album`, which reports each file on its own. An album rsgain finds
+entirely silent is an error.
+
 ## Redesign spec
 
 Gaps in `composable-music-tools/turnip-redesign-handoff-spec.md`, which

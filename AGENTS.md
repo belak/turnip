@@ -37,6 +37,8 @@ planning again changes nothing.
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
   and chains, settling two names for one file; `Needs`/`Gather` read the
   filesystem facts it plans from; goldens in `testdata/plans.golden`
+- `internal/gain` - the gain stage: cache keys from audio identities,
+  measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases and later gain
   and art
@@ -67,7 +69,8 @@ planning again changes nothing.
 - `internal/fsafe` - containment, symlink refusal, staging, verified copies
 - `internal/lock` - the single-writer flock
 - `internal/art` - cover choice and the art policy
-- `internal/flac`, `internal/rsgain` - helper wrappers
+- `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album
+  or track mode, scan only)
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
