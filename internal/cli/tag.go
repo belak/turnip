@@ -43,20 +43,23 @@ func (o tagOpts) request() (tag.Request, error) {
 	return req, nil
 }
 
-func (o *tagOpts) flags(fs *ff.FlagSet, keep bool) {
+func (o *tagOpts) flags(fs *ff.FlagSet) {
 	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release `ID`")
 	fs.BoolVar(&o.local, 0, "local", "tag without a release: turnip.toml holds every value")
 	fs.BoolVar(&o.refresh, 0, "refresh", "fetch the release again and show what MusicBrainz changed")
-	if keep {
-		fs.StringVar(&o.keep, 0, "keep", "", "seed `FIELDS` (comma-separated) as overrides from the current tags")
-	}
 	fs.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+}
+
+// keepFlag adds --keep, which fix does not take.
+func (o *tagOpts) keepFlag(fs *ff.FlagSet) {
+	fs.StringVar(&o.keep, 0, "keep", "", "seed `FIELDS` (comma-separated) as overrides from the current tags")
 }
 
 func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("tag").SetParent(parent)
 	var o tagOpts
-	o.flags(flags, true)
+	o.flags(flags)
+	o.keepFlag(flags)
 	return &ff.Command{
 		Name:      "tag",
 		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR",

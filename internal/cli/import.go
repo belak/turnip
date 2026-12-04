@@ -21,7 +21,8 @@ type importOpts struct {
 func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("import").SetParent(parent)
 	var o importOpts
-	o.flags(flags, true)
+	o.flags(flags)
+	o.keepFlag(flags)
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
 	flags.BoolVar(&o.move, 0, "move", "remove the source's copied files once the import is done")
 	return &ff.Command{
@@ -116,7 +117,10 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 				return err
 			}
 			fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, onCopy.plan.Rename.To)
-			return a.moveSource(src, append(copied, fp.plan.Art.Uses...), left, o.move)
+			if !o.move {
+				return nil
+			}
+			return a.moveSource(src, append(copied, fp.plan.Art.Uses...), left)
 		},
 	}, o.dryRun)
 }
@@ -125,7 +129,10 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 // source, with the cover art chose there.
 func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fixPlanner, error) {
 	s := *fp.s
-	if err := s.read(ctx, staging, true); err != nil {
+	if err := s.read(ctx, staging); err != nil {
+		return nil, err
+	}
+	if err := s.readIntent(); err != nil {
 		return nil, err
 	}
 	env := fp.env
@@ -147,17 +154,15 @@ func (a *app) alreadyImported(ctx context.Context, s *session, target string, o 
 	if err := a.fix(ctx, target, fo); err != nil {
 		return err
 	}
-	if o.dryRun {
+	if o.dryRun || !o.move {
 		return nil
 	}
 	copied, left := importer.Select(s.album, s.cfg.Sidecars, artUses)
-	return a.moveSource(s.album.Dir, append(copied, artUses...), left, o.move)
+	return a.moveSource(s.album.Dir, append(copied, artUses...), left)
 }
 
-func (a *app) moveSource(src string, copied, left []string, move bool) error {
-	if !move {
-		return nil
-	}
+// moveSource removes the copied files from src for --move.
+func (a *app) moveSource(src string, copied, left []string) error {
 	if err := importer.RemoveSource(src, copied); err != nil {
 		return fmt.Errorf("remove the source: %w", err)
 	}

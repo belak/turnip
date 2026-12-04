@@ -66,7 +66,7 @@ func (s *session) root(flag string) (string, error) {
 }
 
 func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
-	s, err := a.openAlbum(ctx, arg, false)
+	s, err := a.openAlbum(ctx, arg)
 	if err != nil {
 		return err
 	}

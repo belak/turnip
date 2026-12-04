@@ -21,7 +21,7 @@ type fixOpts struct {
 func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("fix").SetParent(parent)
 	var o fixOpts
-	o.flags(flags, false)
+	o.flags(flags)
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
 	return &ff.Command{
 		Name:      "fix",

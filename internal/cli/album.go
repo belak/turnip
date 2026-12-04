@@ -29,11 +29,19 @@ type session struct {
 // open loads the config and reads the album directory arg selects, with
 // its turnip.toml.
 func (a *app) open(ctx context.Context, arg string) (*session, error) {
-	return a.openAlbum(ctx, arg, true)
+	s, err := a.openAlbum(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.readIntent(); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
-// openAlbum is open, parsing turnip.toml only when withIntent is set.
-func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*session, error) {
+// openAlbum is open without turnip.toml, for rename, which does not use
+// it.
+func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
 	cfg, _, err := a.loadConfig()
 	if err != nil {
 		return nil, err
@@ -48,15 +56,14 @@ func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*sess
 	if err != nil {
 		return nil, usageErr(err)
 	}
-	if err := s.read(ctx, dir, withIntent); err != nil {
+	if err := s.read(ctx, dir); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// read reads the album directory, and its turnip.toml when withIntent is
-// set.
-func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
+// read reads the album directory. Its turnip.toml is left unread.
+func (s *session) read(ctx context.Context, dir string) error {
 	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac})
 	if err != nil {
 		return failureErr(err)
@@ -66,17 +73,21 @@ func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 	}
 	s.album = al
 	s.cur = nil
-	if !withIntent {
-		return nil
-	}
-	text, err := intent.Read(dir)
+	return nil
+}
+
+// readIntent parses the album's turnip.toml into s.cur, which stays nil
+// when there is none.
+func (s *session) readIntent() error {
+	text, err := intent.Read(s.album.Dir)
 	if err != nil {
 		return failureErr(err)
 	}
-	if text != nil {
-		if s.cur, err = intent.Parse(text, intent.Files(al), s.cfg.Tags.Fields); err != nil {
-			return failureErr(fmt.Errorf("%s: %w", dir, err))
-		}
+	if text == nil {
+		return nil
+	}
+	if s.cur, err = intent.Parse(text, intent.Files(s.album), s.cfg.Tags.Fields); err != nil {
+		return failureErr(fmt.Errorf("%s: %w", s.album.Dir, err))
 	}
 	return nil
 }

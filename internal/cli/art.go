@@ -14,9 +14,9 @@ import (
 
 func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("art").SetParent(parent)
-	var refresh, dryRun bool
-	flags.BoolVar(&refresh, 0, "refresh", "choose the cover again even though a cover file exists")
-	flags.BoolVar(&dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	var o artOpts
+	flags.BoolVar(&o.refresh, 0, "refresh", "choose the cover again even though a cover file exists")
+	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
 	return &ff.Command{
 		Name:      "art",
 		Usage:     "turnip art [--refresh] [-n] DIR",
@@ -32,7 +32,7 @@ func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 			if len(args) != 1 {
 				return usageErr(errors.New("art needs one DIR"))
 			}
-			return a.art(ctx, args[0], refresh, dryRun)
+			return a.art(ctx, args[0], o)
 		},
 	}
 }
@@ -46,12 +46,17 @@ func (s *session) albumRelease() string {
 	return tag.TagRelease(s.album)
 }
 
-func (a *app) art(ctx context.Context, arg string, refresh, dryRun bool) error {
+type artOpts struct {
+	refresh bool
+	dryRun  bool
+}
+
+func (a *app) art(ctx context.Context, arg string, o artOpts) error {
 	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
 	}
-	in := art.Input{Album: s.album, Policy: art.FromConfig(s.cfg.Art), Release: s.albumRelease(), Refresh: refresh}
+	in := art.Input{Album: s.album, Policy: art.FromConfig(s.cfg.Art), Release: s.albumRelease(), Refresh: o.refresh}
 	if s.cur != nil {
 		in.Mode = s.cur.Art
 	}
@@ -72,5 +77,5 @@ func (a *app) art(ctx context.Context, arg string, refresh, dryRun bool) error {
 			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(ex.Writer.Done, "file", "files"))
 			return nil
 		},
-	}, dryRun)
+	}, o.dryRun)
 }
