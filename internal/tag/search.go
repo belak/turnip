@@ -103,7 +103,7 @@ func rank(a *inspect.Album, results []mb.Release, full map[string]*mb.Release) [
 	locals := Locals(a)
 	cands := make([]*match.Candidate, len(results))
 	for i := range results {
-		c := &match.Candidate{Release: &results[i], Full: full[results[i].ID], Source: "search"}
+		c := &match.Candidate{Release: &results[i], Full: full[results[i].ID]}
 		c.Score(locals, match.Prefs{})
 		cands[i] = c
 	}

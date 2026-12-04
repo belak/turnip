@@ -17,7 +17,6 @@ const (
 	ReasonMB       = "MB"
 	ReasonOverride = "override"
 	ReasonLocal    = "local"
-	ReasonPath     = "path"
 	ReasonRemoved  = "removed"
 	ReasonGain     = "gain"
 	ReasonArt      = "art"

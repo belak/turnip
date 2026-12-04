@@ -49,19 +49,18 @@ func TestMap(t *testing.T) {
 		local("2", "1", 200*time.Second), // its track is taken
 	}
 	m := Map(r, locals)
-	assert.Equal(t, []string{"rta2", "rtb1", "", "rta1", ""}, m.Tracks)
-	assert.Equal(t, []string{ByPosition, ByReleaseTrack, "", ByRecording, ""}, m.By)
+	assert.Equal(t, []string{"rta2", "rtb1", "", "rta1", ""}, m)
 
 	// A release track ID the release lacks is no match.
 	m = Map(r, []Local{local("", "", 0, "MUSICBRAINZ_RELEASETRACKID", "gone")})
-	assert.Equal(t, []string{""}, m.Tracks)
+	assert.Equal(t, []string{""}, m)
 }
 
 func TestMapUnknownLength(t *testing.T) {
 	r := release([]int{100000})
 	r.Media[0].Tracks[0].Length = nil
 	m := Map(r, []Local{local("1", "", 100*time.Second)})
-	assert.Equal(t, []string{""}, m.Tracks)
+	assert.Equal(t, []string{""}, m)
 }
 
 func TestParseHint(t *testing.T) {
@@ -140,11 +139,11 @@ func TestPregap(t *testing.T) {
 
 	with := []Local{local("0", "", 27*time.Second), local("1", "", 100*time.Second), local("2", "", 200*time.Second)}
 	m := Map(r, with)
-	assert.Equal(t, []string{"rt-pregap", "rta1", "rta2"}, m.Tracks)
+	assert.Equal(t, []string{"rt-pregap", "rta1", "rta2"}, m)
 
 	// A file without a number never takes the pregap track.
 	m = Map(r, []Local{local("", "", 27*time.Second)})
-	assert.Equal(t, []string{""}, m.Tracks)
+	assert.Equal(t, []string{""}, m)
 
 	for _, locals := range [][]Local{with, with[1:]} {
 		c := &Candidate{Release: r, Full: r}

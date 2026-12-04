@@ -157,13 +157,13 @@ func (pl *planner) mapTo(r *mb.Release) []string {
 				strings.Join(names, " and "))
 		}
 	}
-	m := match.Map(r, Locals(pl.a))
-	for i, id := range m.Tracks {
+	ids := match.Map(r, Locals(pl.a))
+	for i, id := range ids {
 		if id == "" {
 			pl.fail("%s maps to no track on the release; fix the files by hand or tag with --local", pl.a.Files[i].Name)
 		}
 	}
-	return m.Tracks
+	return ids
 }
 
 func (pl *planner) released() {

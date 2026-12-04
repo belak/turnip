@@ -149,7 +149,6 @@ func TestDecodeRecordedRelease(t *testing.T) {
 	composer, composerSort := tracks[0].Track.Recording.Composers()
 	assert.Equal(t, "Comp One, Comp Two", composer)
 	assert.Equal(t, "One, Comp, Two, Comp", composerSort)
-	assert.Equal(t, []string{"1.1 rt-1", "1.2 rt-2", "2.1 rt-3"}, r.TrackList())
 }
 
 func TestSearchQuery(t *testing.T) {

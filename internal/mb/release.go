@@ -194,16 +194,6 @@ func (r *Release) TotalTracks() int {
 	return n
 }
 
-// TrackList is the release's track layout: each track's medium, position,
-// and release-track ID. A refresh that changes it needs a rematch.
-func (r *Release) TrackList() []string {
-	var out []string
-	for _, t := range r.Tracks() {
-		out = append(out, fmt.Sprintf("%d.%d %s", t.Disc, t.Track.Position, t.Track.ID))
-	}
-	return out
-}
-
 // LengthMS returns a track's length in milliseconds, from the track or its
 // recording, and false when MusicBrainz has none.
 func (t *Track) LengthMS() (int, bool) {

@@ -115,32 +115,17 @@ func (l Local) Number() (int, bool) {
 	return l.Hint.Number, l.Hint.HasNumber
 }
 
-// How a file was mapped.
-const (
-	ByReleaseTrack = "release-track ID"
-	ByRecording    = "recording ID"
-	ByPosition     = "disc, number, and duration"
-	ByHand         = "chosen in review"
-)
-
-// Mapping assigns files to release tracks.
-type Mapping struct {
-	// Tracks holds each file's release-track ID, or "" when unmapped.
-	Tracks []string
-	// By says how each file was mapped.
-	By []string
-}
-
-// Map maps files onto release tracks: by release-track ID, then by
+// Map maps files onto release tracks and returns each file's
+// release-track ID, or "" when unmapped: by release-track ID, then by
 // recording ID when exactly one free track has it, then by disc and
 // track number with durations within Tolerance. Each release track takes
-// at most one file. Files that match none are unmapped.
-func Map(r *mb.Release, locals []Local) Mapping {
-	m := Mapping{Tracks: make([]string, len(locals)), By: make([]string, len(locals))}
+// at most one file.
+func Map(r *mb.Release, locals []Local) []string {
+	ids := make([]string, len(locals))
 	refs := r.Tracks()
 	taken := map[string]bool{}
-	assign := func(i int, id, by string) {
-		m.Tracks[i], m.By[i] = id, by
+	assign := func(i int, id string) {
+		ids[i] = id
 		taken[id] = true
 	}
 
@@ -150,12 +135,12 @@ func Map(r *mb.Release, locals []Local) Mapping {
 			continue
 		}
 		if slices.ContainsFunc(refs, func(t mb.TrackRef) bool { return t.Track.ID == id }) {
-			assign(i, id, ByReleaseTrack)
+			assign(i, id)
 		}
 	}
 	for i, l := range locals {
 		rec := tagValue(l.Tags, "mb_trackid")
-		if m.Tracks[i] != "" || rec == "" {
+		if ids[i] != "" || rec == "" {
 			continue
 		}
 		var found []string
@@ -165,12 +150,12 @@ func Map(r *mb.Release, locals []Local) Mapping {
 			}
 		}
 		if len(found) == 1 {
-			assign(i, found[0], ByRecording)
+			assign(i, found[0])
 		}
 	}
 	for i, l := range locals {
 		n, ok := l.Number()
-		if m.Tracks[i] != "" || !ok {
+		if ids[i] != "" || !ok {
 			continue
 		}
 		for _, t := range refs {
@@ -178,12 +163,12 @@ func Map(r *mb.Release, locals []Local) Mapping {
 				continue
 			}
 			if ms, ok := t.Track.LengthMS(); ok && l.Length > 0 && within(l.Length, ms) {
-				assign(i, t.Track.ID, ByPosition)
+				assign(i, t.Track.ID)
 			}
 			break
 		}
 	}
-	return m
+	return ids
 }
 
 func within(d time.Duration, ms int) bool {
@@ -219,9 +204,6 @@ type Candidate struct {
 	// looked-up release with its tracks.
 	Release *mb.Release
 	Full    *mb.Release
-	// Source says how it was found: "release ID given", "release ID in
-	// tags", or "search".
-	Source string
 
 	CountDiff int
 	// Checked is set when the durations were compared: the full release
