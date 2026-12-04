@@ -9,7 +9,8 @@ import (
 // the step under way updates in place with the item it is on, then
 // becomes a ✓ line; elsewhere only the ✓ lines are printed. Verbose adds
 // a line for every item, as a log. A failed step ends as a ✗ line with
-// the item it stopped at. It is a retag.Progress.
+// the item it stopped at. A blank line sets the steps apart from the
+// prompt before them and the results after. It is a retag.Progress.
 type progress struct {
 	w       io.Writer
 	live    bool
@@ -19,6 +20,8 @@ type progress struct {
 	// unknown.
 	width int
 
+	// started is set once a step has been shown.
+	started       bool
 	open          bool
 	label, detail string
 	items, n      int
@@ -35,11 +38,18 @@ func (a *app) withProgress(apply func(p *progress) error) error {
 	p := a.newProgress()
 	err := apply(p)
 	p.end(err == nil)
+	if p.started {
+		fmt.Fprintln(p.w)
+	}
 	return err
 }
 
 func (p *progress) Step(label, detail string, items int) {
 	p.end(true)
+	if !p.started {
+		fmt.Fprintln(p.w)
+		p.started = true
+	}
 	p.open, p.label, p.detail, p.items, p.n, p.item = true, label, detail, items, 0, ""
 	p.draw()
 }

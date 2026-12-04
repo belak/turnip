@@ -16,7 +16,7 @@ func TestProgress(t *testing.T) {
 		p.Item("b.flac")
 		p.Step("move", "album", 0)
 		p.end(true)
-		assert.Equal(t, "✓ copy       2 files\n✓ move       album\n", b.String())
+		assert.Equal(t, "\n✓ copy       2 files\n✓ move       album\n", b.String())
 	})
 
 	t.Run("a failed step names the item it stopped at", func(t *testing.T) {
@@ -26,7 +26,21 @@ func TestProgress(t *testing.T) {
 		p.Item("01.flac")
 		p.Item("02.flac")
 		p.end(false)
-		assert.Equal(t, "✗ write      2/3  02.flac\n", b.String())
+		assert.Equal(t, "\n✗ write      2/3  02.flac\n", b.String())
+	})
+
+	t.Run("a blank line after the steps, none without them", func(t *testing.T) {
+		var b strings.Builder
+		a := &app{stderr: &b}
+		assert.NoError(t, a.withProgress(func(p *progress) error {
+			p.Step("move", "album", 0)
+			return nil
+		}))
+		assert.Equal(t, "\n✓ move       album\n\n", b.String())
+
+		b.Reset()
+		assert.NoError(t, a.withProgress(func(*progress) error { return nil }))
+		assert.Equal(t, "", b.String())
 	})
 
 	t.Run("the live line is cut to the terminal", func(t *testing.T) {
