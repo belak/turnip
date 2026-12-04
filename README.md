@@ -44,7 +44,9 @@ file or the new one.
   Each field is the file's own `[track]` value in `turnip.toml`, else the
   `[album]` value, else MusicBrainz's. Only `tags.fields` are written and
   every other tag is removed, except the ReplayGain tags and pictures,
-  which `tag` leaves alone. A released album always gets the
+  which `tag` leaves alone. Other spellings of a field, such as `ALBUM
+  ARTIST`, `YEAR`, or `TOTALDISCS`, are read when the main tag is missing
+  and replaced by it. A released album always gets the
   `MUSICBRAINZ_ALBUMID`, `_RELEASETRACKID`, and `_TRACKID` tags, which
   matching uses. `--keep genre,lyrics` seeds overrides from the current
   tags into a new `turnip.toml`. Once the file exists, `--release`,

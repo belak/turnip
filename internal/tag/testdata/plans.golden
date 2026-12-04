@@ -285,6 +285,42 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
 
+=== TestScreens/other_spellings_of_written_fields
+FEZ · Disasterpeace · local
+/music/Miles Davis/Kind of Blue/
+local album (from tags)
+
+ALBUM (every track)
+  ALBUMARTIST: + Disasterpeace (local)
+  DATE: + 2012 (local)
+  DISCTOTAL: + 1 (local)
+  TRACKTOTAL: + 1 (local)
+
+TRACKS
+  01 adventure.flac (0:00)
+
+REMOVED (every track)
+  ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)
+  YEAR: 2012 (same as DATE)
+  DISCC, TOTALDISCS: 1 (same as DISCTOTAL)
+
+turnip.toml will be created
+
+1 track · 4 album fields · 3 tags removed
+--- turnip.toml
+# turnip: this file holds every tag value; delete a line to clear that tag.
+mb_release = ""
+
+[album]
+album       = "FEZ"
+albumartist = "Disasterpeace"
+date        = "2012"
+
+[track."8ee051e10eb6d58bda912a6f238f355c"]   # 1. Adventure
+title  = "Adventure"
+disc   = 1
+number = 1
+
 === TestScreens/a_pregap_track_is_track_0
 Album · Artist · 2000 US · CAT-1
 /music/Miles Davis/Kind of Blue/

@@ -39,7 +39,9 @@ type Field struct {
 	Beets string
 	// Tags are the file tag names (TagLib property keys, per Picard's
 	// mapping) that hold this field. Values are read from the first one
-	// present. Image fields have none; they live in the picture blocks.
+	// present, and written only to the first; the rest are spellings
+	// other taggers use. Image fields have none; they live in the picture
+	// blocks.
 	Tags []string
 }
 
@@ -47,14 +49,14 @@ type Field struct {
 // mb_releasetrackid.
 var registry = []Field{
 	{Name: "album", Type: String, Editable: true, Required: true, Source: "MB", Beets: "album", Tags: []string{"ALBUM"}, Album: true},
-	{Name: "albumartist", Type: String, Editable: true, Required: true, Source: "MB", Beets: "albumartist", Tags: []string{"ALBUMARTIST"}, Album: true},
+	{Name: "albumartist", Type: String, Editable: true, Required: true, Source: "MB", Beets: "albumartist", Tags: []string{"ALBUMARTIST", "ALBUM ARTIST", "ALBUM_ARTIST"}, Album: true},
 	{Name: "albumartist_sort", Type: String, Editable: true, Source: "MB", Beets: "albumartist_sort", Tags: []string{"ALBUMARTISTSORT"}, Album: true},
 	{Name: "genre", Type: String, Editable: true, Source: "turnip.toml", Beets: "genre", Tags: []string{"GENRE"}, Album: true},
-	{Name: "date", Type: Date, Editable: true, Source: "MB release date", Beets: "date", Tags: []string{"DATE"}, Album: true},
+	{Name: "date", Type: Date, Editable: true, Source: "MB release date", Beets: "date", Tags: []string{"DATE", "YEAR"}, Album: true},
 	{Name: "year", Type: Int, Derived: true, Source: "derived from date", Beets: "year", Album: true},
 	{Name: "original_date", Type: Date, Editable: true, Source: "MB", Beets: "original_date", Tags: []string{"ORIGINALDATE"}, Album: true},
 	{Name: "compilation", Type: Bool, Editable: true, Source: "MB, or albumartist is Various Artists", Beets: "comp", Tags: []string{"COMPILATION"}, Album: true},
-	{Name: "discs", Type: Int, Derived: true, Source: "derived", Beets: "disctotal", Tags: []string{"DISCTOTAL", "TOTALDISCS"}, Album: true},
+	{Name: "discs", Type: Int, Derived: true, Source: "derived", Beets: "disctotal", Tags: []string{"DISCTOTAL", "TOTALDISCS", "DISCC"}, Album: true},
 	{Name: "mb_albumid", Type: MBID, Source: "MB", Beets: "mb_albumid", Tags: []string{"MUSICBRAINZ_ALBUMID"}, Album: true},
 	{Name: "mb_albumartistid", Type: MBIDList, Source: "MB", Beets: "mb_albumartistid", Tags: []string{"MUSICBRAINZ_ALBUMARTISTID"}, Album: true},
 	{Name: "mb_releasegroupid", Type: MBID, Source: "MB", Beets: "mb_releasegroupid", Tags: []string{"MUSICBRAINZ_RELEASEGROUPID"}, Album: true},
@@ -64,9 +66,9 @@ var registry = []Field{
 	{Name: "artist", Type: String, Editable: true, Source: "MB", Beets: "artist", Tags: []string{"ARTIST"}},
 	{Name: "composer", Type: String, Editable: true, Source: "MB", Beets: "composer", Tags: []string{"COMPOSER"}},
 	{Name: "composer_sort", Type: String, Editable: true, Source: "MB", Beets: "composer_sort", Tags: []string{"COMPOSERSORT"}},
-	{Name: "disc", Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER"}},
-	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER"}, Zero: true},
-	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS"}},
+	{Name: "disc", Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER", "DISC"}},
+	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER", "TRACK"}, Zero: true},
+	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS", "TRACKC"}},
 	{Name: "lyrics", Type: String, Editable: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
 	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}},
 	{Name: "mb_releasetrackid", Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}},

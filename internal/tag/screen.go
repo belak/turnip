@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/belak/turnip/internal/intent"
@@ -157,6 +158,12 @@ func (pl *planner) changes(i int) []review.Change {
 		c := review.Change{Tag: tag, Old: old[tag], New: want[tag]}
 		fd, known := meta.ForTag(tag)
 		switch {
+		case len(c.New) == 0 && known && len(want[fd.Tags[0]]) > 0 && tag != fd.Tags[0]:
+			// Another spelling of a field written under its main tag.
+			c.Reason = "replaced by " + fd.Tags[0]
+			if meta.Equal(c.Old, want[fd.Tags[0]]) {
+				c.Reason = "same as " + fd.Tags[0]
+			}
 		case len(c.New) == 0:
 			c.Reason = review.ReasonRemoved
 			if known && fd.Editable && pl.allowed[fd.Name] && len(pl.p.Effective[i][fd.Name]) == 0 {
@@ -172,6 +179,27 @@ func (pl *planner) changes(i int) []review.Change {
 		out = append(out, c)
 	}
 	slices.SortStableFunc(out, func(a, b review.Change) int { return cmp.Compare(tagRank(a.Tag), tagRank(b.Tag)) })
+	return mergeSpellings(out)
+}
+
+// mergeSpellings puts removed spellings of one field that hold the same
+// value on one line: "ALBUM ARTIST, ALBUM_ARTIST: … (same as ALBUMARTIST)".
+func mergeSpellings(changes []review.Change) []review.Change {
+	var out []review.Change
+	at := map[string]int{}
+	for _, c := range changes {
+		if !strings.HasPrefix(c.Reason, "same as ") && !strings.HasPrefix(c.Reason, "replaced by ") {
+			out = append(out, c)
+			continue
+		}
+		key := c.Reason + "\x00" + strings.Join(c.Old, "\x01")
+		if i, ok := at[key]; ok {
+			out[i].Tag += ", " + c.Tag
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, c)
+	}
 	return out
 }
 

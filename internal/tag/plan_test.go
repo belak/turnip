@@ -254,6 +254,22 @@ func TestScreens(t *testing.T) {
 		assert.Contains(t, p.Screen.Notes[0], "as edited")
 	})
 
+	t.Run("other spellings of written fields", func(t *testing.T) {
+		a := album(testkit.File("01 adventure.flac", "TITLE", "Adventure", "TRACKNUMBER", "1", "ALBUM", "FEZ",
+			"ALBUM ARTIST", "Disasterpeace", "ALBUM_ARTIST", "Disasterpeace", "YEAR", "2012",
+			"DISCNUMBER", "1", "DISCC", "1", "TOTALDISCS", "1"))
+		p := make_(t, input(t, a, nil, tag.Target{Local: true}, nil))
+		record(t.Name(), p)
+		assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
+		text := p.Edits[0].Change.Text
+		assert.Equal(t, []string{"Disasterpeace"}, text["ALBUMARTIST"], "read from ALBUM ARTIST")
+		assert.Equal(t, []string{"2012"}, text["DATE"], "read from YEAR")
+		out := screen(p)
+		assert.Contains(t, out, "ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)\n")
+		assert.Contains(t, out, "YEAR: 2012 (same as DATE)\n")
+		assert.Contains(t, out, "DISCC, TOTALDISCS: 1 (same as DISCTOTAL)\n")
+	})
+
 	t.Run("a pregap track is track 0", func(t *testing.T) {
 		a := album(
 			testkit.File("00 hidden.flac", "TITLE", "hidden", "TRACKNUMBER", "0"),
