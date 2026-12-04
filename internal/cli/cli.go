@@ -15,6 +15,7 @@ import (
 	"github.com/belak/x/versionx"
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
+	"golang.org/x/sys/unix"
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/mb"
@@ -113,9 +114,11 @@ func Main(ctx context.Context, args []string) int {
 	})
 }
 
+// isTerminal reports whether f is a terminal, not merely a character
+// device such as /dev/null.
 func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
+	return err == nil
 }
 
 // Run runs turnip with args (without the program name) and returns the
