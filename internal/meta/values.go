@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -246,4 +247,34 @@ func formatInt(n int) string {
 		return ""
 	}
 	return strconv.Itoa(n)
+}
+
+// Pos is a track's position for the change screen: "3", "2-3" on an
+// album with more than one disc, or "-" without a number.
+func (v Values) Pos() string {
+	switch {
+	case !v.Has("number"):
+		return "-"
+	case v.Int("discs") > 1:
+		return strconv.Itoa(v.Int("disc")) + "-" + strconv.Itoa(v.Int("number"))
+	default:
+		return strconv.Itoa(v.Int("number"))
+	}
+}
+
+// Order returns track indexes in change-screen order: by disc, then
+// number, then name. names aligns with values.
+func Order(values []Values, names []string) []int {
+	idx := make([]int, len(values))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(x, y int) int {
+		return cmp.Or(
+			cmp.Compare(values[x].Int("disc"), values[y].Int("disc")),
+			cmp.Compare(values[x].Int("number"), values[y].Int("number")),
+			cmp.Compare(names[x], names[y]),
+		)
+	})
+	return idx
 }

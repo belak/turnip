@@ -9,6 +9,7 @@ import (
 
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tags"
@@ -286,16 +287,13 @@ func screen(in Input, p *Plan, line string, embed []byte) {
 	if p.Remove != "" {
 		s.Notes = append(s.Notes, p.Remove+" will be removed")
 	}
-	for _, f := range a.Files {
-		t := review.Track{Pos: "-", From: f.Name, To: f.Name, Length: f.Audio.Length}
-		if f.Values.Has("number") {
-			t.Pos = fmt.Sprint(f.Values.Int("number"))
-		}
+	for _, i := range meta.Order(a.Values(), a.Names()) {
+		f := a.Files[i]
+		t := review.Track{Pos: f.Values.Pos(), From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if embed != nil {
 			t.Changes = pictureChange(f, embed)
 		}
 		s.Tracks = append(s.Tracks, t)
 	}
-	slices.SortStableFunc(s.Tracks, func(x, y review.Track) int { return cmp.Compare(x.From, y.From) })
 	p.Screen = s
 }

@@ -52,6 +52,24 @@ type File struct {
 // Path returns the full path of a file in the album.
 func (a *Album) Path(f File) string { return filepath.Join(a.Dir, f.Name) }
 
+// Names returns the files' names.
+func (a *Album) Names() []string {
+	out := make([]string, len(a.Files))
+	for i, f := range a.Files {
+		out[i] = f.Name
+	}
+	return out
+}
+
+// Values returns the files' values as their tags give them.
+func (a *Album) Values() []meta.Values {
+	out := make([]meta.Values, len(a.Files))
+	for i, f := range a.Files {
+		out[i] = f.Values
+	}
+	return out
+}
+
 // Options configures Read. The zero value runs flac from PATH.
 type Options struct {
 	// FLAC decodes files whose STREAMINFO has no MD5.

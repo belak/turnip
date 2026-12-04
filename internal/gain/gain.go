@@ -7,7 +7,6 @@
 package gain
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -117,7 +116,7 @@ func Make(in Input) *Plan {
 		key := Key(ids(a.Files), true)
 		m, ok := in.Measured[key]
 		if !ok || m.Album == nil {
-			p.Measure = []Job{{Key: key, Files: names(a.Files), Album: true}}
+			p.Measure = []Job{{Key: key, Files: a.Names(), Album: true}}
 		} else {
 			for i, f := range a.Files {
 				t := m.Tracks[f.AudioID]
@@ -158,14 +157,6 @@ func Make(in Input) *Plan {
 	p.Summary = summary(in, p)
 	screen(in, p, want)
 	return p
-}
-
-func names(files []inspect.File) []string {
-	out := make([]string, len(files))
-	for i, f := range files {
-		out[i] = f.Name
-	}
-	return out
 }
 
 func gainTags(all map[string][]string) map[string][]string {
@@ -211,18 +202,9 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 		v := a.Files[0].Values
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
-	order := make([]int, len(a.Files))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(x, y int) int {
-		vx, vy := a.Files[x].Values, a.Files[y].Values
-		return cmp.Or(cmp.Compare(vx.Int("disc"), vy.Int("disc")), cmp.Compare(vx.Int("number"), vy.Int("number")),
-			cmp.Compare(a.Files[x].Name, a.Files[y].Name))
-	})
-	for _, i := range order {
+	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		t := review.Track{Pos: pos(f.Values), From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{Pos: f.Values.Pos(), From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if len(p.Measure) == 0 {
 			old := gainTags(f.Tags)
 			keys := slices.Sorted(maps.Keys(old))
@@ -243,11 +225,4 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 		s.Tracks = append(s.Tracks, t)
 	}
 	p.Screen = s
-}
-
-func pos(v meta.Values) string {
-	if v.Has("number") {
-		return fmt.Sprint(v.Int("number"))
-	}
-	return "-"
 }

@@ -69,33 +69,7 @@ func (pl *planner) pos(i int) string {
 		}
 		return strconv.Itoa(ref.Track.Position)
 	}
-	v := pl.p.Effective[i]
-	switch {
-	case !v.Has("number"):
-		return "-"
-	case v.Int("discs") > 1:
-		return fmt.Sprintf("%d-%d", v.Int("disc"), v.Int("number"))
-	default:
-		return strconv.Itoa(v.Int("number"))
-	}
-}
-
-// order returns the files in screen order: by effective disc and number,
-// then name.
-func (pl *planner) order() []int {
-	idx := make([]int, len(pl.files))
-	for i := range idx {
-		idx[i] = i
-	}
-	eff := pl.p.Effective
-	slices.SortStableFunc(idx, func(x, y int) int {
-		return cmp.Or(
-			cmp.Compare(eff[x].Int("disc"), eff[y].Int("disc")),
-			cmp.Compare(eff[x].Int("number"), eff[y].Int("number")),
-			cmp.Compare(pl.files[x].Name, pl.files[y].Name),
-		)
-	})
-	return idx
+	return pl.p.Effective[i].Pos()
 }
 
 // from says how the target was chosen: the album's turnip.toml, when it
@@ -149,7 +123,7 @@ func (pl *planner) screen() {
 		s.Lines = append(s.Lines, "was      "+was)
 	}
 
-	for _, i := range pl.order() {
+	for _, i := range meta.Order(pl.p.Effective, pl.a.Names()) {
 		f := pl.a.Files[i]
 		t := review.Track{Pos: pl.pos(i), From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if r != nil && pl.mapping != nil {

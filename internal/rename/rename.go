@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/belak/turnip/internal/inspect"
@@ -367,25 +366,9 @@ func screen(in Input, p *Plan) {
 		v := in.Values[0]
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
-	order := make([]int, len(a.Files))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(x, y int) int {
-		vx, vy := in.Values[x], in.Values[y]
-		return cmp.Or(cmp.Compare(vx.Int("disc"), vy.Int("disc")), cmp.Compare(vx.Int("number"), vy.Int("number")),
-			cmp.Compare(p.Names[x], p.Names[y]))
-	})
-	for _, i := range order {
-		f, v := a.Files[i], in.Values[i]
-		pos := "-"
-		if v.Has("number") {
-			pos = strconv.Itoa(v.Int("number"))
-			if v.Int("discs") > 1 {
-				pos = strconv.Itoa(v.Int("disc")) + "-" + pos
-			}
-		}
-		t := review.Track{Pos: pos, From: f.Name, To: p.Names[i], Length: f.Audio.Length}
+	for _, i := range meta.Order(in.Values, p.Names) {
+		f := a.Files[i]
+		t := review.Track{Pos: in.Values[i].Pos(), From: f.Name, To: p.Names[i], Length: f.Audio.Length}
 		if slices.Contains(p.Unlink, f.Name) {
 			t.To = f.Name
 			s.Notes = append(s.Notes, f.Name+" is a second name for another file in the album; it is removed")
