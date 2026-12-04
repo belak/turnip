@@ -318,9 +318,9 @@ func screen(in Input, p *Plan) {
 // files describes the album directory's move: where it goes, the other
 // files that go with it, and the directories it may leave empty.
 func files(in Input, p *Plan) []string {
-	verb := "move"
+	verb, also := "move", "also moved: "
 	if in.Copy {
-		verb = "copy"
+		verb, also = "copy", "also copied: "
 	}
 	lines := []string{verb + " " + p.From + "/ → " + p.To + "/"}
 	var with []string
@@ -334,7 +334,7 @@ func files(in Input, p *Plan) []string {
 		}
 	}
 	if len(with) > 0 {
-		lines = append(lines, "with: "+strings.Join(with, ", "))
+		lines = append(lines, also+strings.Join(with, ", "))
 	}
 	for _, d := range p.Prune {
 		lines = append(lines, "remove "+d+"/ if it is left empty")

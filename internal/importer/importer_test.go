@@ -297,9 +297,9 @@ func TestScreen(t *testing.T) {
 	assert.Equal(t, []review.Section{
 		{Title: "FILES", Lines: []string{
 			"copy /rips/a/ → /music/A/B/",
+			"also copied: rip.log",
+			"not copied: list.m3u (excluded by [sidecars])",
 			"the rip is left as it is",
-			"with: rip.log",
-			"skip: list.m3u (excluded by [sidecars])",
 		}},
 		{Title: "ART", Lines: []string{"keep cover.jpg"}},
 	}, got.Sections)
