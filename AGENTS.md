@@ -1,9 +1,10 @@
 # Turnip agent notes
 
-Turnip is a Go replacement for beets. The code, its tests, and
-`README.md` define its behavior. A change in behavior updates the README
-in the same commit; when the right behavior is unclear, ask rather than
-invent it.
+Turnip is a Go replacement for beets. The code and its tests define its
+behavior. `README.md` is the user's introduction, not a full reference: a
+change to what a new user does or sees updates it in the same commit, and
+the details live in each command's `--help`. When the right behavior is
+unclear, ask rather than invent it.
 
 Background on the design, out of date in places (git-ignored, so use
 these paths from a worktree; they are not on every machine):
