@@ -478,3 +478,20 @@ func TestAlbumSettings(t *testing.T) {
 	assert.False(t, flagged(3*time.Second, "duration_tolerance = \"20s\"\n"))
 	assert.True(t, flagged(20*time.Second, "duration_tolerance = \"1s\"\n"))
 }
+
+// TestDiscNumberShown checks that DISCNUMBER is bookkeeping on a one-disc
+// album, counted but not listed, and shown on a multi-disc one.
+func TestDiscNumberShown(t *testing.T) {
+	one := make_(t, input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
+	assert.NotContains(t, screen(one), "DISCNUMBER")
+	assert.Contains(t, screenAll(one), "DISCNUMBER: + 1")
+	assert.Contains(t, screen(one), "ids", "it is still written")
+
+	r := kindOfBlue()
+	m := r.Media[0]
+	m.Position, m.Tracks = 2, []mb.Track{m.Tracks[0]}
+	m.Tracks[0].ID, m.Tracks[0].Position = "rt-1-4", 1
+	r.Media = append(r.Media, m)
+	two := make_(t, input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, r))
+	assert.Contains(t, screen(two), "DISCNUMBER: + 1")
+}

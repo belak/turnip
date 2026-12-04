@@ -9,7 +9,6 @@ ALBUM (every track)
   DATE: + 1997
   ORIGINALDATE: + 1959-08-17
   ARTIST: + Miles Davis
-  DISCNUMBER: + 1
 
 TRACKS
   01 so what.flac
@@ -25,7 +24,7 @@ DROPPED
 STEPS
   write    3 files: tags, ids
 
-3 tracks, 6 values changed, 1 value dropped, 1 tag removed
+3 tracks, 5 values changed, 1 value dropped, 1 tag removed
 
 === TestScreens/--keep_seeds_genre
 Kind of Blue | Miles Davis | 1997 US | CK 1
@@ -38,7 +37,6 @@ ALBUM (every track)
   DATE: + 1997
   ORIGINALDATE: + 1959-08-17
   ARTIST: + Miles Davis
-  DISCNUMBER: + 1
 
 TRACKS
   01 so what.flac
@@ -53,7 +51,7 @@ STEPS
   write    turnip.toml (new)
   write    3 files: tags, ids
 
-3 tracks, 6 values changed, 1 tag removed
+3 tracks, 5 values changed, 1 tag removed
 --- turnip.toml
 # turnip: set a field to override MusicBrainz, for the album under [album]
 # or for one track under its table; delete it to follow MusicBrainz again.
@@ -214,20 +212,17 @@ TRACKS
     DATE: + 1997
     ORIGINALDATE: + 1959-08-17
     ARTIST: + Miles Davis
-    DISCNUMBER: + 1
   02 freddie.flac
     ALBUM: Kind Of Blue -> Kind of Blue
     DATE: + 1997
     ORIGINALDATE: + 1959-08-17
     ARTIST: + Miles Davis
-    DISCNUMBER: + 1
   03 blue.flac
     ALBUM: Kind Of Blue -> Kind of Blue
     DATE: + 1997
     ORIGINALDATE: + 1959-08-17
     TITLE: Blue In Green -> Blue in Green
     ARTIST: + Miles Davis
-    DISCNUMBER: + 1
 
 DROPPED
   TITLE: on 1 track
@@ -239,7 +234,7 @@ DROPPED
 STEPS
   write    4 files: tags, ids
 
-4 tracks, 16 values changed, 3 values dropped, 1 tag removed
+4 tracks, 13 values changed, 3 values dropped, 1 tag removed
 
 === TestScreens/a_file_far_from_its_track's_duration_maps_by_number
 Kind of Blue | Miles Davis | 1997 US | CK 1
@@ -252,7 +247,6 @@ ALBUM (every track)
   DATE: + 1997
   ORIGINALDATE: + 1959-08-17
   ARTIST: + Miles Davis
-  DISCNUMBER: + 1
 
 TRACKS
   01 so what.flac
@@ -268,7 +262,7 @@ DROPPED
 STEPS
   write    3 files: tags, ids
 
-3 tracks, 6 values changed, 1 value dropped, 1 tag removed
+3 tracks, 5 values changed, 1 value dropped, 1 tag removed
 
 === TestScreens/other_spellings_of_written_fields
 FEZ | Disasterpeace | local
@@ -309,7 +303,6 @@ ALBUM (every track)
   DATE: + 2000
   ORIGINALDATE: + 1999
   ARTIST: + Artist
-  DISCNUMBER: + 1
 
 TRACKS
   00 hidden.flac
@@ -322,5 +315,5 @@ TRACKS
 STEPS
   write    3 files: tags, ids
 
-3 tracks, 9 values changed
+3 tracks, 8 values changed
 

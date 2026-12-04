@@ -156,7 +156,7 @@ func (pl *planner) changes(i int) []review.Change {
 	for _, tag := range slices.Sorted(maps.Keys(keys)) {
 		c := review.Change{Tag: tag, Old: old[tag], New: want[tag]}
 		fd, known := meta.ForTag(tag)
-		c.Detail = known && fd.Detail
+		c.Detail = known && (fd.Detail || (fd.Name == "disc" && pl.p.Effective[i].Int("discs") <= 1))
 		switch {
 		case len(c.New) == 0 && known && len(want[fd.Tags[0]]) > 0 && tag != fd.Tags[0]:
 			// Another spelling of a field written under its main tag.

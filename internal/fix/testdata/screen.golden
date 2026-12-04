@@ -8,7 +8,6 @@ ALBUM (every track)
   DATE: + 1959
   ORIGINALDATE: + 1999
   ARTIST: + Miles Davis
-  DISCNUMBER: + 1
 
 TRACKS
   01 x.flac -> 01. So What.flac
@@ -32,4 +31,4 @@ STEPS
   move     album to /tmp/music/Miles Davis/Kind of Blue (1959)/
            prune: /tmp/music/incoming/ (if empty)
 
-2 tracks, album moved, 2 renamed, 7 values changed, 1 tag removed
+2 tracks, album moved, 2 renamed, 6 values changed, 1 tag removed
