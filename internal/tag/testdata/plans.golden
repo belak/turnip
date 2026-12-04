@@ -2,7 +2,7 @@
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from tags, refreshed from MusicBrainz)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 ALBUM (every track)
   ALBUM: Kind Of Blue → Kind of Blue
@@ -43,7 +43,7 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from tags)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 ALBUM (every track)
   ALBUM: Kind Of Blue → Kind of Blue
@@ -83,7 +83,7 @@ genre = "Jazz"
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 TRACKS
   01 so what.flac (unchanged)
@@ -97,7 +97,7 @@ TRACKS
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 warning: title on 01 so what.flac = "So What" equals MusicBrainz; delete the line
 
@@ -112,7 +112,7 @@ TRACKS
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 TRACKS
   01 so what.flac (unchanged)
@@ -126,7 +126,7 @@ TRACKS
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 TRACKS
   01 so what.flac
@@ -140,7 +140,7 @@ TRACKS
 Kind of Blue (Legacy Edition) · Miles Davis · 1997 US · CK 2
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000002 (from turnip.toml; was 00000000-0000-4000-8000-000000000001)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 warning: title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line
 
@@ -200,7 +200,7 @@ DROPPED
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from --release)
-durations fit MusicBrainz (largest gap 0s); MusicBrainz has no length for 1 track
+durations fit MusicBrainz; MusicBrainz has no length for 1 track
 
 error: 02 freddie.flac and 03 blue.flac claim the same release track; remove the duplicate or fix its MUSICBRAINZ_RELEASETRACKID
 error: 04 bonus.flac maps to no track on the release; fix the files by hand or tag with --local
@@ -283,7 +283,7 @@ number = 1
 Album · Artist · 2000 US · CAT-1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from --release)
-durations fit MusicBrainz (largest gap 0s)
+durations fit MusicBrainz
 
 ALBUM (every track)
   ALBUM: + Album

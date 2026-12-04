@@ -1,7 +1,7 @@
 == changes
 Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
 rips/kind-of-blue/
-durations: 1 track off by more than 3s from MusicBrainz
+durations: 1 track off by more than 3s from MusicBrainz (largest gap 11s, 14s in total)
 
 ALBUM (every track)
   ALBUMARTIST: Miles Davis Sextet → Miles Davis
@@ -28,7 +28,7 @@ ReplayGain: measured for 5 tracks before writing
 == show all
 Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
 rips/kind-of-blue/
-durations: 1 track off by more than 3s from MusicBrainz
+durations: 1 track off by more than 3s from MusicBrainz (largest gap 11s, 14s in total)
 
 ALBUM (every track)
   ALBUMARTIST: Miles Davis Sextet → Miles Davis

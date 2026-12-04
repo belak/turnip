@@ -276,10 +276,11 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 }
 
 // fit is a line on how the tracks' durations fit their release tracks':
-// the largest gap, or how many are off by more than DurationGap, and how
-// many the release has no length for. It is empty without a release.
+// that they fit, or how many are off by more than DurationGap with the
+// largest and total gaps, and how many the release has no length for. It
+// is empty without a release.
 func fit(a *Album, o Options) string {
-	var largest time.Duration
+	var largest, total time.Duration
 	off, unknown, known := 0, 0, 0
 	for _, t := range a.Tracks {
 		if t.Want == 0 {
@@ -288,7 +289,7 @@ func fit(a *Album, o Options) string {
 		}
 		known++
 		gap := (t.Length - t.Want).Abs()
-		largest = max(largest, gap)
+		largest, total = max(largest, gap), total+gap
 		if gap > DurationGap {
 			off++
 		}
@@ -296,10 +297,10 @@ func fit(a *Album, o Options) string {
 	if known == 0 {
 		return ""
 	}
-	s := fmt.Sprintf("durations fit MusicBrainz (largest gap %ds)", int((largest+time.Second/2)/time.Second))
+	s := "durations fit MusicBrainz"
 	if off > 0 {
-		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds from MusicBrainz",
-			plural(off, "track", "tracks"), int(DurationGap/time.Second)))
+		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds from MusicBrainz (largest gap %s, %s in total)",
+			plural(off, "track", "tracks"), int(DurationGap/time.Second), gap(largest), gap(total)))
 	}
 	if unknown > 0 {
 		s += fmt.Sprintf("; MusicBrainz has no length for %s", plural(unknown, "track", "tracks"))
@@ -556,6 +557,15 @@ func display(vals []string, changed bool) string {
 		s += " …"
 	}
 	return s
+}
+
+// gap formats a difference in durations: seconds under a minute, else
+// as a duration.
+func gap(d time.Duration) string {
+	if d < time.Minute-time.Second/2 {
+		return fmt.Sprintf("%ds", int((d+time.Second/2)/time.Second))
+	}
+	return duration(d)
 }
 
 func duration(d time.Duration) string {

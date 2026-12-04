@@ -166,6 +166,10 @@ func (pl *planner) changes(i int) []review.Change {
 			if slices.Equal(c.Old, want[fd.Tags[0]]) {
 				c.Reason = "same as " + fd.Tags[0]
 			}
+		case len(c.New) == 0 && known && fd.Type == meta.Bool && !slices.ContainsFunc(c.Old, meta.ParseBool):
+			// A false flag, such as COMPILATION=0, means what no tag does.
+			c.Spelling = true
+			c.Reason = "same as unset"
 		case len(c.New) == 0:
 			c.Reason = review.ReasonRemoved
 			if known && fd.Editable && pl.allowed[fd.Name] && len(pl.p.Effective[i][fd.Name]) == 0 {

@@ -273,6 +273,17 @@ func TestScreens(t *testing.T) {
 		assert.Contains(t, all, "DISCC, TOTALDISCS: 1 (same as DISCTOTAL)\n")
 	})
 
+	t.Run("a false flag means no tag", func(t *testing.T) {
+		a := rip()
+		for i, f := range a.Files {
+			f.Tags["COMPILATION"] = []string{"0"}
+			a.Files[i].Values = meta.FromTags(f.Tags)
+		}
+		p := make_(t, input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
+		assert.NotContains(t, screen(p), "COMPILATION")
+		assert.Contains(t, screenAll(p), "COMPILATION: 0 (same as unset)\n")
+	})
+
 	t.Run("another spelling's value is the field's old value", func(t *testing.T) {
 		a := rip()
 		for i, f := range a.Files {
