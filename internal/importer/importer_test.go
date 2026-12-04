@@ -58,13 +58,13 @@ func TestStaging(t *testing.T) {
 func TestSelect(t *testing.T) {
 	a := testkit.Album("/rips/a", testkit.File("01.flac"), testkit.File("02.flac"))
 	a.Other = []string{"turnip.toml", "cover.png", "folder.jpg", "rip.log", "list.m3u", "scans/back.jpg", "scans/list.m3u8"}
-	copied, left := importer.Select(a, config.Default().Sidecars, nil)
+	copied, left := importer.Select(a, config.Default().Import, nil)
 	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml", "cover.png", "folder.jpg", "rip.log", "scans/back.jpg"}, copied)
 	assert.Equal(t, []string{"list.m3u", "scans/list.m3u8"}, left)
 
 	// turnip.toml travels whatever the filter says; the files art takes
 	// the cover from are neither copied nor left.
-	copied, left = importer.Select(a, config.Sidecars{}, []string{"cover.png", "folder.jpg"})
+	copied, left = importer.Select(a, config.Import{}, []string{"cover.png", "folder.jpg"})
 	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml"}, copied)
 	assert.Equal(t, []string{"rip.log", "list.m3u", "scans/back.jpg", "scans/list.m3u8"}, left)
 }
@@ -258,7 +258,7 @@ func TestPlanCopy(t *testing.T) {
 	stage := func(before *fix.Plan) (*inspect.Album, fix.Env) {
 		t.Helper()
 		staging := importer.Staging(root, src)
-		copied, _ := importer.Select(a, config.Default().Sidecars, before.Art.Uses)
+		copied, _ := importer.Select(a, config.Default().Import, before.Art.Uses)
 		assert.NoError(t, importer.Copier{}.Copy(ctx, a, copied, staging))
 		c, err := inspect.Read(ctx, staging, inspect.Options{})
 		assert.NoError(t, err)
@@ -311,7 +311,7 @@ func TestScreen(t *testing.T) {
 		{Title: "FILES", Lines: []string{
 			"copy to /music/A/B/",
 			"also copied:", "  rip.log",
-			"not copied (excluded by [sidecars]):", "  list.m3u",
+			"not copied (filtered by import.*_sidecars):", "  list.m3u",
 			"the rip is left as it is",
 		}},
 		{Title: "ART", Lines: []string{"keep cover.jpg"}},

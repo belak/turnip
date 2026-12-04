@@ -104,21 +104,23 @@ every duration.
   --refresh` redoes the cover. `fix` has no `--keep`: run `tag --keep`
   first. Adopting a library already under the root is a shell loop of
   `fix`.
-- `import [--release ID] [--local] [--keep FIELDS] [--move] [--root R]
-  [-n] SRC` plans `fix` on a rip outside the root, which it never changes,
-  and shows the screen. On approval it copies the rip into
-  `root/.turnip-staging/` through verified copies (filtered by
-  `[sidecars]`; `turnip.toml` always travels), plans again from the copy
-  (stopping, with nothing applied, if the rip changed since the review),
-  fixes the copy, and moves it to its template path. The cover is art's:
-  the rip's cover file is only a candidate, as with `art --refresh`, so
-  the largest of it, the named images, the embedded fronts, and the Cover
-  Art Archive's front is written as the target's `cover.jpg` or
-  `cover.png`, and the rip's cover files and that image are not copied.
-  `--move` then removes what was copied, and what art used. An album
-  already at its target is finished in place, so an interrupted import is
-  finished by running it again; there `--move` follows only once fix is
-  applied or up to date, and quitting or skipping leaves the rip.
+- `import [--release ID] [--local] [--keep FIELDS] [--move | --copy]
+  [--root R] [-n] SRC` plans `fix` on a rip outside the root, whose files
+  it never modifies, and shows the screen. On approval it copies the rip
+  into `root/.turnip-staging/` through verified copies (filtered by
+  `import.include_sidecars` and `import.exclude_sidecars`; `turnip.toml`
+  always travels), plans again from the copy (stopping, with nothing
+  applied, if the rip changed since the review), fixes the copy, and
+  moves it to its template path. The cover is art's: the rip's cover file
+  is only a candidate, as with `art --refresh`, so the largest of it, the
+  named images, the embedded fronts, and the Cover Art Archive's front is
+  written as the target's `cover.jpg` or `cover.png`, and the rip's cover
+  files and that image are not copied. With `--move`, or `import.move =
+  true` unless `--copy`, it then removes what was copied, and what art
+  used, from the rip. An album already at its target is finished in
+  place, so an interrupted import is finished by running it again; there
+  the removal follows only once fix is applied or up to date, and
+  quitting or skipping leaves the rip.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml
@@ -174,6 +176,10 @@ root = "~/music"          # where rename, fix, and import put albums
 [tags]
 fields = ["album", "albumartist", "title", "artist", "date"]  # the keep list
 featured_artists = "title"  # "Song (feat. B)" by "A"; default "artist": "A feat. B"
+
+[import]
+move = true               # remove what import copied from the rip; --copy keeps it
+exclude_sidecars = ["*.m3u", "*.m3u8", "*.cue"]  # non-audio files import leaves
 
 [helpers]
 flac = "flac"             # a name on PATH, or a path

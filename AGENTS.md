@@ -125,3 +125,5 @@ planning again changes nothing.
   limits without asking first, every session.
 - When `go.mod` or `go.sum` changes, run `nix build` and update
   `vendorHash` in `flake.nix`.
+- Config sections group related settings; do not add a section for a
+  single setting.

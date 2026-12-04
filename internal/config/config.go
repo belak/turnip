@@ -25,12 +25,12 @@ var defaultTOML []byte
 
 // Config is the decoded configuration.
 type Config struct {
-	Paths    Paths       `toml:"paths"`
-	Tags     Tags        `toml:"tags"`
-	Art      Art         `toml:"art"`
-	MB       MusicBrainz `toml:"musicbrainz"`
-	Helpers  Helpers     `toml:"helpers"`
-	Sidecars Sidecars    `toml:"sidecars"`
+	Paths   Paths       `toml:"paths"`
+	Tags    Tags        `toml:"tags"`
+	Art     Art         `toml:"art"`
+	MB      MusicBrainz `toml:"musicbrainz"`
+	Helpers Helpers     `toml:"helpers"`
+	Import  Import      `toml:"import"`
 }
 
 // Paths holds the library root, the path expressions, and their
@@ -91,11 +91,13 @@ type Helpers struct {
 	RSGain string `toml:"rsgain"`
 }
 
-// Sidecars selects the non-audio files import copies, by glob over paths
-// relative to the album directory.
-type Sidecars struct {
-	Include []string `toml:"include"`
-	Exclude []string `toml:"exclude"`
+// Import is how import treats a rip: whether it removes what it copied
+// (--move and --copy decide for one run), and which non-audio files it
+// copies, by glob over paths relative to the album directory.
+type Import struct {
+	Move            bool     `toml:"move"`
+	IncludeSidecars []string `toml:"include_sidecars"`
+	ExcludeSidecars []string `toml:"exclude_sidecars"`
 }
 
 // Default returns the built-in configuration.
@@ -261,8 +263,8 @@ func (c *Config) validate() error {
 		add("helpers.rsgain: must not be empty")
 	}
 
-	globs("sidecars.include", c.Sidecars.Include)
-	globs("sidecars.exclude", c.Sidecars.Exclude)
+	globs("import.include_sidecars", c.Import.IncludeSidecars)
+	globs("import.exclude_sidecars", c.Import.ExcludeSidecars)
 
 	return errors.Join(errs...)
 }

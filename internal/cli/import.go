@@ -16,7 +16,8 @@ import (
 
 type importOpts struct {
 	fixOpts
-	move bool
+	// move and copy override import.move; resolved, move is the choice.
+	move, copy bool
 }
 
 func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
@@ -25,20 +26,22 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	o.flags(flags)
 	o.keepFlag(flags)
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
-	flags.BoolVar(&o.move, 0, "move", "remove the source's copied files once the import is done")
+	flags.BoolVar(&o.move, 0, "move", "remove what was copied from the rip once the import is done (default import.move)")
+	flags.BoolVar(&o.copy, 0, "copy", "leave the rip as it is, whatever import.move says")
 	return &ff.Command{
 		Name:      "import",
-		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move] [--root R] [-n] SRC",
+		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move | --copy] [--root R] [-n] SRC",
 		ShortHelp: "copy an album into the root and fix the copy",
 		LongHelp: "Plans fix on SRC, which is only read, and shows the change screen.\n" +
 			"On approval SRC is copied through verified copies into a staging\n" +
-			"directory under the root ([sidecars] filters the non-audio files;\n" +
-			"turnip.toml always travels), planned again from the copy, fixed\n" +
-			"there, and moved to its template path. The cover is written from\n" +
-			"the largest image art finds, the rip's cover file included, as with\n" +
-			"art --refresh; the rip's cover files and that image are not\n" +
-			"copied. --move then removes what was copied, and what art used, from\n" +
-			"SRC. An album already at its target is finished in place.",
+			"directory under the root (import.include_sidecars and\n" +
+			"import.exclude_sidecars filter the non-audio files; turnip.toml always\n" +
+			"travels), planned again from the copy, fixed there, and moved to its\n" +
+			"template path. The cover is written from the largest image art finds,\n" +
+			"the rip's cover file included, as with art --refresh; the rip's cover\n" +
+			"files and that image are not copied. --move, or import.move unless\n" +
+			"--copy, then removes what was copied, and what art used, from SRC. An\n" +
+			"album already at its target is finished in place.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
@@ -54,10 +57,14 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if err != nil {
 		return err
 	}
+	if o.move && o.copy {
+		return usageErr(errors.New("--move and --copy are mutually exclusive"))
+	}
 	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
 	}
+	o.move = o.move || s.cfg.Import.Move && !o.copy
 	root, err := s.root(o.root)
 	if err != nil {
 		return err
@@ -87,7 +94,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	// What the copy takes and leaves follows the plan, since an edit can
 	// change art's choice; art's own files are in neither.
 	sel := func() (copied, left []string) {
-		return importer.Select(s.album, s.cfg.Sidecars, fp.plan.Art.Uses)
+		return importer.Select(s.album, s.cfg.Import, fp.plan.Art.Uses)
 	}
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) {
@@ -171,7 +178,7 @@ func (a *app) alreadyImported(ctx context.Context, s *session, target string, o 
 	if o.dryRun || !o.move {
 		return nil
 	}
-	copied, left := importer.Select(s.album, s.cfg.Sidecars, artUses)
+	copied, left := importer.Select(s.album, s.cfg.Import, artUses)
 	err := a.withProgress(func(p *progress) error {
 		return removeSource(p, s.album.Dir, append(copied, artUses...))
 	})

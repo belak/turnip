@@ -122,9 +122,12 @@ contact = "https://forgejo.elwert.cloud/belak/turnip"
 flac = "flac"
 rsgain = "rsgain"
 
+[import]
+# Remove what import copied from the rip once the album is in place;
+# --move and --copy decide for one run.
+move = false
 # Non-audio files import copies, by glob over paths relative to the album
 # directory. A pattern without a slash matches the file name. turnip.toml
 # and the cover file always travel.
-[sidecars]
-include = ["**"]
-exclude = ["*.m3u", "*.m3u8"]
+include_sidecars = ["**"]
+exclude_sidecars = ["*.m3u", "*.m3u8"]

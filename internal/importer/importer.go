@@ -55,7 +55,7 @@ func Under(root, path string) bool {
 // audio file, turnip.toml, and the sidecars the filter takes) and those it
 // leaves behind. The files art uses (art.Plan.Uses) are in neither: art
 // writes the target's cover itself.
-func Select(a *inspect.Album, s config.Sidecars, artUses []string) (copied, left []string) {
+func Select(a *inspect.Album, s config.Import, artUses []string) (copied, left []string) {
 	for _, f := range a.Files {
 		copied = append(copied, f.Name)
 	}
@@ -64,7 +64,7 @@ func Select(a *inspect.Album, s config.Sidecars, artUses []string) (copied, left
 		case slices.Contains(artUses, rel):
 		case rel == intent.FileName:
 			copied = append(copied, rel)
-		case glob.Any(s.Include, rel) && !glob.Any(s.Exclude, rel):
+		case glob.Any(s.IncludeSidecars, rel) && !glob.Any(s.ExcludeSidecars, rel):
 			copied = append(copied, rel)
 		default:
 			left = append(left, rel)
@@ -140,7 +140,7 @@ func Screen(s review.Album, src string, a *inspect.Album, copied, left []string,
 		lines = append(lines, review.List("also copied", with)...)
 	}
 	if len(left) > 0 {
-		lines = append(lines, review.List("not copied (excluded by [sidecars])", left)...)
+		lines = append(lines, review.List("not copied (filtered by import.*_sidecars)", left)...)
 	}
 	if move {
 		lines = append(lines, "then the copied files are deleted from the rip")

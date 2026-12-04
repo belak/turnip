@@ -33,7 +33,7 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "copy to "+target+"/\n")
 	assert.Contains(t, out, "also copied:\n    rip.log\n")
-	assert.Contains(t, out, "not copied (excluded by [sidecars]):\n    list.m3u\n")
+	assert.Contains(t, out, "not copied (filtered by import.*_sidecars):\n    list.m3u\n")
 	entries, err := os.ReadDir(e.root)
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(entries), "-n writes nothing under the root")
@@ -131,6 +131,26 @@ func TestImportChooseAgain(t *testing.T) {
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(target, "01. Other.flac"))["TITLE"])
 }
 
+// TestImportMoveConfig moves by import.move, which --copy overrides for
+// one run; --move with --copy is a usage error.
+func TestImportMoveConfig(t *testing.T) {
+	e, _, src, _ := importEnv(t)
+	e.writeConfig(t, "[import]\nmove = true\n")
+	code, _, stderr := e.cmd(t, "import", "--move", "--copy", "-n", src)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "--move and --copy are mutually exclusive")
+
+	code, out, stderr := e.cmd(t, "import", "--copy", "-n", src)
+	assert.Equal(t, exitPending, code, stderr)
+	assert.Contains(t, out, "the rip is left as it is")
+
+	code, _, stderr = e.answer(t, "a\n", "import", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, squash(stderr), "✓ remove 3 files from the rip\n")
+	_, err := os.Stat(filepath.Join(src, "01 song1.flac"))
+	assert.True(t, os.IsNotExist(err), "import.move removes the copied files")
+}
+
 // TestImportAlreadyImportedQuit quits fix's screen on an album already
 // imported: --move must leave the source alone.
 func TestImportAlreadyImportedQuit(t *testing.T) {
@@ -171,12 +191,12 @@ func TestImportCrashInStaging(t *testing.T) {
 	assert.True(t, os.IsNotExist(err))
 }
 
-// TestImportCover takes the cover from an image [sidecars] excludes: art
+// TestImportCover takes the cover from an image the sidecar filter excludes: art
 // owns it, so it becomes the target's cover.jpg, is not copied as a
 // sidecar, and --move removes it from the rip.
 func TestImportCover(t *testing.T) {
 	e, _, src, target := importEnv(t)
-	e.writeConfig(t, "[sidecars]\nexclude = [\"folder.jpg\"]\n")
+	e.writeConfig(t, "[import]\nexclude_sidecars = [\"folder.jpg\"]\n")
 	folder := fixture.JPEG(t, 300, 300)
 	fixture.WriteFile(t, filepath.Join(src, "folder.jpg"), folder)
 

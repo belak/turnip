@@ -35,7 +35,7 @@ func TestDefault(t *testing.T) {
 	}, cfg.Art)
 	assert.Equal(t, config.MusicBrainz{Contact: "https://forgejo.elwert.cloud/belak/turnip"}, cfg.MB)
 	assert.Equal(t, config.Helpers{FLAC: "flac", RSGain: "rsgain"}, cfg.Helpers)
-	assert.Equal(t, config.Sidecars{Include: []string{"**"}, Exclude: []string{"*.m3u", "*.m3u8"}}, cfg.Sidecars)
+	assert.Equal(t, config.Import{IncludeSidecars: []string{"**"}, ExcludeSidecars: []string{"*.m3u", "*.m3u8"}}, cfg.Import)
 }
 
 func TestParseEmptyIsDefault(t *testing.T) {
@@ -78,7 +78,7 @@ func TestParseErrors(t *testing.T) {
 		{"duplicate", "[tags]\nfields = [\"title\", \"album\", \"albumartist\", \"title\"]\n", "tags.fields: title is listed twice"},
 		{"featured artists", "[tags]\nfeatured_artists = \"album\"\n", `tags.featured_artists: must be "artist" or "title", not "album"`},
 		{"art quality", "[art]\njpeg_quality = 0\n", "art.jpeg_quality: must be between 1 and 100"},
-		{"bad glob", "[sidecars]\ninclude = [\"[\"]\n", "sidecars.include"},
+		{"bad glob", "[import]\ninclude_sidecars = [\"[\"]\n", "import.include_sidecars"},
 		{"empty helper", "[helpers]\nflac = \"\"\n", "helpers.flac: must not be empty"},
 	}
 	for _, c := range cases {
