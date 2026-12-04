@@ -49,15 +49,39 @@ type Album struct {
 	// progress display names them.
 	Steps []Step
 	// ListUnchanged also lists the album-wide tags that stay as they are
-	// ("ALBUM: = Title"), so an import shows what the album will hold.
+	// ("ALBUM: = Title"), and each track's title and, when it differs from
+	// the album artist, its artist, so an import shows what the album will
+	// hold.
 	ListUnchanged bool
 }
 
 // listed reports whether the default screen shows an album-wide change on
 // its own line: one that is shown, or with ListUnchanged a value that stays
-// and is not bookkeeping.
+// and is not bookkeeping, nor an artist that is the album artist.
 func (a *Album) listed(c Change) bool {
-	return c.shown() || (a.ListUnchanged && c.Same() && len(c.New) > 0 && !c.Detail && !c.Spelling)
+	return c.shown() || (a.ListUnchanged && c.Same() && len(c.New) > 0 && !c.Detail && !c.Spelling &&
+		!sameAsAlbumArtist(a.Tracks[0], c))
+}
+
+// trackListed reports whether, with ListUnchanged, a track's own line
+// lists a tag that stays: its title, and its artist when that differs
+// from the album artist.
+func (a *Album) trackListed(t Track, c Change) bool {
+	if !a.ListUnchanged || !c.Same() || len(c.New) == 0 {
+		return false
+	}
+	return c.Tag == "TITLE" || (c.Tag == "ARTIST" && !sameAsAlbumArtist(t, c))
+}
+
+// sameAsAlbumArtist reports whether c is the track's artist and equals
+// its album artist.
+func sameAsAlbumArtist(t Track, c Change) bool {
+	if c.Tag != "ARTIST" {
+		return false
+	}
+	return slices.ContainsFunc(t.Changes, func(o Change) bool {
+		return o.Tag == "ALBUMARTIST" && slices.Equal(o.New, c.New)
+	})
 }
 
 // Step is one thing applying a plan does: a one-word phase, such as
@@ -276,7 +300,7 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 		for _, c := range t.Changes {
 			// A one-track album has no album-wide lines, so its unchanged
 			// tags are listed here.
-			if !wide[c.key()] && (o.All || c.shown() || (len(a.Tracks) == 1 && a.listed(c))) {
+			if !wide[c.key()] && (o.All || c.shown() || a.trackListed(t, c) || (len(a.Tracks) == 1 && a.listed(c))) {
 				own = append(own, c)
 			}
 		}

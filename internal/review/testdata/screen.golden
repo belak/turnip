@@ -80,11 +80,15 @@ rip/
 
 ALBUM (every track)
   ALBUM: = Gone (override)
+  ALBUMARTIST: = Someone
   GENRE: = Jazz
 
 TRACKS
   01.flac
+    TITLE: = One
   02.flac
+    TITLE: = Two
+    ARTIST: = Guest
 
 2 tracks
 == multi-disc, no rename

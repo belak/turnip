@@ -98,15 +98,21 @@ func TestRenderGolden(t *testing.T) {
 			Tracks: []Track{
 				{From: "01.flac", To: "01.flac", Changes: []Change{
 					{Tag: "ALBUM", Old: vals("Gone"), New: vals("Gone"), Reason: ReasonOverride},
+					{Tag: "ALBUMARTIST", Old: vals("Someone"), New: vals("Someone"), Reason: ReasonMB},
 					{Tag: "GENRE", Old: vals("Jazz"), New: vals("Jazz"), Reason: ReasonMB},
 					{Tag: "MUSICBRAINZ_ALBUMID", Old: vals("x"), New: vals("x"), Reason: ReasonMB, Detail: true},
 					{Tag: "TITLE", Old: vals("One"), New: vals("One"), Reason: ReasonMB},
+					{Tag: "ARTIST", Old: vals("Someone"), New: vals("Someone"), Reason: ReasonMB},
+					{Tag: "TRACKNUMBER", Old: vals("1"), New: vals("1"), Reason: ReasonMB},
 				}},
 				{From: "02.flac", To: "02.flac", Changes: []Change{
 					{Tag: "ALBUM", Old: vals("Gone"), New: vals("Gone"), Reason: ReasonOverride},
+					{Tag: "ALBUMARTIST", Old: vals("Someone"), New: vals("Someone"), Reason: ReasonMB},
 					{Tag: "GENRE", Old: vals("Jazz"), New: vals("Jazz"), Reason: ReasonMB},
 					{Tag: "MUSICBRAINZ_ALBUMID", Old: vals("x"), New: vals("x"), Reason: ReasonMB, Detail: true},
 					{Tag: "TITLE", Old: vals("Two"), New: vals("Two"), Reason: ReasonMB},
+					{Tag: "ARTIST", Old: vals("Guest"), New: vals("Guest"), Reason: ReasonMB},
+					{Tag: "TRACKNUMBER", Old: vals("2"), New: vals("2"), Reason: ReasonMB},
 				}},
 			}}, Options{}},
 		{"multi-disc, no rename", &Album{Header: "Two | Band | 2014", From: "Band/Two (2014)", To: "Band/Two (2014)",

@@ -83,7 +83,8 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   you approved, then fixes it and moves it into place. `--move` removes
   the rip afterwards. Running it again finishes an interrupted import.
   Its change screen also lists the album-wide tags that stay as they are,
-  so the album's title and artist show even when nothing changes.
+  and each track's title and, when it differs from the album artist, its
+  artist, so nothing looks missing when nothing changes.
 - `fix DIR` runs `tag`, `art`, `gain`, and `rename` together, with one
   change screen and one write per file.
 - `tag DIR` makes the tags match the release, plus any overrides in
