@@ -58,7 +58,7 @@ func releaseTrack(r *mb.Release, id string) (mb.TrackRef, bool) {
 
 // from says how the target was chosen: the album's turnip.toml, when it
 // has one, names it.
-func (pl *planner) from() string {
+func (pl *planner) from() Source {
 	if pl.in.Disk != nil {
 		return FromIntent
 	}
@@ -73,15 +73,15 @@ func (pl *planner) refreshed() bool {
 		return true
 	}
 	id := pl.in.Release.ID
-	named := (pl.in.Disk != nil && pl.in.Disk.Release == id) || TagRelease(pl.a) == id
+	named := (pl.in.Disk != nil && pl.in.Disk.Release == id) || ReleaseInTags(pl.in.Album) == id
 	return pl.in.Fetched && named
 }
 
 func (pl *planner) screen() {
 	p := pl.p
-	s := review.Album{From: pl.a.Dir, To: pl.a.Dir, Errors: p.Errors, Warnings: pl.warnings}
+	s := review.Album{From: pl.in.Album.Dir, To: pl.in.Album.Dir, Errors: p.Errors, Warnings: pl.warnings}
 	r := pl.in.Release
-	line, source := "local album", "from "+pl.from()
+	line, source := "local album", "from "+string(pl.from())
 	if r != nil {
 		s.Header = Header(r)
 		line = "release " + r.ID
@@ -107,8 +107,8 @@ func (pl *planner) screen() {
 	}
 	s.Lines = append(s.Lines, line+" ("+source+")")
 
-	for _, i := range meta.Order(pl.p.Effective, pl.a.Names()) {
-		f := pl.a.Files[i]
+	for _, i := range meta.Order(pl.p.Effective, pl.in.Album.Names()) {
+		f := pl.in.Album.Files[i]
 		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if r != nil && pl.mapping != nil {
 			if ref, ok := releaseTrack(r, pl.mapping[i]); ok {
@@ -143,7 +143,7 @@ func (pl *planner) screen() {
 
 // changes lists every text tag of file i, old against new, with why.
 func (pl *planner) changes(i int) []review.Change {
-	f := pl.a.Files[i]
+	f := pl.in.Album.Files[i]
 	old := textTags(f.Tags)
 	want := pl.want[i]
 	keys := map[string]bool{}

@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/match"
 	"github.com/belak/turnip/internal/mb"
@@ -36,12 +35,6 @@ func Make(in Input) (*Plan, error) {
 	if err := CheckKeep(in.Keep, in.Fields); err != nil {
 		return nil, err
 	}
-	pl := &planner{in: in, a: in.Album, allowed: map[string]bool{}}
-	for _, name := range in.Fields {
-		pl.allowed[name] = true
-	}
-	pl.files = intent.Files(pl.a)
-	pl.cur = in.Cur
 	if err := Settled(in.Target, in.Keep, in.Cur); err != nil {
 		return nil, err
 	}
@@ -49,23 +42,32 @@ func Make(in Input) (*Plan, error) {
 		return nil, fmt.Errorf("release %s is needed to plan", in.Target.Release)
 	}
 
-	pl.p = &Plan{Dir: pl.a.Dir, Target: in.Target, Release: in.Release}
-	pl.track = make([]meta.Layer, len(pl.files))
-	pl.seeded = make([]bool, len(pl.files))
+	files := intent.Files(in.Album)
+	pl := &planner{
+		in:      in,
+		files:   files,
+		allowed: map[string]bool{},
+		p:       &Plan{Dir: in.Album.Dir, Target: in.Target, Release: in.Release},
+		album:   meta.Layer{},
+		track:   make([]meta.Layer, len(files)),
+		seeded:  make([]bool, len(files)),
+	}
+	for _, name := range in.Fields {
+		pl.allowed[name] = true
+	}
 	for i := range pl.files {
 		pl.track[i] = meta.Layer{}
-		if pl.cur != nil {
-			if l := pl.cur.Track(i); l != nil {
+		if pl.in.Cur != nil {
+			if l := pl.in.Cur.Track(i); l != nil {
 				pl.track[i] = l.Clone()
 			}
 		}
 	}
-	pl.album = meta.Layer{}
-	if pl.cur != nil {
-		if pl.cur.Album != nil {
-			pl.album = pl.cur.Album.Clone()
+	if pl.in.Cur != nil {
+		if pl.in.Cur.Album != nil {
+			pl.album = pl.in.Cur.Album.Clone()
 		}
-		pl.warnings = append(pl.warnings, pl.cur.Warnings...)
+		pl.warnings = append(pl.warnings, pl.in.Cur.Warnings...)
 	}
 
 	if in.Target.Local {
@@ -119,8 +121,6 @@ func Settled(t Target, keep []string, cur *intent.Intent) error {
 
 type planner struct {
 	in      Input
-	a       *inspect.Album
-	cur     *intent.Intent
 	files   []intent.File
 	allowed map[string]bool
 	p       *Plan
@@ -145,13 +145,13 @@ func (pl *planner) fail(format string, args ...any) {
 }
 
 // creating reports whether the plan creates turnip.toml.
-func (pl *planner) creating() bool { return pl.cur == nil }
+func (pl *planner) creating() bool { return pl.in.Cur == nil }
 
 // mapTo maps the files onto a release, failing for files that map to
 // nothing and for two files that claim one release track.
 func (pl *planner) mapTo(r *mb.Release) []string {
 	byTrack := map[string][]string{}
-	for _, f := range pl.a.Files {
+	for _, f := range pl.in.Album.Files {
 		if id := f.Values.Get("mb_releasetrackid"); id != "" {
 			byTrack[id] = append(byTrack[id], f.Name)
 		}
@@ -166,10 +166,10 @@ func (pl *planner) mapTo(r *mb.Release) []string {
 				strings.Join(names, " and "))
 		}
 	}
-	ids := match.Map(r, Locals(pl.a))
+	ids := match.Map(r, Locals(pl.in.Album))
 	for i, id := range ids {
 		if id == "" {
-			pl.fail("%s maps to no track on the release; fix the files by hand or tag with --local", pl.a.Files[i].Name)
+			pl.fail("%s maps to no track on the release; fix the files by hand or tag with --local", pl.in.Album.Files[i].Name)
 		}
 	}
 	return ids
@@ -200,8 +200,8 @@ func (pl *planner) released() {
 func (pl *planner) keep() {
 	for _, name := range pl.in.Keep {
 		f, _ := meta.Lookup(name)
-		vals := make([][]string, len(pl.a.Files))
-		for i, file := range pl.a.Files {
+		vals := make([][]string, len(pl.in.Album.Files))
+		for i, file := range pl.in.Album.Files {
 			vals[i] = file.Values[name]
 		}
 		shared := f.Album && !slices.ContainsFunc(vals, func(v []string) bool { return !meta.Equal(v, vals[0]) })
@@ -229,8 +229,8 @@ func (pl *planner) redundant() []string {
 			out = append(out, fmt.Sprintf("[album] %s = %s", name, show(v)))
 		}
 	}
-	for i, f := range pl.a.Files {
-		if e, ok := pl.cur.Entry(i); !ok || e.Files[0] != i {
+	for i, f := range pl.in.Album.Files {
+		if e, ok := pl.in.Cur.Entry(i); !ok || e.Files[0] != i {
 			continue // shared audio: described once, for its first file
 		}
 		for _, name := range pl.track[i].Names() {
@@ -244,11 +244,7 @@ func (pl *planner) redundant() []string {
 
 func (pl *planner) local() {
 	if pl.creating() {
-		values := make([]meta.Values, len(pl.files))
-		for i, f := range pl.a.Files {
-			values[i] = pl.editable(f.Values)
-		}
-		d := intent.Local(pl.files, values, make([]string, len(values)), pl.in.Fields)
+		d := intent.Local(pl.files, pl.localValues(), make([]string, len(pl.files)), pl.in.Fields)
 		pl.album = d.Album
 		for i := range pl.files {
 			pl.track[i] = meta.Layer{}
@@ -272,7 +268,7 @@ func (pl *planner) local() {
 // own tags, leaving out what [album] already gives it. turnip.toml is not
 // written; the file keeps its tags until the user adds a table.
 func (pl *planner) seed(i int) {
-	vals := pl.editable(pl.a.Files[i].Values)
+	vals := pl.editable(pl.in.Album.Files[i].Values)
 	for _, name := range slices.Sorted(maps.Keys(vals)) {
 		if v, ok := pl.album.Lookup(name); ok && meta.Equal(v, vals[name]) {
 			continue
@@ -347,7 +343,7 @@ func (pl *planner) finish() {
 	p.Effective = meta.Derive(eff, media)
 
 	pl.want = make([]map[string][]string, len(pl.files))
-	for i, f := range pl.a.Files {
+	for i, f := range pl.in.Album.Files {
 		unmapped := pl.mapping != nil && pl.mapping[i] == ""
 		for _, field := range meta.Fields() {
 			if field.Required && !unmapped && p.Effective[i].Get(field.Name) == "" {
@@ -382,15 +378,15 @@ func (pl *planner) finish() {
 			}
 		}
 		p.Intent = intent.Render(d)
-	case pl.in.Disk == nil || !bytes.Equal(pl.cur.Text, pl.in.Disk.Text):
-		p.Intent = pl.cur.Text
+	case pl.in.Disk == nil || !bytes.Equal(pl.in.Cur.Text, pl.in.Disk.Text):
+		p.Intent = pl.in.Cur.Text
 	}
 	p.Proposed = p.Intent
 	if p.Intent == nil {
-		p.Proposed = pl.cur.Text
+		p.Proposed = pl.in.Cur.Text
 	}
-	if pl.cur != nil {
-		p.Gain, p.Art = pl.cur.Gain, pl.cur.Art
+	if pl.in.Cur != nil {
+		p.Gain, p.Art = pl.in.Cur.Gain, pl.in.Cur.Art
 	}
 	pl.screen()
 }
@@ -399,7 +395,7 @@ func (pl *planner) finish() {
 // editable tags.
 func (pl *planner) localValues() []meta.Values {
 	out := make([]meta.Values, len(pl.files))
-	for i, f := range pl.a.Files {
+	for i, f := range pl.in.Album.Files {
 		out[i] = pl.editable(f.Values)
 	}
 	return out

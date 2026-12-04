@@ -68,7 +68,7 @@ func TestChoose(t *testing.T) {
 		cur  *intent.Intent
 		a    *inspect.Album
 		want tag.Target
-		from string
+		from tag.Source
 		ok   bool
 	}{
 		{"--local", tag.Request{Local: true}, released, a, tag.Target{Local: true}, tag.FromLocal, true},

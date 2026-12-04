@@ -43,7 +43,7 @@ func (s *session) albumRelease() string {
 	if s.cur != nil {
 		return s.cur.Release
 	}
-	return tag.TagRelease(s.album)
+	return tag.ReleaseInTags(s.album)
 }
 
 type artOpts struct {

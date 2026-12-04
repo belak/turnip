@@ -13,13 +13,16 @@ import (
 	"github.com/belak/turnip/internal/review"
 )
 
-// How a target was chosen.
+// Source is how a target was chosen, as the screen names it.
+type Source string
+
+// Sources.
 const (
-	FromFlag   = "--release"
-	FromLocal  = "--local"
-	FromIntent = "turnip.toml"
-	FromTags   = "tags"
-	FromPrompt = "chosen"
+	FromFlag   Source = "--release"
+	FromLocal  Source = "--local"
+	FromIntent Source = "turnip.toml"
+	FromTags   Source = "tags"
+	FromPrompt Source = "chosen"
 )
 
 // Target is what an album is tagged against: a release, or nothing for a
@@ -42,7 +45,7 @@ type Request struct {
 // turnip.toml, then a MUSICBRAINZ_ALBUMID every file agrees on. It also
 // returns how it was found, for the screen. It reports false when none
 // applies and the release has to be asked for.
-func Choose(req Request, cur *intent.Intent, a *inspect.Album) (t Target, from string, ok bool) {
+func Choose(req Request, cur *intent.Intent, a *inspect.Album) (t Target, from Source, ok bool) {
 	switch {
 	case req.Local:
 		return Target{Local: true}, FromLocal, true
@@ -53,14 +56,14 @@ func Choose(req Request, cur *intent.Intent, a *inspect.Album) (t Target, from s
 	case cur != nil:
 		return Target{Release: cur.Release}, FromIntent, true
 	}
-	if id := TagRelease(a); id != "" {
+	if id := ReleaseInTags(a); id != "" {
 		return Target{Release: id}, FromTags, true
 	}
 	return Target{}, "", false
 }
 
-// TagRelease returns the MUSICBRAINZ_ALBUMID every file agrees on, or "".
-func TagRelease(a *inspect.Album) string {
+// ReleaseInTags returns the MUSICBRAINZ_ALBUMID every file agrees on, or "".
+func ReleaseInTags(a *inspect.Album) string {
 	id := ""
 	for i, f := range a.Files {
 		v := f.Values.Get("mb_albumid")
@@ -84,7 +87,7 @@ type Input struct {
 	Target Target
 	// From says how the target was chosen. It is ignored, and
 	// turnip.toml is the source, when the album already has one.
-	From string
+	From Source
 	// Release is the target release, nil for a local album, and Fetched
 	// is set when it came from MusicBrainz rather than the cache.
 	Release *mb.Release
@@ -105,7 +108,7 @@ type Plan struct {
 	Target Target
 	// From says how the target was chosen. It is ignored, and
 	// turnip.toml is the source, when the album already has one.
-	From string
+	From Source
 	// Release is the target release, nil for a local album.
 	Release *mb.Release
 	// Intent is the turnip.toml to write: a new one, or the text the
