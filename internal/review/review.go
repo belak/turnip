@@ -48,6 +48,16 @@ type Album struct {
 	// Steps are what applying the plan does, in order, named as the
 	// progress display names them.
 	Steps []Step
+	// ListUnchanged also lists the album-wide tags that stay as they are
+	// ("ALBUM: = Title"), so an import shows what the album will hold.
+	ListUnchanged bool
+}
+
+// listed reports whether the default screen shows an album-wide change on
+// its own line: one that is shown, or with ListUnchanged a value that stays
+// and is not bookkeeping.
+func (a *Album) listed(c Change) bool {
+	return c.shown() || (a.ListUnchanged && c.Same() && len(c.New) > 0 && !c.Detail && !c.Spelling)
 }
 
 // Step is one thing applying a plan does: a one-word phase, such as
@@ -181,7 +191,7 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	wide := everyTrack(a)
 	var albumLines []Change
 	for _, c := range wide {
-		if o.All || c.shown() {
+		if o.All || a.listed(c) {
 			albumLines = append(albumLines, c)
 		}
 	}
@@ -261,7 +271,9 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 		}
 		var own []Change
 		for _, c := range t.Changes {
-			if !wide[c.key()] && (o.All || c.shown()) {
+			// A one-track album has no album-wide lines, so its unchanged
+			// tags are listed here.
+			if !wide[c.key()] && (o.All || c.shown() || (len(a.Tracks) == 1 && a.listed(c))) {
 				own = append(own, c)
 			}
 		}

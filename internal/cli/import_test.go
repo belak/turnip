@@ -32,6 +32,7 @@ func TestImport(t *testing.T) {
 	code, out, stderr := e.cmd(t, "import", "-n", src)
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "warning: skipped by import.*_sidecars: list.m3u\n")
+	assert.Contains(t, out, "ALBUM (every track)\n  ALBUM: = Album\n", "import lists the tags that stay")
 	assert.Contains(t, out, "STEPS\n  copy     2 tracks from the rip\n  copy     rip.log\n")
 	assert.Contains(t, out, "  move     album to "+target+"/\n")
 	entries, err := os.ReadDir(e.root)

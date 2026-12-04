@@ -74,6 +74,19 @@ OVERRIDES
   kept     composer = "Bill Evans" on 1
 
 2 tracks
+== list unchanged
+Gone | Someone | 2001
+rip/
+
+ALBUM (every track)
+  ALBUM: = Gone (override)
+  GENRE: = Jazz
+
+TRACKS
+  01.flac
+  02.flac
+
+2 tracks
 == multi-disc, no rename
 Two | Band | 2014
 Band/Two (2014)/

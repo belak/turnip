@@ -158,6 +158,7 @@ func copyGroups(a *inspect.Album, files []string) []copyGroup {
 // removed (--move) a cleanup step follows the move.
 func Screen(s review.Album, src string, a *inspect.Album, copied, left, removed []string) review.Album {
 	s.From = src
+	s.ListUnchanged = true
 	var copies []review.Step
 	for _, g := range copyGroups(a, copied) {
 		copies = append(copies, review.Step{Phase: "copy", Action: g.detail})
