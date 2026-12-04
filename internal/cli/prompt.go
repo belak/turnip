@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -17,14 +18,14 @@ type choice struct {
 // ask prints the choices as "[k] label" on stderr and reads one line from
 // stdin until it names a choice. It returns "" at end of input or when
 // cancelled.
-func (a *app) ask(choices []choice) string {
+func (a *app) ask(ctx context.Context, choices []choice) string {
 	var opts []string
 	for _, c := range choices {
 		opts = append(opts, fmt.Sprintf("[%s] %s", c.key, c.label))
 	}
 	for {
 		fmt.Fprintf(a.stderr, "%s: ", strings.Join(opts, "  "))
-		line, err := a.readLine()
+		line, err := a.stdin.readLine(ctx)
 		answer := strings.ToLower(strings.TrimSpace(line))
 		for _, c := range choices {
 			if answer != "" && (answer == c.key || answer == c.label) {
@@ -46,49 +47,63 @@ type lineResult struct {
 	err  error
 }
 
-// readLine reads one line from stdin, returning early with
-// context.Canceled when the command's context is cancelled (Ctrl-C at a
-// prompt). A goroutine reads one line per request, so nothing is read
-// from stdin between prompts, while an editor owns the terminal. It
-// lives until the process exits or stdin ends.
-func (a *app) readLine() (string, error) {
-	if a.eof {
+// lineReader reads stdin a line at a time for the prompts.
+type lineReader struct {
+	in    *bufio.Reader
+	lines chan lineResult
+	wants chan struct{}
+	// reading is set while a line has been asked for and not yet
+	// returned, as after a cancelled read; eof once stdin has ended.
+	reading bool
+	eof     bool
+}
+
+func newLineReader(in io.Reader) *lineReader {
+	return &lineReader{in: bufio.NewReader(in)}
+}
+
+// readLine reads one line, returning early with context.Canceled when
+// ctx is cancelled (Ctrl-C at a prompt). A goroutine reads one line per
+// request, so nothing is read from stdin between prompts, while an editor
+// owns the terminal. It lives until the process exits or stdin ends.
+func (r *lineReader) readLine(ctx context.Context) (string, error) {
+	if r.eof {
 		return "", io.EOF
 	}
-	if a.lines == nil {
-		a.lines = make(chan lineResult, 1)
-		a.wants = make(chan struct{})
+	if r.lines == nil {
+		r.lines = make(chan lineResult, 1)
+		r.wants = make(chan struct{})
 		go func() {
-			for range a.wants {
-				line, err := a.stdin.ReadString('\n')
-				a.lines <- lineResult{line, err}
+			for range r.wants {
+				line, err := r.in.ReadString('\n')
+				r.lines <- lineResult{line, err}
 				if err != nil {
 					return
 				}
 			}
 		}()
 	}
-	if !a.reading {
-		a.wants <- struct{}{}
-		a.reading = true
+	if !r.reading {
+		r.wants <- struct{}{}
+		r.reading = true
 	}
 	select {
-	case r := <-a.lines:
-		a.reading = false
-		if r.err != nil {
-			a.eof = true
+	case res := <-r.lines:
+		r.reading = false
+		if res.err != nil {
+			r.eof = true
 		}
-		return r.line, r.err
-	case <-a.ctx.Done():
-		return "", errors.Join(context.Canceled, a.ctx.Err())
+		return res.line, res.err
+	case <-ctx.Done():
+		return "", errors.Join(context.Canceled, ctx.Err())
 	}
 }
 
 // prompt asks for a line of free text on stderr. It returns false at end
 // of input or when cancelled.
-func (a *app) prompt(question string) (string, bool) {
+func (a *app) prompt(ctx context.Context, question string) (string, bool) {
 	fmt.Fprintf(a.stderr, "%s ", question)
-	line, err := a.readLine()
+	line, err := a.stdin.readLine(ctx)
 	line = strings.TrimSpace(line)
 	if err != nil && line == "" {
 		fmt.Fprintln(a.stderr)

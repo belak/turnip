@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -63,7 +62,7 @@ func (s *stage) review(t *testing.T, input string, tty, dryRun bool) (code int, 
 	t.Helper()
 	var out, errs bytes.Buffer
 	a := &app{
-		ctx: context.Background(), stdin: bufio.NewReader(strings.NewReader(input)),
+		stdin:  newLineReader(strings.NewReader(input)),
 		stdout: &out, stderr: &errs, tty: tty,
 	}
 	code = report(&errs, a.runReview(context.Background(), s.loop(), dryRun))

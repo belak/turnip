@@ -77,7 +77,7 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 			choices = append(choices, choice{"r", "release"})
 		}
 		choices = append(choices, choice{"q", "quit"}, choice{"v", "show all"})
-		switch a.ask(choices) {
+		switch a.ask(ctx, choices) {
 		case "r":
 			if err := l.choose(ctx); err != nil {
 				return err

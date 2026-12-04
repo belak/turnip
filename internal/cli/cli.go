@@ -3,7 +3,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -64,12 +63,7 @@ var (
 
 // app holds what every command shares.
 type app struct {
-	ctx        context.Context
-	stdin      *bufio.Reader
-	lines      chan lineResult
-	wants      chan struct{}
-	reading    bool
-	eof        bool
+	stdin      *lineReader
 	stdout     io.Writer
 	stderr     io.Writer
 	tty        bool
@@ -143,7 +137,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	}
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
-		ctx: ctx, stdin: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
+		stdin: newLineReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
 		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
 

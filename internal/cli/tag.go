@@ -284,7 +284,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 		if len(rs.cands) > 0 {
 			keys = fmt.Sprintf("[1-%d] pick  ", len(rs.cands)) + keys
 		}
-		answer, ok := a.prompt(keys)
+		answer, ok := a.prompt(ctx, keys)
 		if !ok {
 			return tag.Target{}, false
 		}
@@ -296,10 +296,10 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 		case "l":
 			return tag.Target{Local: true}, true
 		case "/":
-			if t, ok := a.prompt(fmt.Sprintf("album [%s]:", rs.title)); ok && t != "" {
+			if t, ok := a.prompt(ctx, fmt.Sprintf("album [%s]:", rs.title)); ok && t != "" {
 				rs.title = t
 			}
-			if t, ok := a.prompt(fmt.Sprintf("artist [%s]:", rs.artist)); ok && t != "" {
+			if t, ok := a.prompt(ctx, fmt.Sprintf("artist [%s]:", rs.artist)); ok && t != "" {
 				rs.artist = t
 			}
 			search()
