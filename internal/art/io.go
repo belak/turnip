@@ -170,7 +170,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 		return 0, fmt.Errorf("%s", strings.Join(p.Errors, "; "))
 	}
 	if p.Cover != nil {
-		e.Writer.Step("cover", p.Cover.Name, 0)
+		e.Writer.Step("write", p.Cover.Name, 0)
 	}
 	if err := WriteCover(p); err != nil {
 		return 0, err

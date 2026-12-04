@@ -127,6 +127,6 @@ planning again changes nothing.
   `vendorHash` in `flake.nix`.
 - Config sections group related settings; do not add a section for a
   single setting.
-- Output is ASCII: `->`, `...`, ` | `, `x` in sizes, `ok` and `!!` for
-  progress. Tag values and the code-point notes show their characters as
+- Output is ASCII: `->`, `...`, ` | `, `x` in sizes, `[  OK  ]` and
+  `[FAILED]` for progress. Tag values and the code-point notes show their characters as
   they are.

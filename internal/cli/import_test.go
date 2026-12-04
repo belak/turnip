@@ -43,7 +43,7 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, stderr, "  copy 1/3 01 song1.flac\n")
 	assert.Contains(t, stderr, "  write 2/2 02 song2.flac\n")
-	assert.Contains(t, squash(stderr), "ok copy 3 files\n")
+	assert.Contains(t, squash(stderr), "[ OK ] copy 3 files\n")
 	assert.NotContains(t, stderr, "\r")
 	assert.Contains(t, out, "imported to "+target+"/\n")
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
@@ -63,7 +63,7 @@ func TestImportMove(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, squash(stderr), "ok remove 3 files from the rip\n")
+	assert.Contains(t, squash(stderr), "[ OK ] clean up 3 files from the rip\n")
 	assert.Contains(t, out, "left in the rip, not imported: list.m3u\n")
 	entries, err := os.ReadDir(src)
 	assert.NoError(t, err)
@@ -116,7 +116,7 @@ func TestImportCrashAfterMove(t *testing.T) {
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
-	assert.Contains(t, squash(stderr), "ok remove 3 files from the rip\n")
+	assert.Contains(t, squash(stderr), "[ OK ] clean up 3 files from the rip\n")
 }
 
 // TestImportChooseAgain picks another release than the tags' from the
@@ -146,7 +146,7 @@ func TestImportMoveConfig(t *testing.T) {
 
 	code, _, stderr = e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, squash(stderr), "ok remove 3 files from the rip\n")
+	assert.Contains(t, squash(stderr), "[ OK ] clean up 3 files from the rip\n")
 	_, err := os.Stat(filepath.Join(src, "01 song1.flac"))
 	assert.True(t, os.IsNotExist(err), "import.move removes the copied files")
 }
@@ -163,7 +163,7 @@ func TestImportAlreadyImportedQuit(t *testing.T) {
 	code, out, stderr := e.answer(t, "q\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
-	assert.NotContains(t, stderr, "remove")
+	assert.NotContains(t, stderr, "clean up")
 	_, err := os.Stat(filepath.Join(src, "01 song1.flac"))
 	assert.NoError(t, err, "the source is still there")
 }

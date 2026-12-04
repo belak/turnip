@@ -73,9 +73,9 @@ func Merge(sets ...[]Edit) ([]Edit, error) {
 	return out, nil
 }
 
-// Progress hears what an apply does: each step as it starts, with a short
-// label, a detail such as "13 files", and how many items it has (0 for a
-// step without), then each item as it starts.
+// Progress hears what an apply does: each step as it starts, with a
+// lowercase verb for a label, a detail such as "13 files", and how many
+// items it has (0 for a step without), then each item as it starts.
 type Progress interface {
 	Step(label, detail string, items int)
 	Item(name string)

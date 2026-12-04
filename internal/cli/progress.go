@@ -5,11 +5,12 @@ import (
 	"io"
 )
 
-// progress shows an apply's steps on stderr, one line each. On a terminal
-// the step under way updates in place with the item it is on, then
-// becomes an ok line; elsewhere only the ok lines are printed. Verbose adds
-// a line for every item, as a log. A failed step ends as a !! line with
-// the item it stopped at. A blank line sets the steps apart from the
+// progress shows an apply's steps on stderr, one line each, under a
+// status column as systemd prints one: "[ .... ]" while a step runs,
+// "[  OK  ]" once it is done, "[FAILED]" with the item it stopped at. On
+// a terminal the running step updates in place with its item; elsewhere
+// only the finished lines are printed. Verbose adds a line for every
+// item, as a log. A blank line sets the steps apart from the
 // prompt before them and the results after. It is a retag.Progress.
 type progress struct {
 	w       io.Writer
@@ -33,7 +34,7 @@ func (a *app) newProgress() *progress {
 }
 
 // withProgress runs an apply with a progress display, ending its last
-// step with ok, or !! when it fails.
+// step OK, or FAILED when the apply fails.
 func (a *app) withProgress(apply func(p *progress) error) error {
 	p := a.newProgress()
 	err := apply(p)
@@ -72,7 +73,7 @@ func (p *progress) status() string {
 }
 
 func (p *progress) line(mark, s string) string {
-	return fmt.Sprintf("%s %-10s %s", mark, p.label, s)
+	return fmt.Sprintf("%s %-8s %s", mark, p.label, s)
 }
 
 // draw rewrites the live line.
@@ -80,23 +81,23 @@ func (p *progress) draw() {
 	if !p.live {
 		return
 	}
-	s := p.line("..", p.status())
+	s := p.line("[ .... ]", p.status())
 	if r := []rune(s); p.width > 0 && len(r) >= p.width {
 		s = string(r[:p.width-1])
 	}
 	fmt.Fprint(p.w, "\r\x1b[K"+s)
 }
 
-// end finishes the step under way, if any: ok with its detail, or !! with
-// the item it stopped at.
+// end finishes the step under way, if any: OK with its detail, or FAILED
+// with the item it stopped at.
 func (p *progress) end(ok bool) {
 	if !p.open {
 		return
 	}
 	p.open = false
-	mark, s := p.paint("32", "ok"), p.detail
+	mark, s := "[  "+p.paint("32", "OK")+"  ]", p.detail
 	if !ok {
-		mark, s = p.paint("31", "!!"), p.status()
+		mark, s = "["+p.paint("31", "FAILED")+"]", p.status()
 	}
 	if p.live {
 		fmt.Fprint(p.w, "\r\x1b[K")

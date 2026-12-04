@@ -42,7 +42,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 		}
 	}
 	if p.Art.Cover != nil {
-		e.Writer.Step("cover", p.Art.Cover.Name, 0)
+		e.Writer.Step("write", p.Art.Cover.Name, 0)
 	}
 	if err := art.WriteCover(p.Art); err != nil {
 		return 0, err
