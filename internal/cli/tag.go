@@ -157,7 +157,7 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 		return nil, false, usageErr(err)
 	}
 	tp := &tagPlanner{s: s, refresh: refresh}
-	tp.in = tag.Input{Album: s.album, Disk: s.disk, Text: s.disk, From: from, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
+	tp.in = tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, From: from, Fields: s.cfg.Tags.Fields, Keep: req.Keep}
 	if err := tp.make(ctx, target); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {
 			return nil, false, usageErr(err)
@@ -189,12 +189,12 @@ func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 // replan plans from text saved in the editor. Its mb_release picks the
 // target.
 func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
-	cur, err := intent.Parse(text, intentFiles(tp.s.album), tp.s.cfg.Tags.Fields)
+	cur, err := intent.Parse(text, intent.Files(tp.s.album), tp.s.cfg.Tags.Fields)
 	if err != nil {
 		return err
 	}
 	target, from, _ := tag.Choose(tag.Request{}, cur, tp.s.album)
-	tp.in.Text, tp.in.From, tp.in.Keep = text, from, nil
+	tp.in.Cur, tp.in.From, tp.in.Keep = cur, from, nil
 	if err := tp.make(ctx, target); err != nil {
 		if _, ok := errors.AsType[*intent.Error](err); ok {
 			return err

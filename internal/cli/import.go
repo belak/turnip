@@ -11,6 +11,7 @@ import (
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -140,9 +141,15 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 		return nil, err
 	}
 	tp := &tagPlanner{s: &s, in: fp.tp.in}
-	tp.in.Album, tp.in.Disk = s.album, s.disk
-	if fp.tp.in.Text == nil || string(fp.tp.in.Text) == string(fp.tp.in.Disk) {
-		tp.in.Text = s.disk
+	tp.in.Album, tp.in.Disk, tp.in.Cur = s.album, s.cur, s.cur
+	if src := fp.tp.in; src.Cur != src.Disk {
+		// Edited in the editor: plan from the same text, matched to the
+		// copy's files.
+		cur, err := intent.Parse(src.Cur.Text, intent.Files(s.album), s.cfg.Tags.Fields)
+		if err != nil {
+			return nil, failureErr(err)
+		}
+		tp.in.Cur = cur
 	}
 	if err := tp.make(ctx, fp.tp.plan.Target); err != nil {
 		return nil, failureErr(err)

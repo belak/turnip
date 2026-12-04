@@ -22,9 +22,9 @@ import (
 // release and map the files to its tracks.
 var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 
-// Make plans the tag stage. A turnip.toml that does not parse is an
-// *intent.Error, and so is a request turnip.toml already answers: another
-// release, --local, or --keep, which only seed a new file. Problems with
+// Make plans the tag stage. A request turnip.toml already answers
+// (another release, --local, or --keep, which only seed a new file) is a
+// *RequestError. Problems with
 // the album itself (a file that maps to no track, a required field with
 // no value) are in Plan.Errors, and the plan still has a screen and a
 // proposed turnip.toml to edit.
@@ -43,19 +43,10 @@ func Make(in Input) (*Plan, error) {
 			return nil, fmt.Errorf("--keep %s: not an editable field in tags.fields", name)
 		}
 	}
-	pl.files = make([]intent.File, len(pl.a.Files))
-	for i, f := range pl.a.Files {
-		pl.files[i] = intent.File{Name: f.Name, AudioID: f.AudioID}
-	}
-	if in.Text != nil {
-		cur, err := intent.Parse(in.Text, pl.files, in.Fields)
-		if err != nil {
-			return nil, err
-		}
-		pl.cur = cur
-		if err := Settled(in.Target, in.Keep, cur); err != nil {
-			return nil, err
-		}
+	pl.files = intent.Files(pl.a)
+	pl.cur = in.Cur
+	if err := Settled(in.Target, in.Keep, in.Cur); err != nil {
+		return nil, err
 	}
 	if !in.Target.Local && in.Release == nil {
 		return nil, fmt.Errorf("release %s is needed to plan", in.Target.Release)
@@ -382,12 +373,12 @@ func (pl *planner) finish() {
 			}
 		}
 		p.Intent = intent.Render(d)
-	case !bytes.Equal(pl.in.Text, pl.in.Disk):
-		p.Intent = pl.in.Text
+	case pl.in.Disk == nil || !bytes.Equal(pl.cur.Text, pl.in.Disk.Text):
+		p.Intent = pl.cur.Text
 	}
 	p.Proposed = p.Intent
 	if p.Intent == nil {
-		p.Proposed = pl.in.Text
+		p.Proposed = pl.cur.Text
 	}
 	if pl.cur != nil {
 		p.Gain, p.Art = pl.cur.Gain, pl.cur.Art

@@ -8,6 +8,7 @@ import (
 	"github.com/alecthomas/assert/v2"
 
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
@@ -34,12 +35,28 @@ func applied(a *inspect.Album, disk []byte, p *tag.Plan) (*inspect.Album, []byte
 	return testkit.ApplyEdits(a, p.Edits), disk
 }
 
+// parse parses turnip.toml text for a's files, nil for no text.
+func parse(t *testing.T, a *inspect.Album, text []byte, fields []string) *intent.Intent {
+	t.Helper()
+	if text == nil {
+		return nil
+	}
+	in, err := intent.Parse(text, intent.Files(a), fields)
+	assert.NoError(t, err)
+	return in
+}
+
 // assertIdempotent applies a plan and plans again with the same request:
 // the second plan must change nothing.
 func assertIdempotent(t *testing.T, in tag.Input, p *tag.Plan) {
 	t.Helper()
-	a, disk := applied(in.Album, in.Disk, p)
-	in.Album, in.Disk, in.Text = a, disk, disk
+	var disk []byte
+	if in.Disk != nil {
+		disk = in.Disk.Text
+	}
+	a, disk := applied(in.Album, disk, p)
+	in.Album, in.Disk = a, parse(t, a, disk, in.Fields)
+	in.Cur = in.Disk
 	in.Fetched, in.Refresh, in.Keep = false, false, nil
 	again, err := tag.Make(in)
 	assert.NoError(t, err)

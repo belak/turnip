@@ -62,9 +62,8 @@ func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
 	ctx := context.Background()
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)
-	disk, err := intent.Read(dir)
-	assert.NoError(t, err)
-	in := tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Release: release(),
+	cur := readIntent(t, a)
+	in := tag.Input{Album: a, Disk: cur, Cur: cur, Fields: meta.TagFields(), Release: release(),
 		Target: tag.Target{Release: releaseID}, From: tag.FromTags}
 	tp, err := tag.Make(in)
 	assert.NoError(t, err)
@@ -84,6 +83,20 @@ func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
 	assert.NoError(t, err)
 
 	return fix.Compose(tp, rename.Make(rin), gain.Make(gin), art.Make(ain)), gin
+}
+
+// readIntent reads and parses the album's turnip.toml, nil when it has
+// none.
+func readIntent(t *testing.T, a *inspect.Album) *intent.Intent {
+	t.Helper()
+	text, err := intent.Read(a.Dir)
+	assert.NoError(t, err)
+	if text == nil {
+		return nil
+	}
+	cur, err := intent.Parse(text, intent.Files(a), meta.TagFields())
+	assert.NoError(t, err)
+	return cur
 }
 
 func renderer(t *testing.T) *paths.Renderer {
@@ -153,10 +166,7 @@ func TestStandaloneLaw(t *testing.T) {
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)
-	disk, err := intent.Read(dir)
-	assert.NoError(t, err)
-	cur, err := intent.Parse(disk, fileRefs(a), meta.TagFields())
-	assert.NoError(t, err)
+	cur := readIntent(t, a)
 
 	rin := rename.Input{Album: a, Values: rename.FromTags(a), Root: w.root, Paths: renderer(t)}
 	rin.Facts, err = rename.Gather(rename.Needs(rin))
@@ -177,14 +187,6 @@ func TestStandaloneLaw(t *testing.T) {
 	artAlone := art.Make(ain)
 	assert.Equal(t, p.Art.Summary, artAlone.Summary)
 	assert.Equal(t, changes(p.Art.Edits), changes(artAlone.Edits))
-}
-
-func fileRefs(a *inspect.Album) []intent.File {
-	out := make([]intent.File, len(a.Files))
-	for i, f := range a.Files {
-		out[i] = intent.File{Name: f.Name, AudioID: f.AudioID}
-	}
-	return out
 }
 
 func changes(edits []retag.Edit) map[string]tags.Change {

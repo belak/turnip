@@ -1,7 +1,6 @@
 package tag_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -34,8 +33,10 @@ func rip() *inspect.Album {
 	)
 }
 
-func input(a *inspect.Album, disk []byte, target tag.Target, r *mb.Release) tag.Input {
-	return tag.Input{Album: a, Disk: disk, Text: disk, Fields: meta.TagFields(), Target: target, From: tag.FromTags, Release: r}
+func input(t *testing.T, a *inspect.Album, disk []byte, target tag.Target, r *mb.Release) tag.Input {
+	t.Helper()
+	cur := parse(t, a, disk, meta.TagFields())
+	return tag.Input{Album: a, Disk: cur, Cur: cur, Fields: meta.TagFields(), Target: target, From: tag.FromTags, Release: r}
 }
 
 func make_(t *testing.T, in tag.Input) *tag.Plan {
@@ -48,7 +49,7 @@ func make_(t *testing.T, in tag.Input) *tag.Plan {
 // tagged is the rip after its first tag.
 func tagged(t *testing.T) (*inspect.Album, []byte) {
 	t.Helper()
-	in := input(rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	return applied(in.Album, nil, make_(t, in))
 }
 
@@ -102,7 +103,7 @@ func TestScreens(t *testing.T) {
 	}
 
 	t.Run("first tag from the tags' release ID", func(t *testing.T) {
-		in := input(rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 		in.Fetched, in.Refresh = true, true
 		p := make_(t, in)
 		record(t.Name(), p)
@@ -118,7 +119,7 @@ func TestScreens(t *testing.T) {
 	})
 
 	t.Run("--keep seeds genre", func(t *testing.T) {
-		in := input(rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 		in.Keep = []string{"genre"}
 		p := make_(t, in)
 		record(t.Name(), p)
@@ -130,7 +131,7 @@ func TestScreens(t *testing.T) {
 	t.Run("a sparse hand-written turnip.toml", func(t *testing.T) {
 		a, _ := tagged(t)
 		disk := []byte("mb_release = \"" + testkit.MBID(1) + "\"\n\n# Evans wrote it.\n[track.\"" + a.Files[2].AudioID + "\"]\ncomposer = \"Bill Evans\"\n")
-		in := input(a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent, "the file is left alone")
@@ -142,7 +143,7 @@ func TestScreens(t *testing.T) {
 	t.Run("an override equal to MusicBrainz warns", func(t *testing.T) {
 		a, _ := tagged(t)
 		disk := []byte("mb_release = \"" + testkit.MBID(1) + "\"\n[track.\"" + a.Files[0].AudioID + "\"]\ntitle = \"So What\"\n")
-		p := make_(t, input(a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
+		p := make_(t, input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
 		record(t.Name(), p)
 		assert.False(t, p.Changes())
 		assert.Equal(t, []string{"title on 01 so what.flac = \"So What\" equals MusicBrainz; delete the line"}, p.Screen.Warnings)
@@ -150,7 +151,7 @@ func TestScreens(t *testing.T) {
 
 	t.Run("--refresh with a changed title", func(t *testing.T) {
 		a, disk := tagged(t)
-		in := input(a, disk, tag.Target{Release: testkit.MBID(1)}, setTitle(kindOfBlue(), 2, "Freddie Freeloader (take 2)"))
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, setTitle(kindOfBlue(), 2, "Freddie Freeloader (take 2)"))
 		in.Refresh, in.Fetched = true, true
 		p := make_(t, in)
 		record(t.Name(), p)
@@ -162,7 +163,7 @@ func TestScreens(t *testing.T) {
 	t.Run("a refresh leaves turnip.toml alone", func(t *testing.T) {
 		a, _ := tagged(t)
 		disk := []byte("# mine\nmb_release = \"" + testkit.MBID(1) + "\"   # the remaster\n")
-		in := input(a, disk, tag.Target{Release: testkit.MBID(1)}, setTitle(kindOfBlue(), 1, "So What?"))
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, setTitle(kindOfBlue(), 1, "So What?"))
 		in.Refresh = true
 		p := make_(t, in)
 		record(t.Name(), p)
@@ -172,7 +173,7 @@ func TestScreens(t *testing.T) {
 	})
 	t.Run("--refresh with nothing changed", func(t *testing.T) {
 		a, disk := tagged(t)
-		in := input(a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 		in.Refresh = true
 		p := make_(t, in)
 		assert.False(t, p.Changes())
@@ -185,8 +186,8 @@ func TestScreens(t *testing.T) {
 			"[track.\"" + a.Files[2].AudioID + "\"]\ncomposer = \"Bill Evans\"\n")
 		edited := []byte(strings.Replace(string(disk), testkit.MBID(1), testkit.MBID(2), 1))
 		next := release(2, "Kind of Blue (Legacy Edition)", "Miles Davis", "So What (Live)", "Freddie Freeloader", "Blue in Green")
-		in := input(a, disk, tag.Target{Release: testkit.MBID(2)}, next)
-		in.Text = edited
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(2)}, next)
+		in.Cur = parse(t, a, edited, in.Fields)
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
@@ -199,8 +200,8 @@ func TestScreens(t *testing.T) {
 			testkit.File("Into the AM.flac", "TITLE", "Into the AM", "ALBUM", "Into the AM", "ALBUMARTIST", "OVERWERK"),
 			testkit.File("Daybreak.flac", "TITLE", "Daybreak", "ALBUM", "Into the AM", "ALBUMARTIST", "OVERWERK"),
 		)
-		first := make_(t, input(album(two.Files[0]), nil, tag.Target{Local: true}, nil))
-		in := input(two, first.Intent, tag.Target{Local: true}, nil)
+		first := make_(t, input(t, album(two.Files[0]), nil, tag.Target{Local: true}, nil))
+		in := input(t, two, first.Intent, tag.Target{Local: true}, nil)
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent, "turnip.toml is left alone")
@@ -210,7 +211,7 @@ func TestScreens(t *testing.T) {
 	t.Run("a local value clears a tag", func(t *testing.T) {
 		a := album(testkit.File("a.flac", "TITLE", "A", "ALBUM", "X", "ALBUMARTIST", "Y", "GENRE", "Pop"))
 		disk := []byte("mb_release = \"\"\n[album]\nalbum = \"X\"\nalbumartist = \"Y\"\n[track.\"" + a.Files[0].AudioID + "\"]\ntitle = \"A\"\n")
-		in := input(a, disk, tag.Target{Local: true}, nil)
+		in := input(t, a, disk, tag.Target{Local: true}, nil)
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent)
@@ -223,7 +224,7 @@ func TestScreens(t *testing.T) {
 		a.Files[2].Tags["MUSICBRAINZ_RELEASETRACKID"] = []string{"rt-1-2"}
 		a.Files[2].Values = meta.FromTags(a.Files[2].Tags)
 		a.Files = append(a.Files, testkit.File("04 bonus.flac", "TITLE", "Bonus", "TRACKNUMBER", "9"))
-		in := input(a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in := input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 		in.From = tag.FromFlag
 		p := make_(t, in)
 		record(t.Name(), p)
@@ -236,7 +237,7 @@ func TestScreens(t *testing.T) {
 
 	t.Run("a local album without a title", func(t *testing.T) {
 		a := album(testkit.File("a.flac", "ALBUM", "X", "ALBUMARTIST", "Y"))
-		p := make_(t, input(a, nil, tag.Target{Local: true}, nil))
+		p := make_(t, input(t, a, nil, tag.Target{Local: true}, nil))
 		assert.Equal(t, []string{"a.flac has no title; set it in turnip.toml"}, p.Errors)
 	})
 
@@ -245,8 +246,8 @@ func TestScreens(t *testing.T) {
 		head := `[track."` + a.Files[0].AudioID + `"]   # 1. So What`
 		assert.Contains(t, string(disk), head)
 		edited := []byte(strings.Replace(string(disk), head, head+"\n# keep this\ncomposer = \"Gil Evans\"", 1))
-		in := input(a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
-		in.Text = edited
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in.Cur = parse(t, a, edited, in.Fields)
 		p := make_(t, in)
 		assert.Equal(t, string(edited), string(p.Intent))
 		assert.Equal(t, 1, len(p.Edits))
@@ -265,7 +266,7 @@ func TestKeepMultiLine(t *testing.T) {
 		a.Files[i].Tags["LYRICS"] = []string{"la la\nla " + n}
 		a.Files[i].Values = meta.FromTags(a.Files[i].Tags)
 	}
-	in := input(a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	in := input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	in.Keep = []string{"lyrics"}
 	p := make_(t, in)
 	assert.Contains(t, string(p.Intent), "lyrics = \"\"\"\nla la\nla 2\"\"\"")
@@ -275,16 +276,12 @@ func TestKeepMultiLine(t *testing.T) {
 
 func TestMakeErrors(t *testing.T) {
 	a := rip()
-	_, err := tag.Make(input(a, []byte("mb_release = 1\n"), tag.Target{Local: true}, nil))
-	var ie *intent.Error
-	assert.True(t, errors.As(err, &ie))
-
-	in := input(a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	in := input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	in.Keep = []string{"mb_trackid"}
-	_, err = tag.Make(in)
+	_, err := tag.Make(in)
 	assert.Error(t, err)
 
-	_, err = tag.Make(input(a, nil, tag.Target{Release: testkit.MBID(1)}, nil))
+	_, err = tag.Make(input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, nil))
 	assert.Error(t, err)
 }
 
@@ -298,11 +295,11 @@ func TestExistingIntentAnswers(t *testing.T) {
 		in   tag.Input
 		want string
 	}{
-		{"another release", input(a, disk, tag.Target{Release: testkit.MBID(2)}, kindOfBlue()), "set mb_release in it"},
-		{"local", input(a, disk, tag.Target{Local: true}, nil), "delete turnip.toml and run turnip tag --local"},
-		{"released", input(a, local, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()), "set mb_release in it"},
+		{"another release", input(t, a, disk, tag.Target{Release: testkit.MBID(2)}, kindOfBlue()), "set mb_release in it"},
+		{"local", input(t, a, disk, tag.Target{Local: true}, nil), "delete turnip.toml and run turnip tag --local"},
+		{"released", input(t, a, local, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()), "set mb_release in it"},
 	}
-	keep := input(a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	keep := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	keep.Keep = []string{"genre"}
 	cases = append(cases, struct {
 		name string
@@ -319,7 +316,7 @@ func TestExistingIntentAnswers(t *testing.T) {
 }
 
 func TestFieldsLimitWhatIsWritten(t *testing.T) {
-	in := input(rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	in.Fields = []string{"title", "album", "albumartist"}
 	p := make_(t, in)
 	assert.Equal(t, map[string][]string{

@@ -75,9 +75,10 @@ func TagRelease(a *inspect.Album) string {
 // Input is everything a tag plan depends on.
 type Input struct {
 	Album *inspect.Album
-	// Disk is turnip.toml as on disk, nil when there is none. Text is the
-	// text to plan from: Disk, or what the user saved in the editor.
-	Disk, Text []byte
+	// Disk is turnip.toml as on disk, nil when there is none. Cur is the
+	// turnip.toml to plan from: Disk, or what the user saved in the
+	// editor.
+	Disk, Cur *intent.Intent
 	// Fields is tags.fields.
 	Fields []string
 	Target Target

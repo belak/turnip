@@ -22,10 +22,9 @@ type session struct {
 	releases cache.Releases
 	mb       *mb.Client
 	album    *inspect.Album
-	// disk is the album's turnip.toml, nil when it has none, and cur it
-	// parsed, nil likewise.
-	disk []byte
-	cur  *intent.Intent
+	// cur is the album's turnip.toml, nil when it has none or it was not
+	// read.
+	cur *intent.Intent
 }
 
 // open loads the config and reads the album directory arg selects, with
@@ -56,8 +55,8 @@ func (a *app) openAlbum(ctx context.Context, arg string, withIntent bool) (*sess
 	return s, nil
 }
 
-// read reads the album directory and its turnip.toml, which it parses
-// only when withIntent is set.
+// read reads the album directory, and its turnip.toml when withIntent is
+// set.
 func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac})
 	if err != nil {
@@ -68,25 +67,19 @@ func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 	}
 	s.album = al
 	s.cur = nil
-	if s.disk, err = intent.Read(dir); err != nil {
+	if !withIntent {
+		return nil
+	}
+	text, err := intent.Read(dir)
+	if err != nil {
 		return failureErr(err)
 	}
-	if withIntent && s.disk != nil {
-		cur, err := intent.Parse(s.disk, intentFiles(al), s.cfg.Tags.Fields)
-		if err != nil {
+	if text != nil {
+		if s.cur, err = intent.Parse(text, intent.Files(al), s.cfg.Tags.Fields); err != nil {
 			return failureErr(fmt.Errorf("%s: %w", dir, err))
 		}
-		s.cur = cur
 	}
 	return nil
-}
-
-func intentFiles(a *inspect.Album) []intent.File {
-	out := make([]intent.File, len(a.Files))
-	for i, f := range a.Files {
-		out[i] = intent.File{Name: f.Name, AudioID: f.AudioID}
-	}
-	return out
 }
 
 // release gets a release for planning: from the cache, else from

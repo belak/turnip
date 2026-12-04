@@ -129,7 +129,8 @@ func (pl *planner) screen() {
 		s.Header = joinNonEmpty(" · ", v.Get("album"), v.Get("albumartist"), "local")
 		s.Lines = append(s.Lines, "local album  from "+pl.from())
 	}
-	if was, ok := intent.ReleaseOf(pl.in.Disk); ok && was != pl.in.Target.Release {
+	if d := pl.in.Disk; d != nil && d.Release != pl.in.Target.Release {
+		was := d.Release
 		if was == "" {
 			was = "local"
 		}

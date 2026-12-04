@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/meta"
 )
 
@@ -41,6 +42,9 @@ type Intent struct {
 	// Warnings are dead but harmless entries, to show above the change
 	// screen.
 	Warnings []string
+	// Text is the file as parsed, written back verbatim when the user
+	// edits it.
+	Text []byte
 }
 
 // Local reports whether the album has no release.
@@ -80,6 +84,15 @@ func (in *Intent) Track(i int) meta.Layer {
 type File struct {
 	Name    string
 	AudioID string
+}
+
+// Files returns an album's files as Parse matches entries to them.
+func Files(a *inspect.Album) []File {
+	out := make([]File, len(a.Files))
+	for i, f := range a.Files {
+		out[i] = File{Name: f.Name, AudioID: f.AudioID}
+	}
+	return out
 }
 
 // Error lists what is wrong with a turnip.toml, one problem per line.

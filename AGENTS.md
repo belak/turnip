@@ -3,8 +3,8 @@
 Turnip is a Go replacement for beets. Behavior is defined by the spec and
 nothing else:
 
-- Spec: `/Users/kaleb.elwert/Code/turnip/docs/handoff/turnip-v2-spec.md`
-  (git-ignored, so use the absolute path from a worktree)
+- Spec: `~/Code/turnip/docs/handoff/turnip-v2-spec.md` (git-ignored, so
+  use this path from a worktree; it is not synced to every machine)
 - Background: `docs/handoff/turnip-v2-council-memo.md`, and the older
   `~/Code/ai-research/composable-music-tools/turnip-redesign-handoff-spec.md`
   it replaces
