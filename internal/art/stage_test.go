@@ -82,7 +82,7 @@ func TestMake(t *testing.T) {
 		in.Album = applied(t, a, p)
 		again := art.Make(in)
 		assert.False(t, again.Changes())
-		assert.Equal(t, []string{"keep cover.jpg (1200×1200 JPEG)", "already embedded in every file"}, again.Lines)
+		assert.Equal(t, []string{"keep cover.jpg (1200x1200 JPEG)", "already embedded in every file"}, again.Lines)
 	})
 
 	t.Run("a small baseline cover is embedded as it is", func(t *testing.T) {
@@ -239,13 +239,13 @@ func TestImport(t *testing.T) {
 
 	p := art.Make(art.Input{Album: a, Policy: policy(), Import: true,
 		Covers: []art.Image{{Name: "cover.jpg", From: "cover.jpg", Data: big}}})
-	assert.Equal(t, "copy cover.jpg (1200×1200 JPEG)", p.Lines[0])
+	assert.Equal(t, "copy cover.jpg (1200x1200 JPEG)", p.Lines[0])
 	assert.Equal(t, []string{"cover.jpg"}, p.Uses)
 	assert.Equal(t, big, p.Cover.Data)
 
 	folder := art.Image{Name: "folder.jpg", From: "folder.jpg", Data: big}
 	onRip := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Named: []art.Image{folder}})
-	assert.Equal(t, "write cover.jpg from folder.jpg (1200×1200 JPEG)", onRip.Lines[0])
+	assert.Equal(t, "write cover.jpg from folder.jpg (1200x1200 JPEG)", onRip.Lines[0])
 	assert.Equal(t, []string{"folder.jpg"}, onRip.Uses)
 
 	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, RipChoice: onRip.Chosen})
@@ -259,7 +259,7 @@ func TestImport(t *testing.T) {
 	remote := &art.Image{From: "the Cover Art Archive", Data: big}
 	assert.True(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Import: true, Covers: []art.Image{small1}}))
 	upgraded := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Covers: []art.Image{small1}, Remote: remote})
-	assert.Equal(t, "write cover.jpg from the Cover Art Archive (1200×1200 JPEG), larger than the rip's cover.jpg (500×500 JPEG)",
+	assert.Equal(t, "write cover.jpg from the Cover Art Archive (1200x1200 JPEG), larger than the rip's cover.jpg (500x500 JPEG)",
 		upgraded.Lines[0])
 	assert.Equal(t, big, upgraded.Cover.Data)
 	assert.Equal(t, []string{"cover.jpg"}, upgraded.Uses)
@@ -267,6 +267,6 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, upgraded.Lines, upgradedCopy.Lines, "the copy, without the rip's cover, says the same")
 
 	embedded := art.Make(art.Input{Album: a, Policy: policy(), Import: true})
-	assert.Equal(t, "write cover.jpg from the front cover in 01.flac (500×500 JPEG)", embedded.Lines[0])
+	assert.Equal(t, "write cover.jpg from the front cover in 01.flac (500x500 JPEG)", embedded.Lines[0])
 	assert.Zero(t, embedded.Uses, "no file to leave out")
 }

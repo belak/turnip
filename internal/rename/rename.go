@@ -297,7 +297,7 @@ func screen(in Input, p *Plan) {
 	s := review.Album{From: p.From, To: p.To, Errors: p.Errors}
 	if len(in.Values) > 0 {
 		v := in.Values[0]
-		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
+		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " | ")
 	}
 	for _, i := range meta.Order(in.Values, p.Names) {
 		f := a.Files[i]

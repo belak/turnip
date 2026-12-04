@@ -27,12 +27,12 @@ func TestFix(t *testing.T) {
 	for _, want := range []string{
 		"move to " + target + "/",
 		"also moved:\n    rip.log",
-		"01 song1.flac → 01. So What.flac",
-		"TITLE: Song 1 → So What\n",
+		"01 song1.flac -> 01. So What.flac",
+		"TITLE: Song 1 -> So What\n",
 		"also removed: COMMENT",
 		"turnip.toml will be created",
-		"write cover.jpg from the Cover Art Archive (1200×1200 JPEG)",
-		"embed in 2 files as a 1024×1024 JPEG",
+		"write cover.jpg from the Cover Art Archive (1200x1200 JPEG)",
+		"embed in 2 files as a 1024x1024 JPEG",
 		"ReplayGain will be measured for 2 tracks (album gain)",
 	} {
 		assert.Contains(t, squash(out), squash(want))
@@ -40,9 +40,9 @@ func TestFix(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "fix", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	// On a terminal each step updates in place, then ends as a ✓ line.
-	assert.Contains(t, stderr, "\r\x1b[K… write      1/2  01 song1.flac")
-	for _, step := range []string{"✓ ReplayGain 2 tracks", "✓ cover cover.jpg", "✓ write 2 files", "✓ move album"} {
+	// On a terminal each step updates in place, then ends as a ok line.
+	assert.Contains(t, stderr, "\r\x1b[K.. write      1/2  01 song1.flac")
+	for _, step := range []string{"ok ReplayGain 2 tracks", "ok cover cover.jpg", "ok write 2 files", "ok move album"} {
 		assert.Contains(t, squash(stderr), step+"\n")
 	}
 	assert.Contains(t, out, "turnip.toml written, 2 files written")

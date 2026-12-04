@@ -16,7 +16,7 @@ func TestProgress(t *testing.T) {
 		p.Item("b.flac")
 		p.Step("move", "album", 0)
 		p.end(true)
-		assert.Equal(t, "\n✓ copy       2 files\n✓ move       album\n", b.String())
+		assert.Equal(t, "\nok copy       2 files\nok move       album\n", b.String())
 	})
 
 	t.Run("a failed step names the item it stopped at", func(t *testing.T) {
@@ -26,7 +26,7 @@ func TestProgress(t *testing.T) {
 		p.Item("01.flac")
 		p.Item("02.flac")
 		p.end(false)
-		assert.Equal(t, "\n✗ write      2/3  02.flac\n", b.String())
+		assert.Equal(t, "\n!! write      2/3  02.flac\n", b.String())
 	})
 
 	t.Run("a blank line after the steps, none without them", func(t *testing.T) {
@@ -36,7 +36,7 @@ func TestProgress(t *testing.T) {
 			p.Step("move", "album", 0)
 			return nil
 		}))
-		assert.Equal(t, "\n✓ move       album\n\n", b.String())
+		assert.Equal(t, "\nok move       album\n\n", b.String())
 
 		b.Reset()
 		assert.NoError(t, a.withProgress(func(*progress) error { return nil }))
@@ -49,6 +49,6 @@ func TestProgress(t *testing.T) {
 		p.Step("write", "1 file", 1)
 		p.Item("a very long file name.flac")
 		lines := strings.Split(b.String(), "\r\x1b[K")
-		assert.Equal(t, "… write      1/1  a", lines[len(lines)-1], "19 columns, one short of the width")
+		assert.Equal(t, ".. write      1/1  ", lines[len(lines)-1], "19 columns, one short of the width")
 	})
 }

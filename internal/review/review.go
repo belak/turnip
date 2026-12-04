@@ -256,7 +256,7 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 	for _, t := range a.Tracks {
 		line := "  " + t.From
 		if t.From != t.To {
-			line += " → " + t.To
+			line += " -> " + t.To
 		}
 		var own []Change
 		for _, c := range t.Changes {
@@ -441,7 +441,7 @@ func section(b *strings.Builder, indent string, changes []Change, o Options) {
 		default:
 			ow, nw := words(old), words(new)
 			om, nm, pairs := wordDiff(ow, nw)
-			v = colorWords(old, ow, om, o) + " → " + colorWords(new, nw, nm, o)
+			v = colorWords(old, ow, om, o) + " -> " + colorWords(new, nw, nm, o)
 			for _, p := range pairs {
 				if note := codePointNote(ow[p.old].text, nw[p.new].text); note != "" {
 					why = strings.TrimPrefix(why+"; "+note, "; ")
@@ -524,7 +524,7 @@ func summary(a *Album, every []Change) string {
 	if len(removed) > 0 {
 		parts = append(parts, plural(len(removed), "tag removed", "tags removed"))
 	}
-	return strings.Join(parts, " · ")
+	return strings.Join(parts, ", ")
 }
 
 // List is a section's labelled list, one item to a line under the label,
@@ -564,7 +564,7 @@ func display(vals []string, changed bool) string {
 		s, cut = string(r[:maxValue]), true
 	}
 	if cut {
-		s += " …"
+		s += " ..."
 	}
 	return s
 }

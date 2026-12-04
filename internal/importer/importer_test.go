@@ -161,7 +161,7 @@ func TestSame(t *testing.T) {
 	copied.Screen.From = "/music/.turnip-staging/src"
 	copied.Screen.Lines = []string{"release  x  from tags"}
 	copied.Edits[0].Size, copied.Edits[0].ModTime = 11, 2
-	copied.Screen.Sections = []review.Section{{Title: "FILES", Lines: []string{"move /music/.turnip-staging/src/ → /music/A/"}}}
+	copied.Screen.Sections = []review.Section{{Title: "FILES", Lines: []string{"move /music/.turnip-staging/src/ -> /music/A/"}}}
 	assert.True(t, importer.Same(samePlan(), copied), "the directory, FILES, release line, and stat do not count")
 
 	for name, change := range map[string]func(p *fix.Plan){
@@ -276,7 +276,7 @@ func TestPlanCopy(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, c, got.Album)
 		assert.Equal(t, c.Dir, after.Rename.From)
-		assert.Equal(t, "write cover.jpg from folder.jpg (300×300 JPEG)", after.Art.Lines[0])
+		assert.Equal(t, "write cover.jpg from folder.jpg (300x300 JPEG)", after.Art.Lines[0])
 		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
 	})
 
@@ -302,7 +302,7 @@ func TestPlanCopy(t *testing.T) {
 func TestScreen(t *testing.T) {
 	a := testkit.Album("/rips/a", testkit.File("01.flac"))
 	planned := review.Album{From: "/music/.turnip-staging/a-1", To: "/music/A/B", Sections: []review.Section{
-		{Title: "FILES", Lines: []string{"move /music/.turnip-staging/a-1/ → /music/A/B/"}},
+		{Title: "FILES", Lines: []string{"move /music/.turnip-staging/a-1/ -> /music/A/B/"}},
 		{Title: "ART", Lines: []string{"keep cover.jpg"}},
 	}}
 	got := importer.Screen(planned, "/rips/a", a, []string{"01.flac", "rip.log"}, []string{"list.m3u"}, false)
@@ -316,7 +316,7 @@ func TestScreen(t *testing.T) {
 		}},
 		{Title: "ART", Lines: []string{"keep cover.jpg"}},
 	}, got.Sections)
-	assert.Equal(t, "move /music/.turnip-staging/a-1/ → /music/A/B/", planned.Sections[0].Lines[0], "the plan's screen is left alone")
+	assert.Equal(t, "move /music/.turnip-staging/a-1/ -> /music/A/B/", planned.Sections[0].Lines[0], "the plan's screen is left alone")
 
 	got = importer.Screen(planned, "/rips/a", a, []string{"01.flac"}, nil, true)
 	assert.Equal(t, []string{"copy to /music/A/B/", "then the copied files are deleted from the rip"}, got.Sections[0].Lines)

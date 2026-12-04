@@ -159,7 +159,7 @@ func (h Helper) Verify(ctx context.Context, path, want string) error {
 func trim(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) > maxStderr {
-		s = s[:maxStderr] + "…"
+		s = s[:maxStderr] + "..."
 	}
 	return s
 }

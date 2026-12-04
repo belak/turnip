@@ -1,20 +1,20 @@
-Kind of Blue · Miles Davis · 1959 US · CAT-1
+Kind of Blue | Miles Davis | 1959 US | CAT-1
 /tmp/music/incoming/kob/
 release 00000000-0000-4000-8000-000000000001 (from tags)
 durations fit MusicBrainz
 
 ALBUM (every track)
-  ALBUM: kind of blue → Kind of Blue
+  ALBUM: kind of blue -> Kind of Blue
   DATE: + 1959
   ORIGINALDATE: + 1999
   ARTIST: + Miles Davis
   DISCNUMBER: + 1
 
 TRACKS
-  01 x.flac → 01. So What.flac
-    TITLE: track 1 → So What
-  02 x.flac → 02. Blue in Green.flac
-    TITLE: track 2 → Blue in Green
+  01 x.flac -> 01. So What.flac
+    TITLE: track 1 -> So What
+  02 x.flac -> 02. Blue in Green.flac
+    TITLE: track 2 -> Blue in Green
 
 DROPPED
   also removed: COMMENT
@@ -24,11 +24,11 @@ FILES
   remove /tmp/music/incoming/ if it is left empty
 
 ART
-  write cover.jpg from the front cover in 01 x.flac (200×200 JPEG)
+  write cover.jpg from the front cover in 01 x.flac (200x200 JPEG)
   already embedded in every file
 
 also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
 turnip.toml will be created
 ReplayGain will be measured for 2 tracks (album gain)
 
-2 tracks · album moved · 2 renamed · 7 values changed · 1 tag removed
+2 tracks, album moved, 2 renamed, 7 values changed, 1 tag removed

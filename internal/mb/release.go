@@ -276,7 +276,7 @@ func (rec *Recording) Composers() (names, sorts string) {
 	return strings.Join(ns, ", "), strings.Join(ss, ", ")
 }
 
-// Formats summarizes the media, such as "2×CD" or "CD + DVD".
+// Formats summarizes the media, such as "2xCD" or "CD + DVD".
 func (r *Release) Formats() string {
 	var parts []string
 	counts := map[string]int{}
@@ -292,7 +292,7 @@ func (r *Release) Formats() string {
 	}
 	for i, f := range parts {
 		if counts[f] > 1 {
-			parts[i] = fmt.Sprintf("%d×%s", counts[f], f)
+			parts[i] = fmt.Sprintf("%dx%s", counts[f], f)
 		}
 	}
 	return strings.Join(parts, " + ")

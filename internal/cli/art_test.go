@@ -22,7 +22,7 @@ func TestArt(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "art", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "write cover.jpg from the Cover Art Archive (1200×1200 JPEG)")
+	assert.Contains(t, out, "write cover.jpg from the Cover Art Archive (1200x1200 JPEG)")
 	_, err := os.Stat(filepath.Join(dir, "cover.jpg"))
 	assert.True(t, os.IsNotExist(err))
 

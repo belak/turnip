@@ -18,16 +18,16 @@ import (
 // country, and labels.
 func Header(r *mb.Release) string {
 	artist, _, _ := mb.Flatten(r.ArtistCredit)
-	s := r.Title + " · " + artist
+	s := r.Title + " | " + artist
 	when := r.Date
 	if len(when) > 4 {
 		when = when[:4]
 	}
 	if w := joinNonEmpty(" ", when, r.Country); w != "" {
-		s += " · " + w
+		s += " | " + w
 	}
 	if l := r.Labels(); l != "" {
-		s += " · " + l
+		s += " | " + l
 	}
 	return s
 }
@@ -96,7 +96,7 @@ func (pl *planner) screen() {
 		if len(p.Effective) > 0 {
 			v = p.Effective[0]
 		}
-		s.Header = joinNonEmpty(" · ", v.Get("album"), v.Get("albumartist"), "local")
+		s.Header = joinNonEmpty(" | ", v.Get("album"), v.Get("albumartist"), "local")
 	}
 	if d := pl.in.Disk; d != nil && d.Release != pl.in.Target.Release {
 		was := d.Release
@@ -194,7 +194,7 @@ func (pl *planner) changes(i int) []review.Change {
 
 // foldSpellings gives a field whose main tag had no value the value of
 // the other spelling it replaces, so the screen shows "DATE: 1959 (YEAR)
-// → 1997" as one change.
+// -> 1997" as one change.
 func foldSpellings(changes []review.Change) []review.Change {
 	for _, c := range changes {
 		if !c.Spelling {
@@ -221,8 +221,8 @@ func compareBool(a, b bool) int {
 }
 
 // mergeSpellings puts removed spellings of one field that hold the same
-// value on one line: "ALBUM ARTIST, ALBUM_ARTIST: … (same as ALBUMARTIST)",
-// or "LYRICS, UNSYNCEDLYRICS: …" when nothing replaces them.
+// value on one line: "ALBUM ARTIST, ALBUM_ARTIST: ... (same as ALBUMARTIST)",
+// or "LYRICS, UNSYNCEDLYRICS: ..." when nothing replaces them.
 func mergeSpellings(changes []review.Change) []review.Change {
 	var out []review.Change
 	at := map[string]int{}

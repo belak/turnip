@@ -33,7 +33,7 @@ directory and renamed over the original, so a crash leaves either the old
 file or the new one. While a change is applied, stderr shows a line for
 each step (copy, ReplayGain, cover, write, move, and remove for
 `--move`): on a terminal the step under way updates in place with the
-file it is on, then ends as a ✓ line, or ✗ where it failed. `-v`
+file it is on, then ends as an `ok` line, or `!!` where it failed. `-v`
 (`--verbose`) also prints every file copied or written on a line of its
 own, as a log.
 
@@ -44,7 +44,7 @@ rename (`(unchanged)` when others change), and in DROPPED the values
 nothing replaces and the other tags removed. Bookkeeping (MusicBrainz
 IDs, sort names, totals) is counted in one line. Another spelling of a
 field written under its main tag is left out, or shown as the field's old
-value (`DATE: 1959 (YEAR) → 1997`), and so is a false flag such as
+value (`DATE: 1959 (YEAR) -> 1997`), and so is a false flag such as
 `COMPILATION=0`, which means what no tag does. `v` shows every tag and
 every duration.
 

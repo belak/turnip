@@ -91,9 +91,9 @@ func Candidates(a *inspect.Album, results []mb.Release, full map[string]*mb.Rele
 		}
 		line := Header(r)
 		if f := r.Formats(); f != "" {
-			line += " · " + f
+			line += " | " + f
 		}
-		line += fmt.Sprintf(" · %d tracks · %s", r.TotalTracks(), fit)
+		line += fmt.Sprintf(" | %d tracks | %s", r.TotalTracks(), fit)
 		out = append(out, Candidate{Release: r, Line: line})
 	}
 	return out

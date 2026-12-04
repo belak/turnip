@@ -3,58 +3,58 @@
 
 TRACKS
   01.flac
-    PICTURES: front 500×500; back 300×300 → front 1024×1024
+    PICTURES: front 500x500; back 300x300 -> front 1024x1024
   02.flac
-    PICTURES: + front 1024×1024
+    PICTURES: + front 1024x1024
 
 ART
-  keep cover.jpg (1200×1200 JPEG)
-  embed in 2 files as a 1024×1024 JPEG
+  keep cover.jpg (1200x1200 JPEG)
+  embed in 2 files as a 1024x1024 JPEG
 
-2 tracks · 2 values changed
+2 tracks, 2 values changed
 
 === TestMake/no_cover_file_takes_the_largest_candidate
 /a/
 
 ALBUM (every track)
-  PICTURES: front 500×500 → front 1024×1024
+  PICTURES: front 500x500 -> front 1024x1024
 
 TRACKS
   01.flac
   02.flac
 
 ART
-  write cover.png from the Cover Art Archive (1400×1400 PNG)
-  embed in 2 files as a 1024×1024 JPEG
+  write cover.png from the Cover Art Archive (1400x1400 PNG)
+  embed in 2 files as a 1024x1024 JPEG
 
-2 tracks · 1 value changed
+2 tracks, 1 value changed
 
 === TestMake/refresh_replaces_a_smaller_cover
 /a/
 
 TRACKS
   01.flac
-    PICTURES: front 500×500 → front 1024×1024
+    PICTURES: front 500x500 -> front 1024x1024
 
 ART
-  replace cover.png (300×300 PNG) with cover.jpg from the Cover Art Archive (1200×1200 JPEG)
-  embed in 1 file as a 1024×1024 JPEG
+  replace cover.png (300x300 PNG) with cover.jpg from the Cover Art Archive (1200x1200 JPEG)
+  embed in 1 file as a 1024x1024 JPEG
 
-1 track · 1 value changed
+1 track, 1 value changed
 
 === TestMake/track_mode_keeps_each_file's_own_front
 /a/
 
 TRACKS
   01.flac
-    PICTURES: front 1200×1200; back 300×300 → front 1024×1024
+    PICTURES: front 1200x1200; back 300x300 -> front 1024x1024
   02.flac (unchanged)
   03.flac
-    PICTURES: back 300×300 (removed)
+    PICTURES: back 300x300 (removed)
 
 ART
   each file keeps its own front cover (art = "track")
   2 files normalized
 
-3 tracks · 2 values changed
+3 tracks, 2 values changed
 

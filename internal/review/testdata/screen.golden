@@ -1,21 +1,21 @@
 == changes
-Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
+Kind of Blue | Miles Davis | 1997 US | Columbia CK 64935
 rips/kind-of-blue/
 durations: 1 track off by more than 3s from MusicBrainz (largest gap 11s, 14s in total)
 
 ALBUM (every track)
-  ALBUMARTIST: Miles Davis Sextet → Miles Davis
+  ALBUMARTIST: Miles Davis Sextet -> Miles Davis
   ORIGINALDATE: + 1959-08-17
 
 TRACKS
-  01 So What.flac → 01. So What.flac
+  01 So What.flac -> 01. So What.flac
   02. Freddie Freeloader.flac
-  03 Blue in Green.flac → 03. Blue in Green.flac
-    TITLE: Blue In Green → Blue in Green
-  04 All Blues.flac → 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
-    ARTIST: Miles Davis Sextet → Miles Davis (override)
-  05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac
-    TITLE: Flamenco Sketches’ → Flamenco Sketches' (’ U+2019 becomes ' U+0027)
+  03 Blue in Green.flac -> 03. Blue in Green.flac
+    TITLE: Blue In Green -> Blue in Green
+  04 All Blues.flac -> 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
+    ARTIST: Miles Davis Sextet -> Miles Davis (override)
+  05 Flamenco Sketches.flac -> 05. Flamenco Sketches.flac
+    TITLE: Flamenco Sketches’ -> Flamenco Sketches' (’ U+2019 becomes ' U+0027)
 
 DROPPED
   GENRE: Jazz
@@ -24,34 +24,34 @@ DROPPED
 
 ReplayGain: measured for 5 tracks before writing
 
-5 tracks · album moved · 4 renamed · 5 values changed · 1 value dropped · 1 tag removed
+5 tracks, album moved, 4 renamed, 5 values changed, 1 value dropped, 1 tag removed
 == show all
-Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
+Kind of Blue | Miles Davis | 1997 US | Columbia CK 64935
 rips/kind-of-blue/
 durations: 1 track off by more than 3s from MusicBrainz (largest gap 11s, 14s in total)
 
 ALBUM (every track)
-  ALBUMARTIST: Miles Davis Sextet → Miles Davis
+  ALBUMARTIST: Miles Davis Sextet -> Miles Davis
   ORIGINALDATE: + 1959-08-17
   ALBUM: = Kind of Blue
-  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
+  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that ... (removed)
   GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 TRACKS
-  01 So What.flac → 01. So What.flac (9:22; MusicBrainz 9:25)
+  01 So What.flac -> 01. So What.flac (9:22; MusicBrainz 9:25)
   02. Freddie Freeloader.flac (9:46; MusicBrainz 9:46)
-  03 Blue in Green.flac → 03. Blue in Green.flac (5:37; MusicBrainz 5:37)
-    TITLE: Blue In Green → Blue in Green
-  04 All Blues.flac → 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
-    ARTIST: Miles Davis Sextet → Miles Davis (override)
-  05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
-    TITLE: Flamenco Sketches’ → Flamenco Sketches' (’ U+2019 becomes ' U+0027)
+  03 Blue in Green.flac -> 03. Blue in Green.flac (5:37; MusicBrainz 5:37)
+    TITLE: Blue In Green -> Blue in Green
+  04 All Blues.flac -> 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
+    ARTIST: Miles Davis Sextet -> Miles Davis (override)
+  05 Flamenco Sketches.flac -> 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
+    TITLE: Flamenco Sketches’ -> Flamenco Sketches' (’ U+2019 becomes ' U+0027)
 
 ReplayGain: measured for 5 tracks before writing
 
-5 tracks · album moved · 4 renamed · 5 values changed · 1 value dropped · 1 tag removed
+5 tracks, album moved, 4 renamed, 5 values changed, 1 value dropped, 1 tag removed
 == errors, warnings, and sections
-Gone · Someone · 2001
+Gone | Someone | 2001
 Someone/Gone (2001)/
 release  00000000-0000-4000-8000-000000000001 (refreshed from MusicBrainz)
 
@@ -67,13 +67,13 @@ OVERRIDES
 
 2 tracks
 == multi-disc, no rename
-Two · Band · 2014
+Two | Band | 2014
 Band/Two (2014)/
 
 TRACKS
   1.01. A.flac (unchanged)
   1.02. B.flac (unchanged)
   2.01. C.flac
-    COMPOSER: Jo → Jo Smith
+    COMPOSER: Jo -> Jo Smith
 
-3 tracks · 1 value changed
+3 tracks, 1 value changed

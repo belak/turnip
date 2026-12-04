@@ -130,7 +130,7 @@ func TestDecodeRecordedRelease(t *testing.T) {
 	r, err := Decode(data)
 	assert.NoError(t, err)
 	assert.Equal(t, 3, r.TotalTracks())
-	assert.Equal(t, "2×CD", r.Formats())
+	assert.Equal(t, "2xCD", r.Formats())
 	assert.Equal(t, "Label One CAT-1", r.Labels())
 	assert.Equal(t, []string{"XE", "Europe", "XE"}, r.Areas())
 

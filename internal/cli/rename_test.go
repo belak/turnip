@@ -21,7 +21,7 @@ func TestRename(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, dir+"/\n")
 	assert.Contains(t, out, "move to "+target+"/\n")
-	assert.Contains(t, squash(out), "01 song1.flac → 01. Song 1.flac")
+	assert.Contains(t, squash(out), "01 song1.flac -> 01. Song 1.flac")
 
 	code, out, stderr = e.answer(t, "a\n", "rename", dir)
 	assert.Equal(t, exitOK, code, stderr)

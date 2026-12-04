@@ -7,8 +7,8 @@ import (
 
 // progress shows an apply's steps on stderr, one line each. On a terminal
 // the step under way updates in place with the item it is on, then
-// becomes a ✓ line; elsewhere only the ✓ lines are printed. Verbose adds
-// a line for every item, as a log. A failed step ends as a ✗ line with
+// becomes an ok line; elsewhere only the ok lines are printed. Verbose adds
+// a line for every item, as a log. A failed step ends as a !! line with
 // the item it stopped at. A blank line sets the steps apart from the
 // prompt before them and the results after. It is a retag.Progress.
 type progress struct {
@@ -33,7 +33,7 @@ func (a *app) newProgress() *progress {
 }
 
 // withProgress runs an apply with a progress display, ending its last
-// step with ✓, or ✗ when it fails.
+// step with ok, or !! when it fails.
 func (a *app) withProgress(apply func(p *progress) error) error {
 	p := a.newProgress()
 	err := apply(p)
@@ -80,23 +80,23 @@ func (p *progress) draw() {
 	if !p.live {
 		return
 	}
-	s := p.line("…", p.status())
+	s := p.line("..", p.status())
 	if r := []rune(s); p.width > 0 && len(r) >= p.width {
 		s = string(r[:p.width-1])
 	}
 	fmt.Fprint(p.w, "\r\x1b[K"+s)
 }
 
-// end finishes the step under way, if any: ✓ with its detail, or ✗ with
+// end finishes the step under way, if any: ok with its detail, or !! with
 // the item it stopped at.
 func (p *progress) end(ok bool) {
 	if !p.open {
 		return
 	}
 	p.open = false
-	mark, s := p.paint("32", "✓"), p.detail
+	mark, s := p.paint("32", "ok"), p.detail
 	if !ok {
-		mark, s = p.paint("31", "✗"), p.status()
+		mark, s = p.paint("31", "!!"), p.status()
 	}
 	if p.live {
 		fmt.Fprint(p.w, "\r\x1b[K")

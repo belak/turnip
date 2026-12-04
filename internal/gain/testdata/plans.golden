@@ -1,5 +1,5 @@
 === TestMake/nothing_cached_measures_the_album
-B · A
+B | A
 /music/A/B/
 
 TRACKS
@@ -11,7 +11,7 @@ ReplayGain will be measured for 2 tracks (album gain)
 2 tracks
 
 === TestMake/cached,_album_mode
-B · A
+B | A
 /music/A/B/
 
 ALBUM (every track)
@@ -24,14 +24,14 @@ TRACKS
     REPLAYGAIN_TRACK_GAIN: + -5.01 dB
   02.flac
     REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
-    REPLAYGAIN_TRACK_GAIN: -1.00 dB → -5.04 dB
+    REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
 ReplayGain will be written to 2 files (album gain, measured before)
 
-2 tracks · 6 values changed
+2 tracks, 6 values changed
 
 === TestMake/cached,_track_mode
-B · A
+B | A
 /music/A/B/
 
 ALBUM (every track)
@@ -42,9 +42,9 @@ TRACKS
     REPLAYGAIN_TRACK_GAIN: + -5.01 dB
   02.flac
     REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
-    REPLAYGAIN_TRACK_GAIN: -1.00 dB → -5.04 dB
+    REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
 ReplayGain will be written to 2 files (track gain, measured before)
 
-2 tracks · 4 values changed
+2 tracks, 4 values changed
 

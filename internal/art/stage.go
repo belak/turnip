@@ -284,7 +284,7 @@ func holds(f inspect.File, data []byte) bool {
 }
 
 func dims(i Info) string {
-	return fmt.Sprintf("%d×%d %s", i.Width, i.Height, strings.ToUpper(string(i.Format)))
+	return fmt.Sprintf("%dx%d %s", i.Width, i.Height, strings.ToUpper(string(i.Format)))
 }
 
 func plural(n int, one, many string) string {
@@ -300,7 +300,7 @@ func describe(f inspect.File) []string {
 	for _, img := range f.Images {
 		kind := strings.ToLower(strings.TrimSuffix(img.Type, " Cover"))
 		if img.Width > 0 {
-			kind += fmt.Sprintf(" %d×%d", img.Width, img.Height)
+			kind += fmt.Sprintf(" %dx%d", img.Width, img.Height)
 		}
 		out = append(out, kind)
 	}
@@ -313,7 +313,7 @@ func pictureChange(f inspect.File, want []byte) []review.Change {
 		if holds(f, want) {
 			c.New = c.Old
 		} else if info, err := Inspect(want); err == nil {
-			c.New = []string{fmt.Sprintf("front %d×%d", info.Width, info.Height)}
+			c.New = []string{fmt.Sprintf("front %dx%d", info.Width, info.Height)}
 		}
 	}
 	if len(c.New) == 0 && len(c.Old) == 0 {
@@ -327,7 +327,7 @@ func screen(in Input, p *Plan, embed []byte) {
 	s := review.Album{From: a.Dir, To: a.Dir, Errors: p.Errors, Warnings: p.Warnings}
 	if len(a.Files) > 0 {
 		v := a.Files[0].Values
-		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
+		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " | ")
 	}
 	if len(p.Lines) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Lines})

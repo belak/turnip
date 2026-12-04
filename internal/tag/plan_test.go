@@ -292,7 +292,7 @@ func TestScreens(t *testing.T) {
 		}
 		p := make_(t, input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
 		out := screen(p)
-		assert.Contains(t, out, "  DATE: 1959 (YEAR) → 1997\n")
+		assert.Contains(t, out, "  DATE: 1959 (YEAR) -> 1997\n")
 		assert.NotContains(t, out, "YEAR:")
 	})
 

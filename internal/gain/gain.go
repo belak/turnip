@@ -205,7 +205,7 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 	s := review.Album{From: a.Dir, To: a.Dir, Notes: []string{p.Summary}}
 	if len(a.Files) > 0 {
 		v := a.Files[0].Values
-		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
+		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " | ")
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]

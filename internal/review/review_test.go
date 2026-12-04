@@ -55,7 +55,7 @@ func mockup() *Album {
 		return time.Duration(min)*time.Minute + time.Duration(sec)*time.Second
 	}
 	return &Album{
-		Header: "Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935",
+		Header: "Kind of Blue | Miles Davis | 1997 US | Columbia CK 64935",
 		From:   "rips/kind-of-blue",
 		To:     "Miles Davis/Kind of Blue (1997)",
 		Tracks: []Track{
@@ -82,14 +82,14 @@ func TestRenderGolden(t *testing.T) {
 		{"changes", mockup(), Options{}},
 		{"show all", mockup(), Options{All: true}},
 		{"errors, warnings, and sections", &Album{
-			Header: "Gone · Someone · 2001", From: "Someone/Gone (2001)", To: "Someone/Gone (2001)",
+			Header: "Gone | Someone | 2001", From: "Someone/Gone (2001)", To: "Someone/Gone (2001)",
 			Lines:    []string{"release  00000000-0000-4000-8000-000000000001 (refreshed from MusicBrainz)"},
 			Errors:   []string{"02.flac maps to no track on the release"},
 			Warnings: []string{"[album] genre is set on every track, so it applies to none"},
 			Tracks:   []Track{{From: "01.flac", To: "01.flac"}, {From: "02.flac", To: "02.flac"}},
 			Sections: []Section{{Title: "OVERRIDES", Lines: []string{"kept     composer = \"Bill Evans\" on 1"}}},
 		}, Options{}},
-		{"multi-disc, no rename", &Album{Header: "Two · Band · 2014", From: "Band/Two (2014)", To: "Band/Two (2014)",
+		{"multi-disc, no rename", &Album{Header: "Two | Band | 2014", From: "Band/Two (2014)", To: "Band/Two (2014)",
 			Tracks: []Track{
 				{From: "1.01. A.flac", To: "1.01. A.flac", Length: 61 * time.Second},
 				{From: "1.02. B.flac", To: "1.02. B.flac", Length: 62 * time.Second},

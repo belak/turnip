@@ -22,9 +22,9 @@ func TestTagFirstRunFromTags(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "Album · Artist · 2000 US · CAT-1")
+	assert.Contains(t, out, "Album | Artist | 2000 US | CAT-1")
 	assert.Contains(t, out, "from tags, refreshed from MusicBrainz")
-	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1\n")
+	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1\n")
 	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n nothing replaces it")
 	assert.Contains(t, out, "turnip.toml will be created")
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
@@ -121,8 +121,8 @@ func TestTagPrompt(t *testing.T) {
 
 	code, out, stderr := e.answer(t, "1\na\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, "[1] Album · Artist · 2000 US · CAT-2 · CD · 2 tracks · durations fit")
-	assert.Contains(t, stderr, "[2] Album · Artist · 2000 US · CAT-1 · 3 tracks · 3 tracks for 2 files")
+	assert.Contains(t, stderr, "[1] Album | Artist | 2000 US | CAT-2 | CD | 2 tracks | durations fit")
+	assert.Contains(t, stderr, "[2] Album | Artist | 2000 US | CAT-1 | 3 tracks | 3 tracks for 2 files")
 	assert.Contains(t, out, "from chosen")
 	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
 
@@ -234,7 +234,7 @@ func TestTagRefresh(t *testing.T) {
 	code, out, _ = e.cmd(t, "tag", "--refresh", "-n", dir)
 	assert.Equal(t, exitPending, code)
 	assert.Contains(t, out, "refreshed from MusicBrainz")
-	assert.Contains(t, squash(out), "Track 2 → Track 2 (remastered)")
+	assert.Contains(t, squash(out), "Track 2 -> Track 2 (remastered)")
 	assert.False(t, strings.Contains(out, "turnip.toml:"), "a refresh leaves turnip.toml alone")
 
 	before := readFile(t, filepath.Join(dir, "turnip.toml"))
@@ -259,7 +259,7 @@ func TestTagLostCacheIsARefresh(t *testing.T) {
 	code, out, _ := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code)
 	assert.Contains(t, out, "from turnip.toml, refreshed from MusicBrainz")
-	assert.Contains(t, squash(out), "Album → Renamed")
+	assert.Contains(t, squash(out), "Album -> Renamed")
 }
 
 // TestTagCrashAfterIntent kills tag after turnip.toml is in place but
@@ -317,7 +317,7 @@ func TestTagFeaturedInTitle(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1 (feat. Guest)\n")
+	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1 (feat. Guest)\n")
 	assert.NotContains(t, out, "Artist feat. Guest")
 }
 
