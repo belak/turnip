@@ -189,9 +189,10 @@ func Existing(ctx context.Context, target string, src *inspect.Album, h flac.Hel
 // after an edit, and its plan.
 func PlanCopy(ctx context.Context, env fix.Env, a *inspect.Album, disk *intent.Intent, src tag.Input) (tag.Input, *fix.Plan, error) {
 	in := src
-	in.Album, in.Disk, in.Cur = a, disk, disk
-	if src.Cur != src.Disk {
-		// Edited in the editor: the same text, matched to the copy's files.
+	in.Album, in.Disk, in.Cur = a, disk, nil
+	if src.Cur != nil {
+		// The source's text, as on disk or edited, matched to the copy's
+		// files.
 		cur, err := intent.Parse(src.Cur.Text, intent.Files(a), src.Fields)
 		if err != nil {
 			return in, nil, err
