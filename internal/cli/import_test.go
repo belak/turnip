@@ -8,6 +8,7 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
+	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/testkit"
@@ -184,6 +185,22 @@ func TestImportCover(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "the image itself is not copied")
 	_, err = os.Stat(filepath.Join(src, "folder.jpg"))
 	assert.True(t, os.IsNotExist(err), "--move removes what art used")
+}
+
+// TestImportLargerCover replaces the rip's small cover with the Cover Art
+// Archive's larger front; the copy plans the same, so the import goes
+// through.
+func TestImportLargerCover(t *testing.T) {
+	e, srv, src, target := importEnv(t)
+	srv.cover(testkit.MBID(1), fixture.JPEG(t, 1200, 1200))
+	fixture.WriteFile(t, filepath.Join(src, "cover.jpg"), fixture.JPEG(t, 300, 300))
+
+	code, out, stderr := e.answer(t, "a\n", "import", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "write cover.jpg from the Cover Art Archive (1200×1200 JPEG), larger than the rip's cover.jpg (300×300 JPEG)")
+	info, err := art.Inspect([]byte(readFile(t, filepath.Join(target, "cover.jpg"))))
+	assert.NoError(t, err)
+	assert.Equal(t, 1200, info.Width)
 }
 
 // TestImportRipChanged changes a rip file while the screen is open (from

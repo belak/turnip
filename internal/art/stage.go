@@ -23,6 +23,10 @@ type Image struct {
 	// cover in 01.flac", or "the Cover Art Archive".
 	From string
 	Data []byte
+	// Over, on an import's chosen image, names the rip's cover file it
+	// was chosen over, so the copy's plan, which has no such file, says
+	// the same.
+	Over string
 }
 
 // Input is everything an art plan depends on.
@@ -194,12 +198,15 @@ func Make(in Input) *Plan {
 	if in.Import {
 		name := CoverStem + Ext(chosen.info.Format)
 		p.Cover, p.Remove = &Image{Name: name, From: chosen.img.From, Data: chosen.img.Data}, ""
+		if len(covers) == 1 && chosen.img.Name != covers[0].img.Name {
+			p.Chosen.Over = fmt.Sprintf("the rip's %s (%s)", covers[0].img.Name, dims(covers[0].info))
+		}
 		line = fmt.Sprintf("write %s from %s (%s)", name, chosen.img.From, dims(chosen.info))
 		switch {
 		case chosen.img.Name == name:
 			line = fmt.Sprintf("copy %s (%s)", name, dims(chosen.info))
-		case len(covers) == 1 && in.RipChoice == nil:
-			line += fmt.Sprintf(", larger than the rip's %s (%s)", covers[0].img.Name, dims(covers[0].info))
+		case p.Chosen.Over != "":
+			line += ", larger than " + p.Chosen.Over
 		}
 		for _, c := range covers {
 			p.Uses = append(p.Uses, c.img.Name)
