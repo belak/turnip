@@ -66,18 +66,7 @@ func (s *stage) review(t *testing.T, input string, tty, dryRun bool) (code int, 
 		ctx: context.Background(), stdin: bufio.NewReader(strings.NewReader(input)),
 		stdout: &out, stderr: &errs, tty: tty,
 	}
-	err := a.runReview(context.Background(), s.loop(), dryRun)
-	// As Run reports it.
-	code = exitOK
-	if err != nil {
-		if err != errPending && err != errShown {
-			errs.WriteString("turnip: " + err.Error() + "\n")
-		}
-		code = exitFailure
-		if ee, ok := errors.AsType[*exitError](err); ok {
-			code = ee.code
-		}
-	}
+	code = report(&errs, a.runReview(context.Background(), s.loop(), dryRun))
 	return code, out.String(), errs.String()
 }
 

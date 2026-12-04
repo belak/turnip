@@ -31,10 +31,12 @@ const (
 	exitPending = 3
 )
 
-// exitError carries an exit code with its error.
+// exitError carries an exit code with its error. A quiet one is not
+// printed: the screen or a prompt already said it.
 type exitError struct {
-	code int
-	err  error
+	code  int
+	err   error
+	quiet bool
 }
 
 func (e *exitError) Error() string { return e.err.Error() }
@@ -44,11 +46,21 @@ func (e *exitError) Unwrap() error { return e.err }
 func usageErr(err error) error   { return &exitError{code: exitUsage, err: err} }
 func failureErr(err error) error { return &exitError{code: exitFailure, err: err} }
 
-// errPending ends a -n run that found changes; nothing more is printed.
-var errPending = &exitError{code: exitPending, err: errors.New("changes pending")}
+func quietExit(code int, msg string) *exitError {
+	return &exitError{code: code, err: errors.New(msg), quiet: true}
+}
 
-// errShown ends a run whose errors are already on the screen.
-var errShown = &exitError{code: exitFailure, err: errors.New("not applied")}
+var (
+	// errPending ends a -n run that found changes.
+	errPending = quietExit(exitPending, "changes pending")
+	// errShown ends a run whose errors are already on the screen.
+	errShown = quietExit(exitFailure, "not applied")
+	// errQuit ends a run the user quit at the change screen, and
+	// errSkipped one whose album they skipped at the release prompt.
+	// Nothing was written, and nothing after the review may run.
+	errQuit    = quietExit(exitOK, "quit")
+	errSkipped = quietExit(exitOK, "skipped")
+)
 
 // app holds what every command shares.
 type app struct {
@@ -171,13 +183,20 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		fmt.Fprint(stderr, ffhelp.Command(root.GetSelected()))
 		return exitUsage
 	}
+	return report(stderr, err)
+}
+
+// report prints a command's error on stderr, unless it is quiet, and
+// returns its exit code.
+func report(stderr io.Writer, err error) int {
 	if err == nil {
 		return exitOK
 	}
-	if err != errPending && err != errShown {
+	ee, ok := errors.AsType[*exitError](err)
+	if !ok || !ee.quiet {
 		fmt.Fprintf(stderr, "turnip: %v\n", err)
 	}
-	if ee, ok := errors.AsType[*exitError](err); ok {
+	if ok {
 		return ee.code
 	}
 	return exitFailure

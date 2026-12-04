@@ -64,8 +64,8 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	}
 	staging := importer.Staging(root, src)
 
-	tp, ok, err := a.newTagPlanner(ctx, s, req, o.refresh)
-	if err != nil || !ok {
+	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
+	if err != nil {
 		return err
 	}
 	fp, err := s.newFixPlanner(ctx, tp, root, true)
@@ -135,7 +135,8 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 }
 
 // alreadyImported finishes an import whose album is already at its
-// target: fix runs there, then --move.
+// target: fix runs there, then --move. Quitting or skipping fix returns
+// its error, so the source stays.
 func (a *app) alreadyImported(ctx context.Context, s *session, target string, o importOpts, artUses []string) error {
 	fmt.Fprintf(a.stdout, "%s: already imported to %s/; finishing there\n", s.album.Dir, target)
 	fo := o.fixOpts

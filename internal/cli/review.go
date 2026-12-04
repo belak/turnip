@@ -36,7 +36,7 @@ func (a *app) show(s *review.Album, all bool) {
 
 // runReview drives the loop: a plan with nothing to do is up to date,
 // -n shows and stops, without a terminal nothing is applied, and on one
-// the user picks apply, edit, quit, or show all.
+// the user picks apply, edit, quit (errQuit), or show all.
 func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 	if s, changes := l.plan(); !changes && len(s.Errors) == 0 {
 		fmt.Fprintf(a.stdout, "%s: up to date\n", s.From)
@@ -90,10 +90,10 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 			if l.editFile != "" {
 				fmt.Fprintf(a.stderr, "nothing written; your edits are in %s\n", l.editFile)
 				l.editFile = ""
-				return nil
+				return errQuit
 			}
 			fmt.Fprintln(a.stderr, "nothing written")
-			return nil
+			return errQuit
 		}
 	}
 }

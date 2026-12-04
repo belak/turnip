@@ -88,8 +88,8 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	if err != nil {
 		return err
 	}
-	tp, ok, err := a.newTagPlanner(ctx, s, req, o.refresh)
-	if err != nil || !ok {
+	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
+	if err != nil {
 		return err
 	}
 	return a.runReview(ctx, &reviewLoop{
@@ -125,34 +125,34 @@ type tagPlanner struct {
 }
 
 // newTagPlanner chooses the target, asking on a terminal when nothing
-// names it, and makes the first plan. It reports false when the user
+// names it, and makes the first plan. It returns errSkipped when the user
 // skipped the album.
-func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, refresh bool) (*tagPlanner, bool, error) {
+func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, refresh bool) (*tagPlanner, error) {
 	target, from, ok := tag.Choose(req, s.cur, s.album)
 	if !ok {
 		if !a.tty {
-			return nil, false, usageErr(fmt.Errorf("%s: no release; pass --release ID or --local, or run on a terminal to search", s.album.Dir))
+			return nil, usageErr(fmt.Errorf("%s: no release; pass --release ID or --local, or run on a terminal to search", s.album.Dir))
 		}
 		if target, ok = a.chooseRelease(ctx, s); !ok {
 			fmt.Fprintf(a.stdout, "%s: skipped\n", s.album.Dir)
-			return nil, false, nil
+			return nil, errSkipped
 		}
 		from = tag.FromPrompt
 	}
 	// Refuse before fetching the release; tag.Make checks it too.
 	if err := tag.Settled(target, req.Keep, s.cur); err != nil {
-		return nil, false, usageErr(err)
+		return nil, usageErr(err)
 	}
 	tp := &tagPlanner{s: s, refresh: refresh}
 	tp.in = tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, From: from, Fields: s.cfg.Tags.Fields, Keep: req.Keep,
 		FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle}
 	if err := tp.make(ctx, target); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {
-			return nil, false, usageErr(err)
+			return nil, usageErr(err)
 		}
-		return nil, false, failureErr(err)
+		return nil, failureErr(err)
 	}
-	return tp, true, nil
+	return tp, nil
 }
 
 // make plans against target, fetching the releases it needs.

@@ -101,8 +101,8 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	if err != nil {
 		return err
 	}
-	tp, ok, err := a.newTagPlanner(ctx, s, req, o.refresh)
-	if err != nil || !ok {
+	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
+	if err != nil {
 		return err
 	}
 	fp, err := s.newFixPlanner(ctx, tp, root, false)

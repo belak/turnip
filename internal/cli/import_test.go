@@ -114,6 +114,23 @@ func TestImportCrashAfterMove(t *testing.T) {
 	assert.Contains(t, out, src+": copied files removed")
 }
 
+// TestImportAlreadyImportedQuit quits fix's screen on an album already
+// imported: --move must leave the source alone.
+func TestImportAlreadyImportedQuit(t *testing.T) {
+	e, _, src, target := importEnv(t)
+	code, _, stderr := e.answer(t, "a\n", "import", src)
+	assert.Equal(t, exitOK, code, stderr)
+	// Something for fix's screen to show.
+	assert.NoError(t, os.WriteFile(filepath.Join(target, "cover.jpg"), []byte("not an image"), 0o644))
+
+	code, out, stderr := e.answer(t, "q\n", "import", "--move", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
+	assert.NotContains(t, out, "copied files removed")
+	_, err := os.Stat(filepath.Join(src, "01 song1.flac"))
+	assert.NoError(t, err, "the source is still there")
+}
+
 // TestImportCrashInStaging kills import after the copy is staged. -n
 // leaves the leftover alone; the next run replaces it and imports again.
 func TestImportCrashInStaging(t *testing.T) {
