@@ -178,8 +178,23 @@ func (pl *planner) changes(i int) []review.Change {
 		}
 		out = append(out, c)
 	}
-	slices.SortStableFunc(out, func(a, b review.Change) int { return cmp.Compare(tagRank(a.Tag), tagRank(b.Tag)) })
+	// Registry order, a field's main tag before its other spellings.
+	other := func(tag string) bool { f, ok := meta.ForTag(tag); return ok && f.Tags[0] != tag }
+	slices.SortStableFunc(out, func(a, b review.Change) int {
+		return cmp.Or(cmp.Compare(tagRank(a.Tag), tagRank(b.Tag)), compareBool(other(a.Tag), other(b.Tag)))
+	})
 	return mergeSpellings(out)
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	default:
+		return -1
+	}
 }
 
 // mergeSpellings puts removed spellings of one field that hold the same

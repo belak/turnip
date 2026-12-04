@@ -14,6 +14,8 @@ ALBUM (every track)
   DISCNUMBER: + 1 (MB)
   TRACKTOTAL: + 2 (MB)
   MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+  COMMENT: rip (removed)
+  unchanged: ALBUMARTIST, MUSICBRAINZ_ALBUMID
 
 TRACKS
   01 x.flac → 01. So What.flac (0:00; MusicBrainz 0:00)
@@ -24,9 +26,6 @@ TRACKS
     TITLE: track 2 → Blue in Green (MB)
     MUSICBRAINZ_TRACKID: + rec-2 (MB)
     MUSICBRAINZ_RELEASETRACKID: + rt-1-2 (MB)
-
-REMOVED (every track)
-  COMMENT: rip (removed)
 
 FILES
   move /tmp/music/incoming/kob/ → /tmp/music/Miles Davis/Kind of Blue (1959)/

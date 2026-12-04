@@ -130,32 +130,30 @@ func Render(b *strings.Builder, a *Album, o Options) {
 		b.WriteString("\n")
 	}
 
-	albumWide, removedWide := groups(a)
-
+	wide := everyTrack(a)
 	var albumLines []Change
-	var removedLines []Change
-	for _, c := range albumWide {
-		if c.Same() && !o.All {
-			continue
+	var unchanged []string
+	for _, c := range wide {
+		switch {
+		case !c.Same() || o.All:
+			albumLines = append(albumLines, c)
+		default:
+			unchanged = append(unchanged, c.Tag)
 		}
-		albumLines = append(albumLines, c)
 	}
-	removedLines = append(removedLines, removedWide...)
-	if len(albumLines) > 0 {
+	if len(albumLines)+len(unchanged) > 0 {
 		b.WriteString(o.paint(bold, "ALBUM (every track)") + "\n")
 		section(b, "  ", albumLines, o)
+		// Named so a tag that stays is not mistaken for one that goes.
+		if len(unchanged) > 0 {
+			b.WriteString("  unchanged: " + strings.Join(unchanged, ", ") + "\n")
+		}
 		b.WriteString("\n")
 	}
 
 	b.WriteString(o.paint(bold, "TRACKS") + "\n")
-	trackLines(b, a, albumWide, removedWide, o)
+	trackLines(b, a, wide, o)
 	b.WriteString("\n")
-
-	if len(removedLines) > 0 {
-		b.WriteString(o.paint(bold, "REMOVED (every track)") + "\n")
-		section(b, "  ", removedLines, o)
-		b.WriteString("\n")
-	}
 
 	for _, sec := range a.Sections {
 		b.WriteString(o.paint(bold, sec.Title) + "\n")
@@ -170,14 +168,14 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	if len(a.Notes) > 0 {
 		b.WriteString("\n")
 	}
-	b.WriteString(summary(a, albumWide, removedWide) + "\n")
+	b.WriteString(summary(a, wide) + "\n")
 }
 
-// groups finds the changes equal on every track: album-wide changes
-// (including unchanged fields) and album-wide removals.
-func groups(a *Album) (albumWide, removedWide []Change) {
+// everyTrack finds the changes equal on every track, unchanged fields
+// and removals included.
+func everyTrack(a *Album) []Change {
 	if len(a.Tracks) == 0 {
-		return nil, nil
+		return nil
 	}
 	counts := map[string]int{}
 	for _, t := range a.Tracks {
@@ -185,22 +183,18 @@ func groups(a *Album) (albumWide, removedWide []Change) {
 			counts[c.key()]++
 		}
 	}
+	var out []Change
 	for _, c := range a.Tracks[0].Changes {
-		if counts[c.key()] != len(a.Tracks) {
-			continue
-		}
-		if c.Removed() {
-			removedWide = append(removedWide, c)
-		} else {
-			albumWide = append(albumWide, c)
+		if counts[c.key()] == len(a.Tracks) {
+			out = append(out, c)
 		}
 	}
-	return albumWide, removedWide
+	return out
 }
 
-func trackLines(b *strings.Builder, a *Album, albumWide, removedWide []Change, o Options) {
+func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 	wide := map[string]bool{}
-	for _, c := range append(slices.Clone(albumWide), removedWide...) {
+	for _, c := range every {
 		wide[c.key()] = true
 	}
 	for _, t := range a.Tracks {
@@ -289,13 +283,10 @@ func colorWords(s string, ws []word, marks []rune, o Options) string {
 	return b.String()
 }
 
-func summary(a *Album, albumWide, removedWide []Change) string {
+func summary(a *Album, every []Change) string {
 	parts := []string{plural(len(a.Tracks), "track", "tracks")}
 	renamed, titles, artists := 0, 0, 0
 	removedTags := map[string]bool{}
-	for _, c := range removedWide {
-		removedTags[c.Tag] = true
-	}
 	for _, t := range a.Tracks {
 		if t.From != t.To {
 			renamed++
@@ -313,8 +304,8 @@ func summary(a *Album, albumWide, removedWide []Change) string {
 		}
 	}
 	albumFields := 0
-	for _, c := range albumWide {
-		if !c.Same() {
+	for _, c := range every {
+		if !c.Same() && !c.Removed() {
 			albumFields++
 		}
 	}

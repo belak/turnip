@@ -6,6 +6,7 @@ release 00000000-0000-4000-8000-000000000001 (from tags, refreshed from MusicBra
 ALBUM (every track)
   ALBUM: Kind Of Blue → Kind of Blue (MB)
   ALBUMARTISTSORT: + Miles Davis (MB)
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
   DATE: + 1997 (MB)
   ORIGINALDATE: + 1959-08-17 (MB)
   DISCTOTAL: + 1 (MB)
@@ -15,6 +16,8 @@ ALBUM (every track)
   DISCNUMBER: + 1 (MB)
   TRACKTOTAL: + 3 (MB)
   MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+  COMMENT: EAC rip (removed)
+  unchanged: ALBUMARTIST, MUSICBRAINZ_ALBUMID
 
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
@@ -24,10 +27,6 @@ TRACKS
   03 blue.flac (0:00; MusicBrainz 0:00)
     TITLE: Blue In Green → Blue in Green (MB)
     MUSICBRAINZ_TRACKID: + rec-3 (MB)
-
-REMOVED (every track)
-  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
-  COMMENT: EAC rip (removed)
 
 turnip.toml will be created
 
@@ -62,6 +61,8 @@ ALBUM (every track)
   DISCNUMBER: + 1 (MB)
   TRACKTOTAL: + 3 (MB)
   MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+  COMMENT: EAC rip (removed)
+  unchanged: ALBUMARTIST, GENRE, MUSICBRAINZ_ALBUMID
 
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
@@ -71,9 +72,6 @@ TRACKS
   03 blue.flac (0:00; MusicBrainz 0:00)
     TITLE: Blue In Green → Blue in Green (MB)
     MUSICBRAINZ_TRACKID: + rec-3 (MB)
-
-REMOVED (every track)
-  COMMENT: EAC rip (removed)
 
 turnip.toml will be created
 
@@ -97,6 +95,9 @@ Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
 
+ALBUM (every track)
+  unchanged: ALBUM, ALBUMARTIST, ALBUMARTISTSORT, DATE, ORIGINALDATE, DISCTOTAL, MUSICBRAINZ_ALBUMID, MUSICBRAINZ_ALBUMARTISTID, MUSICBRAINZ_RELEASEGROUPID, ARTIST, DISCNUMBER, TRACKTOTAL, MUSICBRAINZ_ARTISTID
+
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
   02 freddie.flac (0:00; MusicBrainz 0:00)
@@ -112,6 +113,9 @@ release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
 
 warning: title on 01 so what.flac = "So What" equals MusicBrainz; delete the line
 
+ALBUM (every track)
+  unchanged: ALBUM, ALBUMARTIST, ALBUMARTISTSORT, DATE, ORIGINALDATE, DISCTOTAL, MUSICBRAINZ_ALBUMID, MUSICBRAINZ_ALBUMARTISTID, MUSICBRAINZ_RELEASEGROUPID, ARTIST, DISCNUMBER, TRACKTOTAL, MUSICBRAINZ_ARTISTID
+
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
   02 freddie.flac (0:00; MusicBrainz 0:00)
@@ -123,6 +127,9 @@ TRACKS
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
+
+ALBUM (every track)
+  unchanged: ALBUM, ALBUMARTIST, ALBUMARTISTSORT, DATE, ORIGINALDATE, DISCTOTAL, MUSICBRAINZ_ALBUMID, MUSICBRAINZ_ALBUMARTISTID, MUSICBRAINZ_RELEASEGROUPID, ARTIST, DISCNUMBER, TRACKTOTAL, MUSICBRAINZ_ARTISTID
 
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
@@ -136,6 +143,9 @@ TRACKS
 Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
 release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
+
+ALBUM (every track)
+  unchanged: ALBUM, ALBUMARTIST, ALBUMARTISTSORT, DATE, ORIGINALDATE, DISCTOTAL, MUSICBRAINZ_ALBUMID, MUSICBRAINZ_ALBUMARTISTID, MUSICBRAINZ_RELEASEGROUPID, ARTIST, DISCNUMBER, TRACKTOTAL, MUSICBRAINZ_ARTISTID
 
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
@@ -157,6 +167,7 @@ ALBUM (every track)
   GENRE: + Jazz (override)
   MUSICBRAINZ_ALBUMID: 00000000-0000-4000-8000-000000000001 → 00000000-0000-4000-8000-000000000002 (MB)
   MUSICBRAINZ_RELEASEGROUPID: 10000000-0000-4000-8000-000000000001 → 10000000-0000-4000-8000-000000000002 (MB)
+  unchanged: ALBUMARTIST, ALBUMARTISTSORT, DATE, ORIGINALDATE, DISCTOTAL, MUSICBRAINZ_ALBUMARTISTID, ARTIST, DISCNUMBER, TRACKTOTAL, MUSICBRAINZ_ARTISTID
 
 TRACKS
   01 so what.flac (0:00; MusicBrainz 0:00)
@@ -185,6 +196,9 @@ Into the AM · OVERWERK · local
 /music/Miles Davis/Kind of Blue/
 local album (from turnip.toml)
 
+ALBUM (every track)
+  unchanged: ALBUM, ALBUMARTIST
+
 TRACKS
   Daybreak.flac (0:00)
   Into the AM.flac (0:00)
@@ -199,11 +213,12 @@ X · Y · local
 /music/Miles Davis/Kind of Blue/
 local album (from turnip.toml)
 
+ALBUM (every track)
+  GENRE: Pop (nothing replaces it; keep it with e or --keep)
+  unchanged: ALBUM, ALBUMARTIST, TITLE
+
 TRACKS
   a.flac (0:00)
-
-REMOVED (every track)
-  GENRE: Pop (nothing replaces it; keep it with e or --keep)
 
 1 track · 1 tag removed
 
@@ -292,17 +307,16 @@ local album (from tags)
 
 ALBUM (every track)
   ALBUMARTIST: + Disasterpeace (local)
+  ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)
   DATE: + 2012 (local)
+  YEAR: 2012 (same as DATE)
   DISCTOTAL: + 1 (local)
+  DISCC, TOTALDISCS: 1 (same as DISCTOTAL)
   TRACKTOTAL: + 1 (local)
+  unchanged: ALBUM, TITLE, DISCNUMBER, TRACKNUMBER
 
 TRACKS
   01 adventure.flac (0:00)
-
-REMOVED (every track)
-  ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)
-  YEAR: 2012 (same as DATE)
-  DISCC, TOTALDISCS: 1 (same as DISCTOTAL)
 
 turnip.toml will be created
 

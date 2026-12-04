@@ -5,6 +5,9 @@ rips/kind-of-blue/
 ALBUM (every track)
   ALBUMARTIST: Miles Davis Sextet → Miles Davis (MB)
   ORIGINALDATE: + 1959-08-17 (MB)
+  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
+  unchanged: ALBUM
 
 TRACKS
   01 So What.flac → 01. So What.flac (9:22; MusicBrainz 9:25)
@@ -15,10 +18,6 @@ TRACKS
     ARTIST: Miles Davis Sextet → Miles Davis (override)
   05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
     TITLE: Flamenco Sketches’ → Flamenco Sketches' (MB; ’ U+2019 becomes ' U+0027)
-
-REMOVED (every track)
-  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
-  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 ReplayGain: measured for 5 tracks before writing
 
@@ -31,6 +30,8 @@ ALBUM (every track)
   ALBUMARTIST: Miles Davis Sextet → Miles Davis (MB)
   ORIGINALDATE: + 1959-08-17 (MB)
   ALBUM: = Kind of Blue (MB)
+  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 TRACKS
   01 So What.flac → 01. So What.flac (9:22; MusicBrainz 9:25)
@@ -41,10 +42,6 @@ TRACKS
     ARTIST: Miles Davis Sextet → Miles Davis (override)
   05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
     TITLE: Flamenco Sketches’ → Flamenco Sketches' (MB; ’ U+2019 becomes ' U+0027)
-
-REMOVED (every track)
-  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
-  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 ReplayGain: measured for 5 tracks before writing
 
