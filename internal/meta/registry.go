@@ -77,18 +77,18 @@ var registry = []Field{
 	{Name: "rg_album_peak", Type: Analysis, Source: "measured", Beets: "rg_album_peak", Tags: []string{"REPLAYGAIN_ALBUM_PEAK"}},
 }
 
-var (
-	byName = map[string]Field{}
-	byTag  = map[string]Field{}
-)
+var byName, byTag = index()
 
-func init() {
+// index maps each field by name and by each of its file tags.
+func index() (byName, byTag map[string]Field) {
+	byName, byTag = map[string]Field{}, map[string]Field{}
 	for _, f := range registry {
 		byName[f.Name] = f
 		for _, tag := range f.Tags {
 			byTag[tag] = f
 		}
 	}
+	return byName, byTag
 }
 
 // ForTag returns the field a file tag belongs to.
