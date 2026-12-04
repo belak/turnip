@@ -96,3 +96,30 @@ func TestApplyInterrupted(t *testing.T) {
 	err := w.Apply(ctx, a.Dir, []retag.Edit{retag.For(a.Files[0], tags.Change{Pictures: true})})
 	assert.True(t, errors.Is(err, retag.ErrInterrupted))
 }
+
+// TestApplyInPlace writes into the files themselves, as for import's
+// staged copy: no staging directory, the same file afterwards, and the
+// same verification.
+func TestApplyInPlace(t *testing.T) {
+	a := album(t)
+	path := filepath.Join(a.Dir, "01.flac")
+	before, err := os.Stat(path)
+	assert.NoError(t, err)
+
+	w := &retag.Writer{InPlace: true}
+	edit := retag.For(a.Files[0], tags.Change{Text: map[string][]string{"TITLE": {"Uno"}}})
+	assert.NoError(t, w.Apply(context.Background(), a.Dir, []retag.Edit{edit}))
+	f, err := tags.Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"Uno"}, f.Tags["TITLE"])
+	after, err := os.Stat(path)
+	assert.NoError(t, err)
+	assert.True(t, os.SameFile(before, after), "written where it is, not replaced")
+	entries, err := os.ReadDir(a.Dir)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(entries), "no staging directory")
+
+	other := retag.For(a.Files[1], tags.Change{Text: map[string][]string{"TITLE": {"Dos"}}})
+	other.AudioID = "0123456789abcdef0123456789abcdef"
+	assert.Error(t, w.Apply(context.Background(), a.Dir, []retag.Edit{other}), "still verified")
+}

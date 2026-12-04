@@ -80,6 +80,11 @@ type Writer struct {
 	Done int
 	// Progress, when set, is told each step as it starts.
 	Progress func(msg string)
+	// InPlace writes each file where it is, verified but without a staged
+	// copy to rename over it. It is for an album that is itself a
+	// disposable copy, such as import's staging: a crash there loses
+	// nothing, since the next run copies the rip again.
+	InPlace bool
 }
 
 // Report tells Progress about a step, if it is set. The executors that
@@ -106,11 +111,14 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
 	if len(todo) == 0 {
 		return nil
 	}
-	stage, err := newStage(dir)
-	if err != nil {
-		return err
+	stage := ""
+	if !w.InPlace {
+		var err error
+		if stage, err = newStage(dir); err != nil {
+			return err
+		}
+		defer func() { _ = os.RemoveAll(stage) }()
 	}
-	defer func() { _ = os.RemoveAll(stage) }()
 
 	work := context.WithoutCancel(ctx)
 	for i, e := range todo {
@@ -163,11 +171,14 @@ func (w *Writer) write(ctx context.Context, dir, stage string, e Edit) error {
 	if err != nil {
 		return err
 	}
-	staged := filepath.Join(stage, e.Name)
-	if err := fsafe.Copy(path, staged); err != nil {
-		return err
+	staged := path
+	if !w.InPlace {
+		staged = filepath.Join(stage, e.Name)
+		if err := fsafe.Copy(path, staged); err != nil {
+			return err
+		}
+		crash.Point(crash.Staged)
 	}
-	crash.Point(crash.Staged)
 	if err := tags.Update(staged, e.Change); err != nil {
 		return err
 	}
@@ -180,6 +191,9 @@ func (w *Writer) write(ctx context.Context, dir, stage string, e Edit) error {
 	}
 	if !tags.SameTags(after.Tags, e.Change.Apply(before.Tags)) || !samePictures(before, after, e.Change) {
 		return errors.New("staged file failed verification: tags or pictures read back differ")
+	}
+	if w.InPlace {
+		return nil
 	}
 	if err := unchanged(path, e); err != nil {
 		return err

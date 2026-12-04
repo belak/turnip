@@ -105,7 +105,11 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			if err != nil {
 				return errors.Join(err, importer.RemoveStaging(root, staging))
 			}
-			if err := a.fixExecutor(onCopy.s).Apply(ctx, onCopy.plan); err != nil {
+			// The staged copy is disposable, so its files are written in
+			// place rather than through another copy.
+			ex := a.fixExecutor(onCopy.s)
+			ex.Writer.InPlace = true
+			if err := ex.Apply(ctx, onCopy.plan); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, onCopy.plan.Rename.To)
