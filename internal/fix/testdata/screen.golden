@@ -29,8 +29,8 @@ STEPS
   measure  replaygain for 2 tracks (album)
   write    cover.jpg
   write    2 files: tags, ids, replaygain
+  rename   2 files
   move     album to /tmp/music/Miles Davis/Kind of Blue (1959)/
-           rename: 2 files
            prune: /tmp/music/incoming/ (if empty)
 
 2 tracks, album moved, 2 renamed, 7 values changed, 1 tag removed

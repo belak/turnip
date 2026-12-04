@@ -45,8 +45,8 @@ planning again changes nothing.
   `Load` reads the release through the cache; `Executor` applies a plan;
   goldens in `testdata/plans.golden`
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
-  and chains; `Load` reads the filesystem facts it plans from; goldens in
-  `testdata/plans.golden`
+  and chains; `Load` reads the filesystem facts it plans from; `Executor`
+  applies a plan; goldens in `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
 - `internal/fix` - composes the four stages into one plan and screen

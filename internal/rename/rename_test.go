@@ -255,7 +255,7 @@ func TestApply(t *testing.T) {
 	p := plan()
 	assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
 	assert.Equal(t, 3, len(p.Moves), "a swap: aside, then two")
-	assert.NoError(t, rename.Apply(ctx, p))
+	assert.NoError(t, rename.Executor{}.Apply(ctx, p))
 
 	dst := filepath.Join(musicRoot, "Miles Davis", "Kind of Blue (1959)")
 	for _, name := range []string{"01. So What.flac", "02. Intro.flac", "scans/back.jpg"} {

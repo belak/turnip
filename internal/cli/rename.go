@@ -86,7 +86,10 @@ func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			if err := rename.Apply(ctx, p); err != nil {
+			err := a.withProgress(func(pr *progress) error {
+				return rename.Executor{Progress: pr}.Apply(ctx, p)
+			})
+			if err != nil {
 				return err
 			}
 			a.renamed(p)

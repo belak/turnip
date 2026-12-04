@@ -308,34 +308,35 @@ func screen(in Input, p *Plan) {
 	p.Screen = s
 }
 
-// steps is the move of the album directory, with the renames inside it,
-// the other files that go along, and the directories it may leave empty;
-// or, when the album stays, the renames alone. Import plans the rip with
-// Copy and names the files that go itself.
-func steps(in Input, p *Plan) []review.Step {
-	renamed, swapped := 0, []string{}
+// renames counts the files a plan gives their final names, and lists
+// those that first move aside to a temporary one.
+func renames(p *Plan) (n int, swapped []string) {
 	for _, m := range p.Moves {
 		if strings.HasPrefix(m.To, AsidePrefix) {
 			swapped = append(swapped, m.From)
 		} else {
-			renamed++
+			n++
 		}
 	}
-	var lines []string
-	if len(swapped) > 0 {
-		lines = append(lines, "through a temporary name: "+strings.Join(swapped, ", "))
+	return n, swapped
+}
+
+// steps are the renames inside the album directory, then its move, with
+// the other files that go along and the directories it may leave empty.
+// Import plans the rip with Copy and names the files that go itself.
+func steps(in Input, p *Plan) []review.Step {
+	var out []review.Step
+	if n, swapped := renames(p); n > 0 {
+		st := review.Step{Phase: "rename", Action: plural(n, "file", "files")}
+		if len(swapped) > 0 {
+			st.Lines = []string{"through a temporary name: " + strings.Join(swapped, ", ")}
+		}
+		out = append(out, st)
 	}
 	if p.From == p.To {
-		if renamed == 0 {
-			return nil
-		}
-		return []review.Step{{Phase: "rename", Action: plural(renamed, "file", "files"), Lines: lines}}
+		return out
 	}
 	st := review.Step{Phase: "move", Action: "album to " + p.To + "/"}
-	if renamed > 0 {
-		st.Lines = append(st.Lines, "rename: "+plural(renamed, "file", "files"))
-	}
-	st.Lines = append(st.Lines, lines...)
 	var with []string
 	for _, rel := range in.Album.Other {
 		top, _, nested := strings.Cut(rel, "/")
@@ -352,7 +353,7 @@ func steps(in Input, p *Plan) []review.Step {
 	for _, d := range p.Prune {
 		st.Lines = append(st.Lines, "prune: "+d+"/ (if empty)")
 	}
-	return []review.Step{st}
+	return append(out, st)
 }
 
 func plural(n int, one, many string) string {

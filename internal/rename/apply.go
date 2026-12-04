@@ -61,12 +61,31 @@ func gather(n Need) (Facts, error) {
 	return f, nil
 }
 
+// Progress hears each step as it starts, as retag.Progress does.
+type Progress interface {
+	Step(phase, detail string, items int)
+}
+
+// Executor applies rename plans, telling Progress, when set, each step.
+type Executor struct {
+	Progress Progress
+}
+
+func (e Executor) step(phase, detail string) {
+	if e.Progress != nil {
+		e.Progress.Step(phase, detail, 0)
+	}
+}
+
 // Apply carries out a plan: files renamed in order, then the album
-// directory moved and the directories it left empty removed. Nothing is ever replaced. Cancelling ctx stops before the next
-// step.
-func Apply(ctx context.Context, p *Plan) error {
+// directory moved and the directories it left empty removed. Nothing is
+// ever replaced. Cancelling ctx stops before the next step.
+func (e Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return errors.New(strings.Join(p.Errors, "; "))
+	}
+	if n, _ := renames(p); n > 0 {
+		e.step("rename", plural(n, "file", "files"))
 	}
 	for _, m := range p.Moves {
 		if ctx.Err() != nil {
@@ -90,6 +109,7 @@ func Apply(ctx context.Context, p *Plan) error {
 	if ctx.Err() != nil {
 		return ErrInterrupted
 	}
+	e.step("move", "album")
 	if err := os.MkdirAll(filepath.Dir(p.To), 0o755); err != nil {
 		return err
 	}

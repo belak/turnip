@@ -58,17 +58,5 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if ctx.Err() != nil {
 		return n, retag.ErrInterrupted
 	}
-	switch r := p.Rename; {
-	case r.From != r.To:
-		e.Writer.Step("move", "album", 0)
-	case r.Changes():
-		n := 0
-		for _, m := range r.Moves {
-			if !strings.HasPrefix(m.To, rename.AsidePrefix) {
-				n++
-			}
-		}
-		e.Writer.Step("rename", retag.Files(n), 0)
-	}
-	return n, rename.Apply(ctx, p.Rename)
+	return n, rename.Executor{Progress: e.Writer}.Apply(ctx, p.Rename)
 }
