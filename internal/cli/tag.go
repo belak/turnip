@@ -21,6 +21,7 @@ type tagOpts struct {
 	local   bool
 	refresh bool
 	keep    string
+	init    bool
 	dryRun  bool
 }
 
@@ -56,21 +57,30 @@ func (o *tagOpts) keepFlag(fs *ff.FlagSet) {
 	fs.StringVar(&o.keep, 0, "keep", "", "seed `FIELDS` (comma-separated) as overrides from the current tags")
 }
 
+// initFlag adds --init, which only tag takes.
+func (o *tagOpts) initFlag(fs *ff.FlagSet) {
+	fs.BoolVar(&o.init, 0, "init", "only write a new turnip.toml, without asking; -n prints it")
+}
+
 func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("tag").SetParent(parent)
 	var o tagOpts
 	o.flags(flags)
 	o.keepFlag(flags)
+	o.initFlag(flags)
 	return &ff.Command{
 		Name:      "tag",
-		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR",
+		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [--init] [-n] DIR",
 		ShortHelp: "make an album's tags match its release and turnip.toml",
 		LongHelp: "DIR is an album directory, or a file in one. The release is\n" +
 			"--release, else mb_release in turnip.toml, else the MUSICBRAINZ_ALBUMID\n" +
 			"every file has, else asked for. Each file's text tags become its\n" +
 			"effective fields: its own [track] value in turnip.toml, else the\n" +
 			"[album] value, else MusicBrainz's. Tags outside tags.fields are\n" +
-			"removed; ReplayGain tags and pictures are left alone.\n\n" +
+			"removed; ReplayGain tags and pictures are left alone. A released\n" +
+			"album gets a turnip.toml only when --keep seeds overrides.\n\n" +
+			"--init only writes a new turnip.toml, with a table for every track,\n" +
+			"for the release the flags or tags name, without asking.\n\n" +
 			"The change screen waits for approval: [a] apply, [e] edit the\n" +
 			"proposed turnip.toml, [r] choose the release again (while there is\n" +
 			"no turnip.toml), [q] quit, [v] show all.",
@@ -92,6 +102,9 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
+	}
+	if o.init {
+		return a.initIntent(ctx, s, req, o)
 	}
 	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
 	if err != nil {
@@ -116,6 +129,34 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 			return nil
 		},
 	}, o.dryRun)
+}
+
+// initIntent writes the turnip.toml tag would create, without the
+// change screen or any tag writes. It never prompts for the release. Plan
+// errors are warned about: the file is where to fix them.
+func (a *app) initIntent(ctx context.Context, s *session, req tag.Request, o tagOpts) error {
+	if s.cur != nil {
+		return usageErr(fmt.Errorf("%s: already has %s", s.album.Dir, intent.FileName))
+	}
+	if _, _, ok := tag.Choose(req, nil, s.album); !ok {
+		return usageErr(fmt.Errorf("%s: no release in the tags; pass --release ID or --local", s.album.Dir))
+	}
+	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
+	if err != nil {
+		return err
+	}
+	for _, e := range tp.plan.Errors {
+		a.warn("%s", e)
+	}
+	if o.dryRun {
+		_, err := a.stdout.Write(tp.plan.Proposed)
+		return err
+	}
+	if err := intent.Write(s.album.Dir, tp.plan.Proposed); err != nil {
+		return failureErr(err)
+	}
+	fmt.Fprintf(a.stdout, "%s: %s written\n", s.album.Dir, intent.FileName)
+	return nil
 }
 
 func (a *app) applied(dir string, intentWritten bool, files int) {

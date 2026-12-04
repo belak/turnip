@@ -26,7 +26,7 @@ func TestTagFirstRunFromTags(t *testing.T) {
 	assert.Contains(t, out, "from tags, refreshed)")
 	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1\n")
 	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n (nothing replaces it")
-	assert.Contains(t, out, "write    turnip.toml (new)")
+	assert.NotContains(t, out, "turnip.toml", "no overrides, no turnip.toml")
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
 	_, err := os.Stat(filepath.Join(e.dir, "cache", "turnip", "releases", testkit.MBID(1)+".json"))
 	assert.NoError(t, err, "a fetched release is cached even by -n")
@@ -38,13 +38,14 @@ func TestTagFirstRunFromTags(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, dir+": turnip.toml written, 2 files written")
+	assert.Contains(t, out, dir+": 2 files written")
 	got := readTags(t, filepath.Join(dir, "01 song1.flac"))
 	assert.Equal(t, []string{"Track 1"}, got["TITLE"])
 	assert.Equal(t, []string{"rt-1-1"}, got["MUSICBRAINZ_RELEASETRACKID"])
 	assert.Equal(t, []string{"-3.00 dB"}, got["REPLAYGAIN_TRACK_GAIN"], "tag leaves ReplayGain alone")
 	assert.Zero(t, got["GENRE"])
-	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `mb_release = "`+testkit.MBID(1)+`"`)
+	_, err = os.Stat(filepath.Join(dir, "turnip.toml"))
+	assert.True(t, os.IsNotExist(err), "the tags name the release")
 	code, out, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, dir+": up to date\n", out)
@@ -66,8 +67,10 @@ func TestTagReleaseAndLocal(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
 
-	// turnip.toml settles the release now: another one, or local, is
+	// With turnip.toml, it settles the release: another one, or local, is
 	// refused with what to do instead.
+	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	assert.Equal(t, exitOK, code, stderr)
 	code, _, stderr = e.cmd(t, "tag", "-n", "--release", testkit.MBID(2), dir)
 	assert.Equal(t, exitUsage, code)
 	assert.Contains(t, stderr, "set mb_release in it")
@@ -124,7 +127,7 @@ func TestTagPrompt(t *testing.T) {
 	assert.Contains(t, stderr, "[1] Album | Artist | 2000 US | CAT-2 | CD | 2 tracks | durations fit")
 	assert.Contains(t, stderr, "[2] Album | Artist | 2000 US | CAT-1 | 3 tracks | 3 tracks for 2 files")
 	assert.Contains(t, out, "from chosen")
-	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
+	assert.Equal(t, []string{testkit.MBID(2)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
 
 	// Skip writes nothing.
 	other := e.rip(t, "b", 2)
@@ -163,7 +166,7 @@ func TestTagChooseAgain(t *testing.T) {
 	}
 	assert.Equal(t, 1, searches)
 	assert.Contains(t, out, "release: "+testkit.MBID(2)+" (from chosen")
-	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
+	assert.Equal(t, []string{testkit.MBID(2)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
 
 	// Once turnip.toml is edited, its mb_release names the release.
 	other := e.rip(t, "b", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
@@ -222,6 +225,8 @@ func TestTagRefresh(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
 	code, _, stderr := e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
+	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	assert.Equal(t, exitOK, code, stderr)
 
 	code, out, _ := e.cmd(t, "tag", "--refresh", "-n", dir)
 	assert.Equal(t, exitOK, code, out)
@@ -258,7 +263,7 @@ func TestTagLostCacheIsARefresh(t *testing.T) {
 	srv.update(testkit.MBID(1), func(r *mb.Release) { r.Title = "Renamed" })
 	code, out, _ := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "from turnip.toml, refreshed)")
+	assert.Contains(t, out, "from tags, refreshed)")
 	assert.Contains(t, squash(out), "Album -> Renamed")
 }
 
@@ -270,9 +275,9 @@ func TestTagCrashAfterIntent(t *testing.T) {
 	srv := newMBServer(t)
 	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2}))
 	srv.add(testkit.Release(2, testkit.ReleaseOpts{Tracks: 2, Title: "Second"}))
-	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "GENRE", "Rock")
 
-	e.crashAt(t, crash.IntentWritten, "a\n", "tag", "--release", testkit.MBID(2), dir)
+	e.crashAt(t, crash.IntentWritten, "a\n", "tag", "--release", testkit.MBID(2), "--keep", "genre", dir)
 	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
 	assert.Equal(t, []string{testkit.MBID(1)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
 
@@ -353,4 +358,39 @@ func TestTagPlanErrors(t *testing.T) {
 	code, out, _ := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, out, "error: 02 song2.flac maps to no track on the release")
+}
+
+// TestTagInit writes turnip.toml alone, without asking: from the release
+// the tags name, --release, or --local.
+func TestTagInit(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2}))
+	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "GENRE", "Rock")
+	before := hashTree(t, dir)
+
+	code, out, stderr := e.cmd(t, "tag", "--init", "-n", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, `mb_release = "`+testkit.MBID(1)+`"`)
+	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
+
+	code, out, stderr = e.cmd(t, "tag", "--init", "--keep", "genre", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, dir+": turnip.toml written\n", out)
+	text := readFile(t, filepath.Join(dir, "turnip.toml"))
+	assert.Contains(t, text, `mb_release = "`+testkit.MBID(1)+`"`)
+	assert.Contains(t, text, "[album]\ngenre = \"Rock\"\n")
+	assert.Equal(t, []string{"Song 1"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["TITLE"], "no tags written")
+
+	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "already has turnip.toml")
+
+	other := e.rip(t, "b", 2)
+	code, _, stderr = e.answer(t, "", "tag", "--init", other)
+	assert.Equal(t, exitUsage, code, "no prompt, even on a terminal")
+	assert.Contains(t, stderr, "no release in the tags; pass --release ID or --local")
+	code, _, stderr = e.cmd(t, "tag", "--init", "--local", other)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, readFile(t, filepath.Join(other, "turnip.toml")), `mb_release = ""`)
 }

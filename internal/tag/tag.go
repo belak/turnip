@@ -120,8 +120,9 @@ type Plan struct {
 	// text the user saved in the editor. Nil leaves the file alone.
 	Intent  []byte
 	Created bool
-	// Proposed is the turnip.toml the editor opens: what the plan would
-	// leave, written or not.
+	// Proposed is the turnip.toml the editor opens and tag --init
+	// writes: the file on disk or saved, else the one turnip would
+	// create, written or not.
 	Proposed []byte
 	Edits    []retag.Edit
 	// Effective holds each file's effective fields, aligned with the

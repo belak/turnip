@@ -28,9 +28,11 @@ var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 // no value) are in Plan.Errors, and the plan still has a screen and a
 // proposed turnip.toml to edit.
 //
-// turnip writes turnip.toml only when it creates it, with a table for
-// every track. After that the file is the user's: it is written only as
-// the user saved it in the editor.
+// turnip creates turnip.toml, with a table for every track, for a local
+// album or when --keep seeds overrides; a released album without
+// overrides needs none, since its tags name the release. After that the
+// file is the user's: it is written only as the user saved it in the
+// editor.
 func Make(in Input) (*Plan, error) {
 	if err := CheckKeep(in.Keep, in.Fields); err != nil {
 		return nil, err
@@ -219,6 +221,11 @@ func (pl *planner) keep() {
 	}
 }
 
+// overrides reports whether --keep seeded any override.
+func (pl *planner) overrides() bool {
+	return len(pl.album) > 0 || slices.ContainsFunc(pl.track, func(l meta.Layer) bool { return len(l) > 0 })
+}
+
 // redundant describes the overrides equal to the release: a track's own
 // value equal to its track's, or an [album] value equal on every track.
 func (pl *planner) redundant() []string {
@@ -365,7 +372,8 @@ func (pl *planner) finish() {
 	switch {
 	case pl.creating() && pl.in.Target.Local:
 		d := intent.Local(pl.files, pl.localValues(), pl.comments(p.Effective), pl.in.Fields)
-		p.Intent = intent.Render(d)
+		p.Proposed = intent.Render(d)
+		p.Intent = p.Proposed
 	case pl.creating():
 		d := intent.Released(pl.in.Release.ID, pl.files, pl.comments(p.Effective), pl.in.Fields)
 		d.Album = pl.album
@@ -377,15 +385,17 @@ func (pl *planner) finish() {
 				}
 			}
 		}
-		p.Intent = intent.Render(d)
+		p.Proposed = intent.Render(d)
+		if pl.overrides() {
+			p.Intent = p.Proposed
+		}
 	case pl.in.Disk == nil || !bytes.Equal(pl.in.Cur.Text, pl.in.Disk.Text):
 		p.Intent = pl.in.Cur.Text
-	}
-	p.Created = p.Intent != nil && pl.in.Disk == nil
-	p.Proposed = p.Intent
-	if p.Intent == nil {
+		p.Proposed = p.Intent
+	default:
 		p.Proposed = pl.in.Cur.Text
 	}
+	p.Created = p.Intent != nil && pl.in.Disk == nil
 	if pl.in.Cur != nil {
 		p.Gain, p.Art = pl.in.Cur.Gain, pl.in.Cur.Art
 	}

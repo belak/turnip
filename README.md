@@ -51,7 +51,8 @@ main tag is left out, or shown as the field's old value (`DATE: 1959
 (YEAR) -> 1997`), and so is a false flag such as `COMPILATION=0`, which
 means what no tag does. `v` shows every tag and every duration.
 
-- `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
+- `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [--init] [-n]
+  DIR`
   makes the album's text tags match its effective fields. The release is
   `--release`, else `mb_release` in `turnip.toml`, else the
   `MUSICBRAINZ_ALBUMID` every file has, else a prompt that searches
@@ -69,8 +70,13 @@ means what no tag does. `v` shows every tag and every duration.
   ARTIST`, `YEAR`, or `TOTALDISCS`, are read when the main tag is missing
   and replaced by it. A released album always gets the
   `MUSICBRAINZ_ALBUMID`, `_RELEASETRACKID`, and `_TRACKID` tags, which
-  matching uses. `--keep genre,lyrics` seeds overrides from the current
-  tags into a new `turnip.toml`. Once the file exists, `--release`,
+  matching uses, so a released album needs no `turnip.toml` until it has
+  overrides. `--keep genre,lyrics` seeds overrides from the current tags
+  into a new `turnip.toml`. `--init` only writes a new `turnip.toml`, with
+  a table for every track, for the release `--release`, `--local`, or the
+  tags name, without the change screen or a prompt (`-n` prints it); it
+  is how to start overriding an album already tagged. Saving from `e` on
+  the change screen writes the file too. Once the file exists, `--release`,
   `--local`, and `--keep` are refused with what to edit instead. The
   change screen waits for `[a] apply`, `[e] edit` (the proposed
   `turnip.toml`, re-planned when saved), `[r] release`, `[q] quit`, or
@@ -103,7 +109,8 @@ means what no tag does. `v` shows every tag and every duration.
   the same way.
 - `fix [--release ID] [--local] [--refresh] [--root R] [-n] DIR` runs
   `tag`, `art`, `gain`, and `rename` together, with one change screen and
-  one approval. It writes `turnip.toml`, measures ReplayGain if needed,
+  one approval. It writes `turnip.toml` if tag would, measures ReplayGain
+  if needed,
   writes each file once (text tags, cover, and gain tags together), and
   renames last. `--refresh` fetches the release again; only `art
   --refresh` redoes the cover. `fix` has no `--keep`: run `tag --keep`
@@ -153,9 +160,11 @@ pregap track's number), or `false` is an error. `mb_release` is a bare
 release ID; turnip takes no URLs anywhere. `gain` and `art` (`"album"` or
 `"track"`) set the modes for those tools.
 
-Turnip writes the file only when it creates it: a table for every track,
-keyed by the track's audio, with a comment naming it (`# 3. Blue in
-Green`). After that it is yours, and turnip only reads it (or writes what
+Turnip creates the file for a local album, for `--keep`, or for `tag
+--init`; a released album without overrides has none, since its
+`MUSICBRAINZ_ALBUMID` tags name the release. A new file has a table for
+every track, keyed by the track's audio, with a comment naming it (`# 3.
+Blue in Green`). After that it is yours, and turnip only reads it (or writes what
 you save from `e` on the change screen). To change the release, set
 `mb_release`; to make a released album local, delete the file and run
 `tag --local`, which takes the current tags. An override that comes to

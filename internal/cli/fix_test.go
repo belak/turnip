@@ -30,7 +30,6 @@ func TestFix(t *testing.T) {
 		"also removed: COMMENT",
 		"ART\n  source: the Cover Art Archive, 1200x1200 JPEG\n  target: cover.jpg\n  embedded: 1024x1024 JPEG, in 2 files\n",
 		"STEPS\n" +
-			"  write    turnip.toml (new)\n" +
 			"  measure  replaygain for 2 tracks (album)\n" +
 			"  write    cover.jpg\n" +
 			"  write    2 files: tags, ids, cover, replaygain\n" +
@@ -49,14 +48,15 @@ func TestFix(t *testing.T) {
 		"[ OK ] rename 2 files", "[ OK ] move album"} {
 		assert.Contains(t, squash(stderr), step+"\n")
 	}
-	assert.Contains(t, out, "turnip.toml written, 2 files written")
+	assert.Contains(t, out, ": 2 files written")
+	assert.NotContains(t, out, "turnip.toml")
 	assert.Contains(t, out, "moved to "+target+"/")
 	f, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"Blue in Green"}, f.Tags["TITLE"])
 	assert.NotZero(t, f.Tags["REPLAYGAIN_ALBUM_GAIN"])
 	assert.Equal(t, 1, len(f.Images))
-	for _, name := range []string{"cover.jpg", "turnip.toml", "rip.log"} {
+	for _, name := range []string{"cover.jpg", "rip.log"} {
 		_, err := os.Stat(filepath.Join(target, name))
 		assert.NoError(t, err, name)
 	}

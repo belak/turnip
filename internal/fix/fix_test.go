@@ -151,7 +151,7 @@ func TestStandaloneLaw(t *testing.T) {
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)
-	cur := readIntent(t, a)
+	assert.Zero(t, readIntent(t, a), "no overrides, no turnip.toml")
 
 	rin, err := rename.Load(rename.Input{Album: a, Values: rename.FromTags(a), Root: w.root, Paths: renderer(t)})
 	assert.NoError(t, err)
@@ -160,11 +160,11 @@ func TestStandaloneLaw(t *testing.T) {
 	assert.Equal(t, p.Rename.Moves, alone.Moves)
 	assert.Equal(t, p.Rename.Names, alone.Names)
 
-	gin, err := gain.Load(w.cache, gain.Input{Album: a, Mode: cur.Gain})
+	gin, err := gain.Load(w.cache, gain.Input{Album: a})
 	assert.NoError(t, err)
 	assert.Equal(t, p.Gain.Measure, gain.Make(gin).Measure)
 
-	ain := art.Input{Album: a, Mode: cur.Art, Policy: art.FromConfig(config.Default().Art), Release: cur.Release}
+	ain := art.Input{Album: a, Policy: art.FromConfig(config.Default().Art), Release: tag.ReleaseInTags(a)}
 	ain, err = art.Load(ctx, w.cache, testkit.NoCoverArt{}, ain)
 	assert.NoError(t, err)
 	artAlone := art.Make(ain)

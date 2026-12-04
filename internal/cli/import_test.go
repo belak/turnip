@@ -129,8 +129,9 @@ func TestImportChooseAgain(t *testing.T) {
 	code, out, stderr := e.answer(t, "r\n"+testkit.MBID(2)+"\na\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "imported: "+target+"/\n")
-	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), testkit.MBID(2))
-	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(target, "01. Other.flac"))["TITLE"])
+	got := readTags(t, filepath.Join(target, "01. Other.flac"))
+	assert.Equal(t, []string{"Other"}, got["TITLE"])
+	assert.Equal(t, []string{testkit.MBID(2)}, got["MUSICBRAINZ_ALBUMID"])
 }
 
 // TestImportMoveConfig moves by import.move, which --copy overrides for

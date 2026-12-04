@@ -48,11 +48,14 @@ func make_(t *testing.T, in tag.Input) *tag.Plan {
 	return p
 }
 
-// tagged is the rip after its first tag.
+// tagged is the rip after its first tag, with the turnip.toml tag --init
+// writes.
 func tagged(t *testing.T) (*inspect.Album, []byte) {
 	t.Helper()
 	in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
-	return applied(in.Album, nil, make_(t, in))
+	p := make_(t, in)
+	a, _ := applied(in.Album, nil, p)
+	return a, p.Proposed
 }
 
 func setTitle(r *mb.Release, pos int, title string) *mb.Release {
@@ -110,6 +113,8 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
+		assert.Zero(t, p.Intent, "the tags name the release")
+		assert.Contains(t, string(p.Proposed), `mb_release = "`+testkit.MBID(1)+`"`)
 		assert.Equal(t, 3, len(p.Edits))
 		for _, e := range p.Edits {
 			assert.Zero(t, e.Change.Gain, "tag leaves ReplayGain alone")
@@ -329,7 +334,8 @@ func TestScreens(t *testing.T) {
 		assert.Equal(t, []string{"0"}, hidden.Change.Text["TRACKNUMBER"])
 		assert.Equal(t, []string{"2"}, hidden.Change.Text["TRACKTOTAL"], "MusicBrainz does not count the pregap track")
 		assert.Equal(t, []string{"rt-1-0"}, hidden.Change.Text["MUSICBRAINZ_RELEASETRACKID"])
-		assert.Contains(t, string(p.Intent), "]   # 0. Hidden\n")
+		assert.Zero(t, p.Intent, "no overrides, no turnip.toml")
+		assert.Contains(t, string(p.Proposed), "]   # 0. Hidden\n")
 		assertIdempotent(t, in, p)
 	})
 
