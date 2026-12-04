@@ -10,7 +10,6 @@ import (
 
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
-	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 )
@@ -97,7 +96,7 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 		proposed: func() []byte { return tp.plan.Proposed },
 		replan:   tp.replan,
 		apply: func(ctx context.Context) error {
-			ex := &tag.Executor{Writer: &retag.Writer{FLAC: s.flac}}
+			ex := &tag.Executor{Writer: a.writer(s)}
 			if err := ex.Apply(ctx, tp.plan); err != nil {
 				return err
 			}

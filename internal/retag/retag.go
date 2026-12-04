@@ -78,6 +78,17 @@ type Writer struct {
 	FLAC flac.Helper
 	// Done counts the files written.
 	Done int
+	// Progress, when set, is told each step as it starts.
+	Progress func(msg string)
+}
+
+// Report tells Progress about a step, if it is set. The executors that
+// write through w report their other steps here too; a nil w reports
+// nothing.
+func (w *Writer) Report(format string, args ...any) {
+	if w != nil && w.Progress != nil {
+		w.Progress(fmt.Sprintf(format, args...))
+	}
 }
 
 // Apply writes each edit to its file in dir. Cancelling ctx stops before
@@ -102,10 +113,11 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
 	defer func() { _ = os.RemoveAll(stage) }()
 
 	work := context.WithoutCancel(ctx)
-	for _, e := range todo {
+	for i, e := range todo {
 		if ctx.Err() != nil {
 			return ErrInterrupted
 		}
+		w.Report("writing %d/%d %s", i+1, len(todo), e.Name)
 		if err := w.write(work, dir, stage, e); err != nil {
 			return fmt.Errorf("%s: %w", filepath.Join(dir, e.Name), err)
 		}

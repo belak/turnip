@@ -38,6 +38,10 @@ func TestFix(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "fix", dir)
 	assert.Equal(t, exitOK, code, stderr)
+	for _, step := range []string{"measuring ReplayGain for 2 tracks…", "writing cover.jpg",
+		"writing 1/2 01 song1.flac", "writing 2/2 02 song2.flac", "moving to " + target + "/"} {
+		assert.Contains(t, stderr, step+"\n")
+	}
 	assert.Contains(t, out, "turnip.toml written, 2 files written")
 	assert.Contains(t, out, "moved to "+target+"/")
 	f, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))

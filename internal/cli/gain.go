@@ -8,7 +8,6 @@ import (
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/gain"
-	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/rsgain"
 )
@@ -52,7 +51,7 @@ func (a *app) gain(ctx context.Context, arg string, dryRun bool) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			w := &retag.Writer{FLAC: s.flac}
+			w := a.writer(s)
 			ex := &gain.Executor{Cache: s.cache, RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain}, Writer: w}
 			if err := ex.Apply(ctx, p); err != nil {
 				return err

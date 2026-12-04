@@ -36,6 +36,7 @@ func TestImport(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, stderr, "copying 1/")
 	assert.Contains(t, out, src+": imported to "+target+"/")
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
 	assert.Equal(t, []string{"So What"}, readTags(t, filepath.Join(target, "01. So What.flac"))["TITLE"])

@@ -74,7 +74,8 @@ func Select(a *inspect.Album, s config.Sidecars) (copied, left []string) {
 // Copy copies files (relative to src) into a fresh staging directory dst,
 // replacing any left by an earlier run, and verifies each copy: content
 // hashes for every file, and flac -t with the audio identity for audio.
-func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album, h flac.Helper) error {
+// report, when set, is told each file as it starts.
+func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album, h flac.Helper, report func(string)) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return fmt.Errorf("remove leftover staging: %w", err)
 	}
@@ -82,9 +83,12 @@ func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album
 	for _, f := range a.Files {
 		ids[f.Name] = f.AudioID
 	}
-	for _, rel := range files {
+	for i, rel := range files {
 		if ctx.Err() != nil {
 			return retag.ErrInterrupted
+		}
+		if report != nil {
+			report(fmt.Sprintf("copying %d/%d %s", i+1, len(files), rel))
 		}
 		to := filepath.Join(dst, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {

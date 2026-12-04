@@ -19,6 +19,7 @@ import (
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/mb"
+	"github.com/belak/turnip/internal/retag"
 )
 
 // Exit codes.
@@ -214,6 +215,14 @@ func (a *app) musicBrainz(cfg *config.Config) *mb.Client {
 		c.Limiter = mb.NewLimiter(s.Interval)
 	}
 	return c
+}
+
+// progress prints a step of an apply on stderr.
+func (a *app) progress(msg string) { fmt.Fprintln(a.stderr, msg) }
+
+// writer returns a writer for the album's files that reports progress.
+func (a *app) writer(s *session) *retag.Writer {
+	return &retag.Writer{FLAC: s.flac, Progress: a.progress}
 }
 
 func (a *app) warn(format string, args ...any) {

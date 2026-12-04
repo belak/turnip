@@ -171,6 +171,9 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return fmt.Errorf("%s", strings.Join(p.Errors, "; "))
 	}
+	if p.Cover != nil {
+		e.Writer.Report("writing %s", p.Cover.Name)
+	}
 	if err := WriteCover(p); err != nil {
 		return err
 	}

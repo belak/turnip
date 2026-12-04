@@ -89,7 +89,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	}
 	loop.apply = func(ctx context.Context) error {
 		if !staged {
-			if err := importer.Copy(ctx, src, staging, copied, s.album, s.flac); err != nil {
+			if err := importer.Copy(ctx, src, staging, copied, s.album, s.flac, a.progress); err != nil {
 				return err
 			}
 			staged = true
@@ -104,7 +104,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			}
 			fp = onCopy
 		}
-		if err := fp.s.fixExecutor().Apply(ctx, fp.plan); err != nil {
+		if err := a.fixExecutor(fp.s).Apply(ctx, fp.plan); err != nil {
 			return err
 		}
 		applied = true

@@ -8,7 +8,6 @@ import (
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/art"
-	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 )
@@ -63,7 +62,7 @@ func (a *app) art(ctx context.Context, arg string, refresh, dryRun bool) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			ex := &art.Executor{Writer: &retag.Writer{FLAC: s.flac}}
+			ex := &art.Executor{Writer: a.writer(s)}
 			if err := ex.Apply(ctx, p); err != nil {
 				return err
 			}

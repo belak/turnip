@@ -9,7 +9,6 @@ import (
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/paths"
-	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/rsgain"
 )
@@ -115,7 +114,7 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 		proposed: func() []byte { return fp.tp.plan.Proposed },
 		replan:   fp.replan,
 		apply: func(ctx context.Context) error {
-			ex := s.fixExecutor()
+			ex := a.fixExecutor(s)
 			if err := ex.Apply(ctx, fp.plan); err != nil {
 				return err
 			}
@@ -126,9 +125,9 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	}, o.dryRun)
 }
 
-func (s *session) fixExecutor() *fix.Executor {
+func (a *app) fixExecutor(s *session) *fix.Executor {
 	return &fix.Executor{
-		Writer: &retag.Writer{FLAC: s.flac},
+		Writer: a.writer(s),
 		Cache:  s.cache,
 		RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain},
 	}

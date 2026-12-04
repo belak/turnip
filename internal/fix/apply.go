@@ -31,7 +31,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 		return err
 	}
 	if len(p.Gain.Measure) > 0 {
-		g, err := (&gain.Executor{Cache: e.Cache, RSGain: e.RSGain}).Measure(ctx, p.Gain)
+		g, err := (&gain.Executor{Cache: e.Cache, RSGain: e.RSGain, Writer: e.Writer}).Measure(ctx, p.Gain)
 		if err != nil {
 			return err
 		}
@@ -39,6 +39,9 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 		if len(p.Errors) > 0 {
 			return errors.New(strings.Join(p.Errors, "; "))
 		}
+	}
+	if p.Art.Cover != nil {
+		e.Writer.Report("writing %s", p.Art.Cover.Name)
 	}
 	if err := art.WriteCover(p.Art); err != nil {
 		return err
@@ -48,6 +51,12 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	}
 	if ctx.Err() != nil {
 		return retag.ErrInterrupted
+	}
+	switch r := p.Rename; {
+	case r.From != r.To:
+		e.Writer.Report("moving to %s/", r.To)
+	case r.Changes():
+		e.Writer.Report("renaming files")
 	}
 	return rename.Apply(ctx, p.Rename)
 }
