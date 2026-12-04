@@ -31,7 +31,7 @@ changes exits 1 instead of applying; `q` at the screen exits 0 with
 nothing written. Each file is written to a verified copy inside the album
 directory and renamed over the original, so a crash leaves either the old
 file or the new one. While a change is applied, stderr shows a line for
-each step (copy, measure ReplayGain, write, move, and clean up for
+each step (copy, measure ReplayGain, write, move, and cleanup for
 `--move`): on a terminal the step under way updates in place with the
 file it is on, then ends as `[  OK  ]`, or `[FAILED]` where it stopped. `-v`
 (`--verbose`) also prints every file copied or written on a line of its

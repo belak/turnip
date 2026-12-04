@@ -192,7 +192,7 @@ func (a *app) alreadyImported(ctx context.Context, s *session, target string, o 
 // removeSource is --move's step: it removes the files import took from
 // src.
 func removeSource(p *progress, src string, files []string) error {
-	p.Step("clean up", retag.Files(len(files))+" from the rip", 0)
+	p.Step("cleanup", retag.Files(len(files))+" from the rip", 0)
 	if err := importer.RemoveSource(src, files); err != nil {
 		return fmt.Errorf("removing the rip's files failed: %w", err)
 	}

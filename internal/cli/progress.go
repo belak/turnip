@@ -9,7 +9,7 @@ import (
 // progress shows an apply's steps on stderr, one line each, under a
 // status column as systemd prints one: "[ .... ]" while a step runs,
 // "[  OK  ]" once it is done, "[FAILED]" with the item it stopped at; with
-// color, the label is grey and what it acted on bold. On
+// color, the phase is grey and its action bold. On
 // a terminal the running step updates in place with its item; elsewhere
 // only the finished lines are printed. Verbose adds a line for every
 // item, as a log. A blank line sets the steps apart from the
@@ -26,7 +26,7 @@ type progress struct {
 	// started is set once a step has been shown.
 	started       bool
 	open          bool
-	label, detail string
+	phase, detail string
 	items, n      int
 	item          string
 }
@@ -47,13 +47,13 @@ func (a *app) withProgress(apply func(p *progress) error) error {
 	return err
 }
 
-func (p *progress) Step(label, detail string, items int) {
+func (p *progress) Step(phase, detail string, items int) {
 	p.end(true)
 	if !p.started {
 		fmt.Fprintln(p.w)
 		p.started = true
 	}
-	p.open, p.label, p.detail, p.items, p.n, p.item = true, label, detail, items, 0, ""
+	p.open, p.phase, p.detail, p.items, p.n, p.item = true, phase, detail, items, 0, ""
 	p.draw()
 }
 
@@ -61,7 +61,7 @@ func (p *progress) Item(name string) {
 	p.n++
 	p.item = name
 	if p.verbose {
-		fmt.Fprintf(p.w, "  %s %d/%d %s\n", p.label, p.n, p.items, name)
+		fmt.Fprintf(p.w, "  %s %d/%d %s\n", p.phase, p.n, p.items, name)
 	}
 	p.draw()
 }
@@ -74,24 +74,24 @@ func (p *progress) status() string {
 	return fmt.Sprintf("%d/%d  %s", p.n, p.items, p.item)
 }
 
-// labelWidth fits the longest label, "clean up".
-const labelWidth = 8
+// phaseWidth fits the longest phases, "measure" and "cleanup".
+const phaseWidth = 7
 
-// line lays out a step: its status in brackets (word, centered in six
-// columns, painted color), its label in grey, and s in bold, two spaces
-// apart. With cut set, s is cut so the line fits the terminal.
+// line lays out a step in three columns, two spaces apart: its status in
+// brackets (word, centered in six columns, painted color), its phase in
+// grey, and its action s in bold. With cut set, s is cut so the line fits the terminal.
 func (p *progress) line(word, color, s string, cut bool) string {
 	status := fmt.Sprintf("%*s", (6+len(word))/2, word)
 	status += strings.Repeat(" ", 6-len(status))
-	pad := strings.Repeat(" ", labelWidth-len(p.label))
+	pad := strings.Repeat(" ", phaseWidth-len(p.phase))
 	if r := []rune(s); cut && p.width > 0 {
-		room := p.width - 1 - len("[      ]    ") - labelWidth
+		room := p.width - 1 - len("[      ]    ") - phaseWidth
 		s = string(r[:max(0, min(len(r), room))])
 	}
 	if color != "" {
 		status = strings.Replace(status, word, p.paint(color, word), 1)
 	}
-	return "[" + status + "]  " + p.paint("90", p.label) + pad + "  " + p.paint("1", s)
+	return "[" + status + "]  " + p.paint("90", p.phase) + pad + "  " + p.paint("1", s)
 }
 
 // draw rewrites the live line.
