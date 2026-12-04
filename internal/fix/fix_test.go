@@ -57,7 +57,7 @@ func rip(t *testing.T, dir string) {
 }
 
 // plan makes fix's plan for dir, as the CLI does.
-func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
+func (w world) plan(t *testing.T, dir string) *fix.Plan {
 	t.Helper()
 	ctx := context.Background()
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
@@ -68,22 +68,20 @@ func (w world) plan(t *testing.T, dir string) (*fix.Plan, gain.Input) {
 	tp, err := tag.Make(in)
 	assert.NoError(t, err)
 
-	rin := fix.RenameInput(a, tp)
-	rin.Root, rin.Paths = w.root, renderer(t)
-	rin.Facts, err = rename.Gather(rename.Needs(rin))
+	env := fix.Env{Cache: w.cache, CoverArt: noArt{}, Paths: renderer(t), Policy: art.FromConfig(config.Default().Art), Root: w.root}
+	inputs, err := fix.Load(ctx, env, a, tp)
 	assert.NoError(t, err)
-
-	gin := fix.GainInput(a, tp)
-	gin.Measured, err = gain.Load(w.cache, gain.Needs(gin))
-	assert.NoError(t, err)
-
-	ain := fix.ArtInput(a, tp)
-	ain.Policy = art.FromConfig(config.Default().Art)
-	ain.Covers, ain.Named, err = art.ReadLocal(a, ain.Policy)
-	assert.NoError(t, err)
-
-	return fix.Compose(tp, rename.Make(rin), gain.Make(gin), art.Make(ain)), gin
+	return fix.Make(tp, inputs)
 }
+
+// noArt is a Cover Art Archive with no images for any release.
+type noArt struct{}
+
+func (noArt) CoverArtIndex(context.Context, string) ([]mb.CoverImage, []byte, error) {
+	return nil, []byte(`{"images":[]}`), nil
+}
+
+func (noArt) CoverArtImage(context.Context, string) ([]byte, error) { return nil, nil }
 
 // readIntent reads and parses the album's turnip.toml, nil when it has
 // none.
@@ -116,18 +114,13 @@ func newWorld(t *testing.T) (world, string) {
 }
 
 func (w world) executor() *fix.Executor {
-	writer := &retag.Writer{}
-	return &fix.Executor{
-		Tag:    &tag.Executor{Writer: writer},
-		Gain:   &gain.Executor{Cache: w.cache, RSGain: rsgain.Helper{}, Writer: writer},
-		Writer: writer,
-	}
+	return &fix.Executor{Writer: &retag.Writer{}, Cache: w.cache, RSGain: rsgain.Helper{}}
 }
 
 // TestIdempotent applies fix's plan and plans again: nothing to do.
 func TestIdempotent(t *testing.T) {
 	w, dir := newWorld(t)
-	p, gin := w.plan(t, dir)
+	p := w.plan(t, dir)
 	assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
 	assert.True(t, p.Changes())
 	assert.Equal(t, 1, len(p.Gain.Measure))
@@ -137,8 +130,7 @@ func TestIdempotent(t *testing.T) {
 	testkit.Golden(t, "screen.golden", strings.ReplaceAll(b.String(), filepath.Dir(w.root), "/tmp"))
 
 	ex := w.executor()
-	_, err := ex.Apply(context.Background(), p, gin)
-	assert.NoError(t, err)
+	assert.NoError(t, ex.Apply(context.Background(), p))
 	assert.Equal(t, 2, ex.Writer.Done, "each file written once")
 
 	target := filepath.Join(w.root, "Miles Davis", "Kind of Blue (1959)")
@@ -148,7 +140,7 @@ func TestIdempotent(t *testing.T) {
 	assert.NotZero(t, got.Tags["REPLAYGAIN_ALBUM_GAIN"])
 	assert.Equal(t, 1, len(got.Images))
 
-	again, _ := w.plan(t, target)
+	again := w.plan(t, target)
 	assert.False(t, again.Changes(), "tag %v rename %v gain %v art %v",
 		again.Tag.Changes(), again.Rename.Changes(), again.Gain.Changes(), again.Art.Changes())
 }
@@ -159,7 +151,7 @@ func TestIdempotent(t *testing.T) {
 func TestStandaloneLaw(t *testing.T) {
 	ctx := context.Background()
 	w, dir := newWorld(t)
-	p, _ := w.plan(t, dir)
+	p := w.plan(t, dir)
 
 	te := &tag.Executor{Writer: &retag.Writer{}}
 	assert.NoError(t, te.Apply(ctx, p.Tag))
@@ -168,21 +160,19 @@ func TestStandaloneLaw(t *testing.T) {
 	assert.NoError(t, err)
 	cur := readIntent(t, a)
 
-	rin := rename.Input{Album: a, Values: rename.FromTags(a), Root: w.root, Paths: renderer(t)}
-	rin.Facts, err = rename.Gather(rename.Needs(rin))
+	rin, err := rename.Load(rename.Input{Album: a, Values: rename.FromTags(a), Root: w.root, Paths: renderer(t)})
 	assert.NoError(t, err)
 	alone := rename.Make(rin)
 	assert.Equal(t, p.Rename.To, alone.To)
 	assert.Equal(t, p.Rename.Moves, alone.Moves)
 	assert.Equal(t, p.Rename.Names, alone.Names)
 
-	gin := gain.Input{Album: a, Mode: cur.Gain}
-	gin.Measured, err = gain.Load(w.cache, gain.Needs(gin))
+	gin, err := gain.Load(w.cache, gain.Input{Album: a, Mode: cur.Gain})
 	assert.NoError(t, err)
 	assert.Equal(t, p.Gain.Measure, gain.Make(gin).Measure)
 
 	ain := art.Input{Album: a, Mode: cur.Art, Policy: art.FromConfig(config.Default().Art), Release: cur.Release}
-	ain.Covers, ain.Named, err = art.ReadLocal(a, ain.Policy)
+	ain, err = art.Load(ctx, w.cache, noArt{}, ain)
 	assert.NoError(t, err)
 	artAlone := art.Make(ain)
 	assert.Equal(t, p.Art.Summary, artAlone.Summary)

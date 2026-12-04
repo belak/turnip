@@ -38,25 +38,6 @@ func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 	}
 }
 
-// artInput reads what an art plan needs into in, which names the album,
-// mode, and release; the Cover Art Archive is asked only when the plan
-// needs it.
-func (a *app) artInput(ctx context.Context, s *session, in art.Input) (art.Input, error) {
-	in.Policy = art.FromConfig(s.cfg.Art)
-	release, refresh := in.Release, in.Refresh
-	var err error
-	if in.Covers, in.Named, err = art.ReadLocal(s.album, in.Policy); err != nil {
-		return in, failureErr(err)
-	}
-	if art.NeedsRemote(in) {
-		remote := art.Remote{Cache: s.cache, Source: s.mb}
-		if in.Remote, err = remote.Front(ctx, release, refresh); err != nil {
-			a.warn("Cover Art Archive: %v; choosing from the local images", err)
-		}
-	}
-	return in, nil
-}
-
 // albumRelease is the release art uses: turnip.toml's, else the one every
 // file's tags name.
 func (s *session) albumRelease() string {
@@ -71,32 +52,25 @@ func (a *app) art(ctx context.Context, arg string, refresh, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	in := art.Input{Album: s.album, Release: s.albumRelease(), Refresh: refresh}
+	in := art.Input{Album: s.album, Policy: art.FromConfig(s.cfg.Art), Release: s.albumRelease(), Refresh: refresh}
 	if s.cur != nil {
 		in.Mode = s.cur.Art
 	}
-	in, err = a.artInput(ctx, s, in)
-	if err != nil {
-		return err
+	if in, err = art.Load(ctx, s.cache, s.mb, in); err != nil {
+		return failureErr(err)
 	}
 	p := art.Make(in)
-	if !p.Changes() && len(p.Errors) == 0 {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", p.Dir)
-		return nil
-	}
 	return a.runReview(ctx, &reviewLoop{
-		screen:    func() *review.Album { return &p.Screen },
-		changes:   p.Changes,
-		hasErrors: func() bool { return len(p.Errors) > 0 },
+		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			w := &retag.Writer{FLAC: s.flac}
-			if err := art.Apply(ctx, p, w); err != nil {
+			ex := &art.Executor{Writer: &retag.Writer{FLAC: s.flac}}
+			if err := ex.Apply(ctx, p); err != nil {
 				return err
 			}
 			if p.Cover != nil {
 				fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, p.Cover.Name)
 			}
-			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(w.Done, "file", "files"))
+			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(ex.Writer.Done, "file", "files"))
 			return nil
 		},
 	}, dryRun)

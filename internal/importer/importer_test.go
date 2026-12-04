@@ -19,6 +19,7 @@ import (
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
+	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 	"github.com/belak/turnip/internal/tags"
 	"github.com/belak/turnip/internal/testkit"
@@ -124,34 +125,46 @@ func TestRemoveSource(t *testing.T) {
 // samePlan is a fix plan with one of everything.
 func samePlan() *fix.Plan {
 	front := &tags.Picture{MIME: "image/jpeg", Data: []byte("jpg")}
-	edit := retag.Edit{Name: "01.flac", AudioID: "id", Change: tags.Change{
+	edit := retag.Edit{Name: "01.flac", AudioID: "id", Size: 10, ModTime: 1, Change: tags.Change{
 		Text: map[string][]string{"TITLE": {"One"}}, Gain: map[string][]string{"REPLAYGAIN_TRACK_GAIN": {"-1 dB"}},
 		Pictures: true, Front: front,
 	}}
 	return &fix.Plan{
 		Tag:    &tag.Plan{Intent: []byte("mb_release = \"\"\n")},
-		Rename: &rename.Plan{To: "/music/A", Names: []string{"01. One.flac"}, Moves: []rename.Move{{From: "01.flac", To: "01. One.flac"}}},
-		Gain:   &gain.Plan{Summary: "measure 1"},
-		Art:    &art.Plan{Summary: "cover", Cover: &art.Image{Name: "cover.jpg", Data: []byte("jpg")}},
+		Rename: &rename.Plan{To: "/music/A", Moves: []rename.Move{{From: "01.flac", To: "01. One.flac"}}},
+		Gain:   &gain.Plan{Measure: []gain.Job{{Key: "k", Files: []string{"01.flac"}, Album: true}}},
+		Art:    &art.Plan{Cover: &art.Image{Name: "cover.jpg", Data: []byte("jpg")}},
 		Edits:  []retag.Edit{edit},
+		Screen: review.Album{
+			Header: "One", Lines: []string{"release  x  from tags, fetched from MusicBrainz"},
+			From: "/src", To: "/music/A", Files: 1, Notes: []string{"art: cover", "ReplayGain: measure"},
+			Tracks: []review.Track{{Pos: "1", From: "01.flac", To: "01. One.flac"}},
+		},
 	}
 }
 
 // TestSame: plans made in two directories are the same when they apply the
-// same changes, and differ in any one of them.
+// same changes and show the same screen, and differ in any one of them.
 func TestSame(t *testing.T) {
 	assert.True(t, importer.Same(samePlan(), samePlan()))
+	copied := samePlan()
+	copied.Screen.From = "/music/.turnip-staging/src"
+	copied.Screen.Lines = []string{"release  x  from tags"}
+	copied.Edits[0].Size, copied.Edits[0].ModTime = 11, 2
+	assert.True(t, importer.Same(samePlan(), copied), "the directory, release line, and stat do not count")
 
 	for name, change := range map[string]func(p *fix.Plan){
 		"turnip.toml":  func(p *fix.Plan) { p.Tag.Intent = []byte("mb_release = \"x\"\n") },
-		"target":       func(p *fix.Plan) { p.Rename.To = "/music/B" },
-		"file names":   func(p *fix.Plan) { p.Rename.Names = []string{"1.flac"} },
+		"target":       func(p *fix.Plan) { p.Screen.To = "/music/B" },
+		"file name":    func(p *fix.Plan) { p.Screen.Tracks[0].To = "1.flac" },
 		"moves":        func(p *fix.Plan) { p.Rename.Moves = nil },
-		"gain":         func(p *fix.Plan) { p.Gain.Summary = "measure 2" },
-		"art summary":  func(p *fix.Plan) { p.Art.Summary = "keep" },
+		"measure":      func(p *fix.Plan) { p.Gain.Measure = nil },
+		"note":         func(p *fix.Plan) { p.Screen.Notes[0] = "art: keep" },
+		"warning":      func(p *fix.Plan) { p.Screen.Warnings = []string{"careful"} },
 		"cover data":   func(p *fix.Plan) { p.Art.Cover.Data = []byte("png") },
 		"no cover":     func(p *fix.Plan) { p.Art.Cover = nil },
-		"errors":       func(p *fix.Plan) { p.Errors = []string{"bad"} },
+		"remove":       func(p *fix.Plan) { p.Art.Remove = "cover.png" },
+		"errors":       func(p *fix.Plan) { p.Screen.Errors = []string{"bad"} },
 		"no edits":     func(p *fix.Plan) { p.Edits = nil },
 		"edit text":    func(p *fix.Plan) { p.Edits[0].Change.Text["TITLE"] = []string{"Two"} },
 		"edit gain":    func(p *fix.Plan) { p.Edits[0].Change.Gain = nil },

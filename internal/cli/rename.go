@@ -10,7 +10,6 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/review"
@@ -66,19 +65,6 @@ func (s *session) root(flag string) (string, error) {
 	return abs, nil
 }
 
-// renamePlan plans an album's renames from values.
-func (s *session) renamePlan(root string, values []meta.Values) (*rename.Plan, error) {
-	r, err := paths.New(s.cfg.Paths)
-	if err != nil {
-		return nil, usageErr(err)
-	}
-	in := rename.Input{Album: s.album, Values: values, Root: root, Paths: r}
-	if in.Facts, err = rename.Gather(rename.Needs(in)); err != nil {
-		return nil, failureErr(err)
-	}
-	return rename.Make(in), nil
-}
-
 func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
 	s, err := a.openAlbum(ctx, arg, false)
 	if err != nil {
@@ -88,18 +74,17 @@ func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.renamePlan(root, rename.FromTags(s.album))
+	r, err := paths.New(s.cfg.Paths)
 	if err != nil {
-		return err
+		return usageErr(err)
 	}
-	if !p.Changes() && len(p.Errors) == 0 {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", p.From)
-		return nil
+	in, err := rename.Load(rename.Input{Album: s.album, Values: rename.FromTags(s.album), Root: root, Paths: r})
+	if err != nil {
+		return failureErr(err)
 	}
+	p := rename.Make(in)
 	return a.runReview(ctx, &reviewLoop{
-		screen:    func() *review.Album { return &p.Screen },
-		changes:   p.Changes,
-		hasErrors: func() bool { return len(p.Errors) > 0 },
+		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
 			if err := rename.Apply(ctx, p); err != nil {
 				return err

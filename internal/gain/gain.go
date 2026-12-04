@@ -78,6 +78,9 @@ type Plan struct {
 	// Summary is the plan in one line, for fix's screen.
 	Summary string
 	Screen  review.Album
+	// in is what the plan was made from, for Executor to plan again once
+	// it has measured.
+	in Input
 }
 
 // Changes reports whether applying the plan does anything.
@@ -108,7 +111,7 @@ func ids(files []inspect.File) []string {
 // Make plans the gain tags.
 func Make(in Input) *Plan {
 	a := in.Album
-	p := &Plan{Dir: a.Dir, Mode: in.Mode}
+	p := &Plan{Dir: a.Dir, Mode: in.Mode, in: in}
 	want := make([]map[string][]string, len(a.Files))
 	if in.album() {
 		key := Key(ids(a.Files), true)

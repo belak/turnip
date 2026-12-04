@@ -1,16 +1,19 @@
 // Package fix composes the tag, rename, gain, and art stages into one plan
 // for one album: one screen, one approval, and one staged write per file
 // carrying the text tags, the ReplayGain tags, and the pictures together.
-// Composing is pure; Executor applies a plan.
+// Load reads what the stages need after tag; Make and Compose are pure;
+// Executor applies a plan.
 package fix
 
 import (
+	"context"
 	"slices"
-	"strings"
 
 	"github.com/belak/turnip/internal/art"
+	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
@@ -29,24 +32,52 @@ type Plan struct {
 	Screen review.Album
 }
 
-// RenameInput is rename's input inside fix: the fields come from tag's
-// plan, not the tags, so the names are the ones the files will have.
-func RenameInput(a *inspect.Album, t *tag.Plan) rename.Input {
-	return rename.Input{Album: a, Values: t.Effective}
+// Env is what fix reads besides the album and its tag plan.
+type Env struct {
+	Cache    cache.Cache
+	CoverArt art.CoverArt
+	Paths    *paths.Renderer
+	Policy   art.Policy
+	// Root is the absolute, symlink-free root the album moves under.
+	Root string
+	// Copy is set when the album is planned before import copies it under
+	// the root.
+	Copy bool
 }
 
-// GainInput is gain's input inside fix, with tag's planned mode.
-func GainInput(a *inspect.Album, t *tag.Plan) gain.Input {
-	return gain.Input{Album: a, Mode: t.Gain}
+// Inputs are the rename, gain, and art inputs that follow a tag plan.
+type Inputs struct {
+	Rename rename.Input
+	Gain   gain.Input
+	Art    art.Input
 }
 
-// ArtInput is art's input inside fix, with tag's planned mode and release.
-func ArtInput(a *inspect.Album, t *tag.Plan) art.Input {
-	in := art.Input{Album: a, Mode: t.Art}
-	if !t.Target.Local {
-		in.Release = t.Target.Release
+// Load reads what rename, gain, and art need to plan after t. They take
+// tag's planned fields, modes, and release, not the album's tags, so they
+// plan for the album as tag will leave it.
+func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, error) {
+	var in Inputs
+	var err error
+	r := rename.Input{Album: a, Values: t.Effective, Root: env.Root, Paths: env.Paths, Copy: env.Copy}
+	if in.Rename, err = rename.Load(r); err != nil {
+		return in, err
 	}
-	return in
+	if in.Gain, err = gain.Load(env.Cache, gain.Input{Album: a, Mode: t.Gain}); err != nil {
+		return in, err
+	}
+	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy}
+	if !t.Target.Local {
+		ai.Release = t.Target.Release
+	}
+	if in.Art, err = art.Load(ctx, env.Cache, env.CoverArt, ai); err != nil {
+		return in, err
+	}
+	return in, nil
+}
+
+// Make plans rename, gain, and art and composes them with t.
+func Make(t *tag.Plan, in Inputs) *Plan {
+	return Compose(t, rename.Make(in.Rename), gain.Make(in.Gain), art.Make(in.Art))
 }
 
 // Compose merges the stage plans. Two stages writing the same family of
@@ -68,6 +99,8 @@ func (p *Plan) Changes() bool {
 	return p.Tag.Changes() || p.Rename.Changes() || p.Gain.Changes() || p.Art.Changes()
 }
 
+// screen is tag's screen with rename's names and target, and a line each
+// for the cover and ReplayGain.
 func (p *Plan) screen() {
 	s := p.Tag.Screen
 	s.Tracks = slices.Clone(s.Tracks)
@@ -75,19 +108,14 @@ func (p *Plan) screen() {
 	s.Warnings = slices.Concat(s.Warnings, p.Art.Warnings)
 	s.To = p.Rename.To
 	names := map[string]string{}
-	for i, f := range p.Rename.Screen.Tracks {
-		names[f.From] = p.Rename.Screen.Tracks[i].To
+	for _, f := range p.Rename.Screen.Tracks {
+		names[f.From] = f.To
 	}
 	for i := range s.Tracks {
 		if to, ok := names[s.Tracks[i].From]; ok {
 			s.Tracks[i].To = to
 		}
 	}
-	s.Notes = slices.Concat(s.Notes, []string{p.Art.Summary, p.Gain.Summary})
-	for _, n := range p.Rename.Screen.Notes {
-		if !strings.Contains(strings.Join(s.Notes, "\n"), n) {
-			s.Notes = append(s.Notes, n)
-		}
-	}
+	s.Notes = slices.Concat(s.Notes, []string{p.Art.Summary, p.Gain.Summary}, p.Rename.Screen.Notes)
 	p.Screen = s
 }

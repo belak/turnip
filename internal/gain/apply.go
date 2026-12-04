@@ -17,21 +17,22 @@ type Measurer interface {
 	Measure(ctx context.Context, files []string, album bool) ([]rsgain.Result, error)
 }
 
-// Load reads the cached measurements for keys; a missing or unreadable
-// entry is left out, to be measured again.
-func Load(c cache.Cache, keys []string) (map[string]Measurement, error) {
+// Load reads the cached measurements Needs lists into in.Measured; a
+// missing or unreadable entry is left out, to be measured again.
+func Load(c cache.Cache, in Input) (Input, error) {
 	out := map[string]Measurement{}
-	for _, k := range keys {
+	for _, k := range Needs(in) {
 		var m Measurement
 		ok, err := c.GetJSON(Path(k), &m)
 		if err != nil {
-			return nil, err
+			return in, err
 		}
 		if ok && m.Tracks != nil {
 			out[k] = m
 		}
 	}
-	return out, nil
+	in.Measured = out
+	return in, nil
 }
 
 // Executor measures and writes gain plans.
@@ -42,8 +43,9 @@ type Executor struct {
 }
 
 // Measure takes a plan's measurements, stores each in the cache, and
-// returns in with them added. The files are only read.
-func (e *Executor) Measure(ctx context.Context, in Input, p *Plan) (Input, error) {
+// plans again with them. The files are only read.
+func (e *Executor) Measure(ctx context.Context, p *Plan) (*Plan, error) {
+	in := p.in
 	measured := maps.Clone(in.Measured)
 	if measured == nil {
 		measured = map[string]Measurement{}
@@ -59,7 +61,7 @@ func (e *Executor) Measure(ctx context.Context, in Input, p *Plan) (Input, error
 		}
 		res, err := e.RSGain.Measure(ctx, paths, j.Album)
 		if err != nil {
-			return in, fmt.Errorf("measure ReplayGain: %w", err)
+			return p, fmt.Errorf("measure ReplayGain: %w", err)
 		}
 		if j.Album {
 			m := Measurement{Settings: rsgain.Settings(true), Tracks: map[string]Value{},
@@ -68,7 +70,7 @@ func (e *Executor) Measure(ctx context.Context, in Input, p *Plan) (Input, error
 				m.Tracks[byName[name].AudioID] = Value{Gain: res[i].TrackGain, Peak: res[i].TrackPeak}
 			}
 			if err := e.Cache.PutJSON(Path(j.Key), m); err != nil {
-				return in, err
+				return p, err
 			}
 			measured[j.Key] = m
 			continue
@@ -80,23 +82,22 @@ func (e *Executor) Measure(ctx context.Context, in Input, p *Plan) (Input, error
 				id: {Gain: res[i].TrackGain, Peak: res[i].TrackPeak},
 			}}
 			if err := e.Cache.PutJSON(Path(key), m); err != nil {
-				return in, err
+				return p, err
 			}
 			measured[key] = m
 		}
 	}
 	in.Measured = measured
-	return in, nil
+	return Make(in), nil
 }
 
 // Apply measures what the plan needs, plans again, and writes the tags.
-func (e *Executor) Apply(ctx context.Context, in Input, p *Plan) (*Plan, error) {
+func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Measure) > 0 {
 		var err error
-		if in, err = e.Measure(ctx, in, p); err != nil {
-			return p, err
+		if p, err = e.Measure(ctx, p); err != nil {
+			return err
 		}
-		p = Make(in)
 	}
-	return p, e.Writer.Apply(ctx, in.Album.Dir, p.Edits)
+	return e.Writer.Apply(ctx, p.Dir, p.Edits)
 }

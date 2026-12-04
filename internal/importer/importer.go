@@ -5,7 +5,6 @@
 package importer
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"syscall"
@@ -24,10 +24,13 @@ import (
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/fsafe"
+	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/glob"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
+	"github.com/belak/turnip/internal/review"
 )
 
 // StagingDir is the directory under the root that holds imports being
@@ -158,49 +161,37 @@ func RemoveSource(src string, copied []string) error {
 	return nil
 }
 
-// Same reports whether two fix plans apply the same changes, whatever
-// directory each was made in: the plan made on the copy against the one
-// approved on the source.
+// Same reports whether two fix plans are the same whatever directory
+// each was made in: the plan made on the copy against the one approved on
+// the source. It compares whole values, so anything it does not set aside
+// counts as a difference: the screen the user approved, without the
+// directory and the release line (which says whether the release was
+// fetched), and what the screen only summarizes.
 func Same(a, b *fix.Plan) bool {
-	if !bytes.Equal(a.Tag.Intent, b.Tag.Intent) || a.Rename.To != b.Rename.To ||
-		!slices.Equal(a.Rename.Names, b.Rename.Names) || !slices.Equal(a.Rename.Moves, b.Rename.Moves) ||
-		a.Gain.Summary != b.Gain.Summary || a.Art.Summary != b.Art.Summary ||
-		len(a.Errors) != len(b.Errors) {
-		return false
-	}
-	if (a.Art.Cover == nil) != (b.Art.Cover == nil) ||
-		(a.Art.Cover != nil && (a.Art.Cover.Name != b.Art.Cover.Name || !bytes.Equal(a.Art.Cover.Data, b.Art.Cover.Data))) {
-		return false
-	}
-	return sameEdits(a.Edits, b.Edits)
+	return reflect.DeepEqual(approved(a), approved(b))
 }
 
-func sameEdits(a, b []retag.Edit) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		x, y := a[i], b[i]
-		if x.Name != y.Name || x.AudioID != y.AudioID {
-			return false
-		}
-		cx, cy := x.Change, y.Change
-		if !sameMap(cx.Text, cy.Text) || !sameMap(cx.Gain, cy.Gain) || cx.Pictures != cy.Pictures ||
-			(cx.Front == nil) != (cy.Front == nil) || (cx.Front != nil && !bytes.Equal(cx.Front.Data, cy.Front.Data)) {
-			return false
-		}
-	}
-	return true
+// approval is a fix plan without what names its directory.
+type approval struct {
+	Screen  review.Album
+	Intent  []byte
+	Edits   []retag.Edit
+	Moves   []rename.Move
+	Measure []gain.Job
+	Cover   *art.Image
+	Remove  string
 }
 
-func sameMap(a, b map[string][]string) bool {
-	if (a == nil) != (b == nil) || len(a) != len(b) {
-		return false
+func approved(p *fix.Plan) approval {
+	s := p.Screen
+	s.From, s.Lines = "", nil
+	edits := slices.Clone(p.Edits)
+	for i := range edits {
+		// The file's stat when read: a copy's differs.
+		edits[i].Size, edits[i].ModTime = 0, 0
 	}
-	for k, v := range a {
-		if !slices.Equal(v, b[k]) {
-			return false
-		}
+	return approval{
+		Screen: s, Intent: p.Tag.Intent, Edits: edits, Moves: p.Rename.Moves,
+		Measure: p.Gain.Measure, Cover: p.Art.Cover, Remove: p.Art.Remove,
 	}
-	return true
 }

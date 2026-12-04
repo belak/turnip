@@ -70,8 +70,8 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if err != nil || !ok {
 		return err
 	}
-	fp := &fixPlanner{a: a, s: s, tp: tp, root: root, copy: true}
-	if err := fp.compose(ctx); err != nil {
+	fp, err := s.newFixPlanner(ctx, tp, root, true)
+	if err != nil {
 		return err
 	}
 
@@ -84,17 +84,11 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 
 	copied, left := importer.Select(s.album, s.cfg.Sidecars)
 	staged, applied := false, false
+	// The closures read fp, which becomes the copy's planner once staged.
 	loop := &reviewLoop{
-		screen:    func() *review.Album { return &fp.plan.Screen },
-		changes:   func() bool { return true },
-		hasErrors: func() bool { return len(fp.plan.Errors) > 0 },
-		proposed:  func() []byte { return fp.tp.plan.Proposed },
-		replan: func(ctx context.Context, text []byte) error {
-			if err := fp.tp.replan(ctx, text); err != nil {
-				return err
-			}
-			return fp.compose(ctx)
-		},
+		plan:     func() (*review.Album, bool) { return &fp.plan.Screen, true },
+		proposed: func() []byte { return fp.tp.plan.Proposed },
+		replan:   func(ctx context.Context, text []byte) error { return fp.replan(ctx, text) },
 	}
 	loop.apply = func(ctx context.Context) error {
 		if !staged {
@@ -113,13 +107,11 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			}
 			fp = onCopy
 		}
-		ex := fp.executor()
-		p, err := ex.Apply(ctx, fp.plan, fp.gin)
-		if err != nil {
+		if err := fp.s.fixExecutor().Apply(ctx, fp.plan); err != nil {
 			return err
 		}
 		applied = true
-		fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, p.Rename.To)
+		fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, fp.plan.Rename.To)
 		return a.moveSource(src, copied, left, o.move)
 	}
 	err = a.runReview(ctx, loop, o.dryRun)
@@ -154,11 +146,7 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 	if err := tp.make(ctx, fp.tp.plan.Target); err != nil {
 		return nil, failureErr(err)
 	}
-	onCopy := &fixPlanner{a: a, s: &s, tp: tp, root: fp.root}
-	if err := onCopy.compose(ctx); err != nil {
-		return nil, err
-	}
-	return onCopy, nil
+	return s.newFixPlanner(ctx, tp, fp.env.Root, false)
 }
 
 // alreadyImported finishes an import whose album is already at its

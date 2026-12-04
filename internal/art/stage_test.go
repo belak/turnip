@@ -113,6 +113,11 @@ func TestMake(t *testing.T) {
 		p = art.Make(in)
 		assert.Equal(t, "cover.jpg", p.Cover.Name)
 		assert.Equal(t, "folder.jpg", p.Cover.From)
+
+		in.RemoteErr = "connection refused"
+		p = art.Make(in)
+		assert.Equal(t, "folder.jpg", p.Cover.From)
+		assert.Equal(t, []string{"Cover Art Archive: connection refused; choosing from the local images"}, p.Screen.Warnings)
 	})
 
 	t.Run("refresh replaces a smaller cover", func(t *testing.T) {
@@ -208,7 +213,7 @@ func TestApply(t *testing.T) {
 	}
 	p := plan()
 	assert.Equal(t, "cover.jpg", p.Cover.Name)
-	assert.NoError(t, art.Apply(ctx, p, &retag.Writer{}))
+	assert.NoError(t, (&art.Executor{Writer: &retag.Writer{}}).Apply(ctx, p))
 
 	got, err := tags.Read(filepath.Join(dir, "01.flac"))
 	assert.NoError(t, err)

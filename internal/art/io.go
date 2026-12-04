@@ -56,6 +56,24 @@ func ReadLocal(a *inspect.Album, p Policy) (covers, named []Image, err error) {
 	return covers, named, nil
 }
 
+// Load reads what Make needs into in: the cover files and named images in
+// the album directory, and the Cover Art Archive's front when NeedsRemote
+// says so. A failed Cover Art Archive request is not an error: Make
+// warns and chooses from the local images.
+func Load(ctx context.Context, c cache.Cache, src CoverArt, in Input) (Input, error) {
+	var err error
+	if in.Covers, in.Named, err = ReadLocal(in.Album, in.Policy); err != nil {
+		return in, err
+	}
+	if NeedsRemote(in) {
+		r := Remote{Cache: c, Source: src}
+		if in.Remote, err = r.Front(ctx, in.Release, in.Refresh); err != nil {
+			in.RemoteErr = err.Error()
+		}
+	}
+	return in, nil
+}
+
 // CoverArt lists and fetches Cover Art Archive images.
 type CoverArt interface {
 	CoverArtIndex(ctx context.Context, id string) ([]mb.CoverImage, []byte, error)
@@ -143,13 +161,18 @@ func WriteCover(p *Plan) error {
 	return nil
 }
 
+// Executor applies art plans.
+type Executor struct {
+	Writer *retag.Writer
+}
+
 // Apply writes a plan's cover file, then the pictures.
-func Apply(ctx context.Context, p *Plan, w *retag.Writer) error {
+func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return fmt.Errorf("%s", strings.Join(p.Errors, "; "))
 	}
 	if err := WriteCover(p); err != nil {
 		return err
 	}
-	return w.Apply(ctx, p.Dir, p.Edits)
+	return e.Writer.Apply(ctx, p.Dir, p.Edits)
 }

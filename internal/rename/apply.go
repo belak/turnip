@@ -18,8 +18,18 @@ import (
 // The next run plans the rest.
 var ErrInterrupted = errors.New("interrupted")
 
-// Gather reads the facts a plan needs, without following symlinks.
-func Gather(n Need) (Facts, error) {
+// Load reads the filesystem facts Needs lists into in.Facts.
+func Load(in Input) (Input, error) {
+	f, err := gather(Needs(in))
+	if err != nil {
+		return in, err
+	}
+	in.Facts = f
+	return in, nil
+}
+
+// gather reads facts without following symlinks.
+func gather(n Need) (Facts, error) {
 	f := Facts{Stat: map[string]Stat{}, Dirs: map[string][]string{}}
 	for _, path := range n.Stat {
 		info, err := os.Lstat(path)

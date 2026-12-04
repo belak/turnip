@@ -123,13 +123,11 @@ func TestApply(t *testing.T) {
 	for _, mode := range []intent.Mode{"", intent.ModeTrack, ""} {
 		a, err := inspect.Read(ctx, dir, inspect.Options{})
 		assert.NoError(t, err)
-		in := gain.Input{Album: a, Mode: mode}
-		in.Measured, err = gain.Load(c, gain.Needs(in))
+		in, err := gain.Load(c, gain.Input{Album: a, Mode: mode})
 		assert.NoError(t, err)
 		p := gain.Make(in)
 		ex := &gain.Executor{Cache: c, RSGain: rsgain.Helper{}, Writer: &retag.Writer{}}
-		_, err = ex.Apply(ctx, in, p)
-		assert.NoError(t, err)
+		assert.NoError(t, ex.Apply(ctx, p))
 
 		got, err := tags.Read(filepath.Join(dir, "01.flac"))
 		assert.NoError(t, err)
@@ -140,8 +138,7 @@ func TestApply(t *testing.T) {
 
 		a, err = inspect.Read(ctx, dir, inspect.Options{})
 		assert.NoError(t, err)
-		in = gain.Input{Album: a, Mode: mode}
-		in.Measured, err = gain.Load(c, gain.Needs(in))
+		in, err = gain.Load(c, gain.Input{Album: a, Mode: mode})
 		assert.NoError(t, err)
 		assert.False(t, gain.Make(in).Changes(), "mode %q", mode)
 	}

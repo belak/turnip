@@ -92,32 +92,19 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	if err != nil || !ok {
 		return err
 	}
-	return a.reviewTag(ctx, tp, o.dryRun)
-}
-
-// reviewTag shows a tag plan and applies it once approved.
-func (a *app) reviewTag(ctx context.Context, tp *tagPlanner, dryRun bool) error {
-	p := tp.plan
-	if !p.Changes() && len(p.Errors) == 0 {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", p.Dir)
-		return nil
-	}
-	loop := &reviewLoop{
-		screen:    func() *review.Album { return &tp.plan.Screen },
-		changes:   func() bool { return tp.plan.Changes() },
-		hasErrors: func() bool { return len(tp.plan.Errors) > 0 },
-		proposed:  func() []byte { return tp.plan.Proposed },
-		replan:    tp.replan,
+	return a.runReview(ctx, &reviewLoop{
+		plan:     func() (*review.Album, bool) { return &tp.plan.Screen, tp.plan.Changes() },
+		proposed: func() []byte { return tp.plan.Proposed },
+		replan:   tp.replan,
 		apply: func(ctx context.Context) error {
-			ex := tp.executor()
+			ex := &tag.Executor{Writer: &retag.Writer{FLAC: s.flac}}
 			if err := ex.Apply(ctx, tp.plan); err != nil {
 				return err
 			}
 			a.applied(tp.plan.Dir, tp.plan.Intent != nil, ex.Writer.Done)
 			return nil
 		},
-	}
-	return a.runReview(ctx, loop, dryRun)
+	}, o.dryRun)
 }
 
 func (a *app) applied(dir string, intentWritten bool, files int) {
@@ -204,10 +191,6 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 		return &intent.Error{Problems: []string{err.Error()}}
 	}
 	return nil
-}
-
-func (tp *tagPlanner) executor() *tag.Executor {
-	return &tag.Executor{Writer: &retag.Writer{FLAC: tp.s.flac}}
 }
 
 // chooseRelease is the release prompt: search candidates, a pasted ID,

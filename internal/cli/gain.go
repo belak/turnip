@@ -36,45 +36,25 @@ func (a *app) gainCommand(parent *ff.FlagSet) *ff.Command {
 	}
 }
 
-// gainInput reads what a gain plan needs: the mode and the cache.
-func (s *session) gainInput() (gain.Input, error) {
-	in := gain.Input{Album: s.album}
-	if s.cur != nil {
-		in.Mode = s.cur.Gain
-	}
-	m, err := gain.Load(s.cache, gain.Needs(in))
-	if err != nil {
-		return in, failureErr(err)
-	}
-	in.Measured = m
-	return in, nil
-}
-
-func (s *session) gainExecutor(w *retag.Writer) *gain.Executor {
-	return &gain.Executor{Cache: s.cache, RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain}, Writer: w}
-}
-
 func (a *app) gain(ctx context.Context, arg string, dryRun bool) error {
 	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
 	}
-	in, err := s.gainInput()
-	if err != nil {
-		return err
+	in := gain.Input{Album: s.album}
+	if s.cur != nil {
+		in.Mode = s.cur.Gain
+	}
+	if in, err = gain.Load(s.cache, in); err != nil {
+		return failureErr(err)
 	}
 	p := gain.Make(in)
-	if !p.Changes() {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", p.Dir)
-		return nil
-	}
 	return a.runReview(ctx, &reviewLoop{
-		screen:    func() *review.Album { return &p.Screen },
-		changes:   p.Changes,
-		hasErrors: func() bool { return false },
+		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
 			w := &retag.Writer{FLAC: s.flac}
-			if _, err := s.gainExecutor(w).Apply(ctx, in, p); err != nil {
+			ex := &gain.Executor{Cache: s.cache, RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain}, Writer: w}
+			if err := ex.Apply(ctx, p); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(w.Done, "file", "files"))

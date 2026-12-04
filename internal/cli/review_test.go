@@ -28,9 +28,7 @@ type stage struct {
 
 func (s *stage) loop() *reviewLoop {
 	l := &reviewLoop{
-		screen:    func() *review.Album { return &s.screen },
-		changes:   func() bool { return s.changes },
-		hasErrors: func() bool { return len(s.screen.Errors) > 0 },
+		plan: func() (*review.Album, bool) { return &s.screen, s.changes },
 		apply: func(context.Context) error {
 			s.applied++
 			if len(s.applyErr) == 0 {
@@ -92,8 +90,9 @@ func TestReviewDryRun(t *testing.T) {
 
 	none := newStage()
 	none.changes = false
-	code, _, _ = none.review(t, "", false, true)
+	code, out, _ = none.review(t, "", false, true)
 	assert.Equal(t, exitOK, code)
+	assert.Equal(t, "/a: up to date\n", out)
 
 	failing := newStage()
 	failing.screen.Errors = []string{"bad"}

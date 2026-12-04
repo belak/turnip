@@ -3,17 +3,15 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/fix"
-	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/paths"
-	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
+	"github.com/belak/turnip/internal/rsgain"
 )
 
 type fixOpts struct {
@@ -47,39 +45,48 @@ func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 
 // fixPlanner plans fix for one album, again after each edit.
 type fixPlanner struct {
-	a    *app
 	s    *session
 	tp   *tagPlanner
-	root string
-	gin  gain.Input
+	env  fix.Env
 	plan *fix.Plan
-	// copy plans an import from its source, before the copy.
-	copy bool
+}
+
+// fixEnv is what fix reads besides the album. copy is set when import
+// plans the album before copying it under root.
+func (s *session) fixEnv(root string, copy bool) (fix.Env, error) {
+	r, err := paths.New(s.cfg.Paths)
+	if err != nil {
+		return fix.Env{}, usageErr(err)
+	}
+	return fix.Env{Cache: s.cache, CoverArt: s.mb, Paths: r, Policy: art.FromConfig(s.cfg.Art), Root: root, Copy: copy}, nil
+}
+
+// newFixPlanner plans fix after tp's tag plan.
+func (s *session) newFixPlanner(ctx context.Context, tp *tagPlanner, root string, copy bool) (*fixPlanner, error) {
+	env, err := s.fixEnv(root, copy)
+	if err != nil {
+		return nil, err
+	}
+	fp := &fixPlanner{s: s, tp: tp, env: env}
+	return fp, fp.compose(ctx)
 }
 
 // compose plans rename, gain, and art from the current tag plan.
 func (fp *fixPlanner) compose(ctx context.Context) error {
-	s, t := fp.s, fp.tp.plan
-	r, err := paths.New(s.cfg.Paths)
+	in, err := fix.Load(ctx, fp.env, fp.s.album, fp.tp.plan)
 	if err != nil {
-		return usageErr(err)
-	}
-	rin := fix.RenameInput(s.album, t)
-	rin.Root, rin.Paths, rin.Copy = fp.root, r, fp.copy
-	if rin.Facts, err = rename.Gather(rename.Needs(rin)); err != nil {
 		return failureErr(err)
 	}
-	rp := rename.Make(rin)
-	fp.gin = fix.GainInput(s.album, t)
-	if fp.gin.Measured, err = gain.Load(s.cache, gain.Needs(fp.gin)); err != nil {
-		return failureErr(err)
-	}
-	ain, err := fp.a.artInput(ctx, s, fix.ArtInput(s.album, t))
-	if err != nil {
+	fp.plan = fix.Make(fp.tp.plan, in)
+	return nil
+}
+
+// replan plans tag from text saved in the editor, then the rest.
+func (fp *fixPlanner) replan(ctx context.Context, text []byte) error {
+	if err := fp.tp.replan(ctx, text); err != nil {
 		return err
 	}
-	fp.plan = fix.Compose(t, rp, gain.Make(fp.gin), art.Make(ain))
-	return nil
+	return fp.compose(ctx)
 }
 
 func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
@@ -99,46 +106,30 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	if err != nil || !ok {
 		return err
 	}
-	fp := &fixPlanner{a: a, s: s, tp: tp, root: root}
-	if err := fp.compose(ctx); err != nil {
+	fp, err := s.newFixPlanner(ctx, tp, root, false)
+	if err != nil {
 		return err
 	}
-	return a.reviewFix(ctx, fp, o.dryRun)
-}
-
-// reviewFix shows a fix plan and applies it once approved.
-func (a *app) reviewFix(ctx context.Context, fp *fixPlanner, dryRun bool) error {
-	if !fp.plan.Changes() && len(fp.plan.Errors) == 0 {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", fp.plan.Tag.Dir)
-		return nil
-	}
 	return a.runReview(ctx, &reviewLoop{
-		screen:    func() *review.Album { return &fp.plan.Screen },
-		changes:   func() bool { return fp.plan.Changes() },
-		hasErrors: func() bool { return len(fp.plan.Errors) > 0 },
-		proposed:  func() []byte { return fp.tp.plan.Proposed },
-		replan: func(ctx context.Context, text []byte) error {
-			if err := fp.tp.replan(ctx, text); err != nil {
-				return err
-			}
-			return fp.compose(ctx)
-		},
+		plan:     func() (*review.Album, bool) { return &fp.plan.Screen, fp.plan.Changes() },
+		proposed: func() []byte { return fp.tp.plan.Proposed },
+		replan:   fp.replan,
 		apply: func(ctx context.Context) error {
-			ex := fp.executor()
-			p, err := ex.Apply(ctx, fp.plan, fp.gin)
-			if err != nil {
+			ex := s.fixExecutor()
+			if err := ex.Apply(ctx, fp.plan); err != nil {
 				return err
 			}
-			a.applied(p.Tag.Dir, p.Tag.Intent != nil, ex.Writer.Done)
-			a.renamed(p.Rename)
+			a.applied(fp.plan.Tag.Dir, fp.plan.Tag.Intent != nil, ex.Writer.Done)
+			a.renamed(fp.plan.Rename)
 			return nil
 		},
-	}, dryRun)
+	}, o.dryRun)
 }
 
-func (fp *fixPlanner) executor() *fix.Executor {
-	w := &retag.Writer{FLAC: fp.s.flac}
-	te := fp.tp.executor()
-	te.Writer = w
-	return &fix.Executor{Tag: te, Gain: fp.s.gainExecutor(w), Writer: w}
+func (s *session) fixExecutor() *fix.Executor {
+	return &fix.Executor{
+		Writer: &retag.Writer{FLAC: s.flac},
+		Cache:  s.cache,
+		RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain},
+	}
 }

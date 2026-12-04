@@ -2,7 +2,7 @@
 // and its directory are renamed to the path templates under the root.
 // Planning is pure. It needs a few facts about the filesystem (what
 // exists along the target path, which files are links to one another),
-// which Needs lists and Gather reads; Apply carries a plan out.
+// which Needs lists and Load reads; Apply carries a plan out.
 package rename
 
 import (
@@ -42,7 +42,7 @@ type Input struct {
 	// Root is the absolute, symlink-free root the album moves under.
 	Root  string
 	Paths *paths.Renderer
-	// Facts are what Gather read for Needs.
+	// Facts are what Load read for Needs.
 	Facts Facts
 	// Copy is set when the album is copied under the root before it
 	// moves, as import does: its own filesystem and parents do not matter.

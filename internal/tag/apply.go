@@ -19,14 +19,14 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return errors.New(strings.Join(p.Errors, "; "))
 	}
-	if err := e.WriteIntent(p); err != nil {
+	if err := WriteIntent(p); err != nil {
 		return err
 	}
 	return e.Writer.Apply(ctx, p.Dir, p.Edits)
 }
 
 // WriteIntent writes the plan's turnip.toml, if it has one.
-func (e *Executor) WriteIntent(p *Plan) error {
+func WriteIntent(p *Plan) error {
 	if p.Intent == nil {
 		return nil
 	}

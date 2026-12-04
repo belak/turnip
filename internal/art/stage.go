@@ -40,6 +40,9 @@ type Input struct {
 	// is one.
 	Release string
 	Remote  *Image
+	// RemoteErr is why the Cover Art Archive front could not be read, ""
+	// when it was or was not needed.
+	RemoteErr string
 	// Refresh redoes the choice even though a cover file exists.
 	Refresh bool
 }
@@ -79,6 +82,9 @@ func Make(in Input) *Plan {
 	a := in.Album
 	p := &Plan{Dir: a.Dir}
 	fail := func(format string, args ...any) { p.Errors = append(p.Errors, fmt.Sprintf(format, args...)) }
+	if in.RemoteErr != "" {
+		p.Warnings = append(p.Warnings, "Cover Art Archive: "+in.RemoteErr+"; choosing from the local images")
+	}
 
 	if len(in.Covers) > 1 {
 		var names []string

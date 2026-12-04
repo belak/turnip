@@ -263,7 +263,7 @@ func TestApply(t *testing.T) {
 		}
 		assert.NoError(t, err)
 		in := rename.Input{Album: a, Values: rename.FromTags(a), Root: musicRoot, Paths: renderer(t)}
-		in.Facts, err = rename.Gather(rename.Needs(in))
+		in, err = rename.Load(in)
 		assert.NoError(t, err)
 		return rename.Make(in)
 	}
