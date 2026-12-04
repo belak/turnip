@@ -85,6 +85,10 @@ func (c Change) Same() bool { return slices.Equal(c.Old, c.New) }
 // Removed reports whether the tag goes away.
 func (c Change) Removed() bool { return len(c.New) == 0 && len(c.Old) > 0 }
 
+// changed reports whether the tag gets a different value, which the
+// screen shows in full.
+func (c Change) changed() bool { return !c.Same() && !c.Removed() }
+
 func (c Change) key() string {
 	return c.Tag + "\x00" + strings.Join(c.Old, "\x01") + "\x00" + strings.Join(c.New, "\x01") + "\x00" + c.Reason + "\x00" + c.Flag
 }
@@ -253,13 +257,13 @@ func section(b *strings.Builder, indent string, changes []Change, o Options) {
 	tagW, oldW, newW := 0, 0, 0
 	for _, c := range changes {
 		tagW = max(tagW, width(c.Tag))
-		oldW = max(oldW, min(width(display(c.Old)), 40))
+		oldW = max(oldW, min(width(display(c.Old, c.changed())), 40))
 		if !c.Removed() {
-			newW = max(newW, min(width(display(c.New)), 40))
+			newW = max(newW, min(width(display(c.New, true)), 40))
 		}
 	}
 	for _, c := range changes {
-		old, new := display(c.Old), display(c.New)
+		old, new := display(c.Old, c.changed()), display(c.New, c.changed())
 		prefix := indent + pad(c.Tag, tagW) + "  "
 		reason := c.Reason
 		if c.Flag != "" {
@@ -402,10 +406,15 @@ func plural(n int, one, many string) string {
 // maxValue is how many characters of a value the screen shows.
 const maxValue = 60
 
-// display formats a tag's values on one line: joined with "; ", the first
-// line only, and cut at maxValue characters.
-func display(vals []string) string {
+// display formats a tag's values on one line, joined with "; ". A changed
+// value is shown in full, with line breaks as \n, so the difference is
+// always in view; an unchanged or removed one is cut to its first line and
+// maxValue characters.
+func display(vals []string, changed bool) string {
 	s := strings.Join(vals, "; ")
+	if changed {
+		return strings.NewReplacer("\r", `\r`, "\n", `\n`).Replace(s)
+	}
 	cut := false
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s, cut = strings.TrimRight(s[:i], "\r"), true

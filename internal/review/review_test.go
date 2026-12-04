@@ -132,3 +132,21 @@ func TestColor(t *testing.T) {
 		assert.NotContains(t, out, code)
 	}
 }
+
+// TestChangedValuesInFull checks that a change past the cut, or on a later
+// line, is in view: changed values are shown whole, unchanged ones cut.
+func TestChangedValuesInFull(t *testing.T) {
+	long := strings.Repeat("word ", 15)
+	a := &Album{From: "a", To: "a", Tracks: []Track{{Pos: "1", From: "01.flac", To: "01.flac", Changes: []Change{
+		{Tag: "TITLE", Old: vals(long + "old end"), New: vals(long + "new end"), Reason: ReasonMB},
+		{Tag: "LYRICS", Old: vals("one\ntwo"), New: vals("one\nthree"), Reason: ReasonOverride},
+		{Tag: "COMMENT", Old: vals(long + "same"), New: vals(long + "same"), Reason: ReasonMB},
+	}}}}
+	var b strings.Builder
+	Render(&b, a, Options{All: true})
+	out := b.String()
+	assert.Contains(t, out, "old end")
+	assert.Contains(t, out, "new end")
+	assert.Contains(t, out, `one\nthree`)
+	assert.NotContains(t, out, "same", "an unchanged value is still cut")
+}
