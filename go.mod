@@ -11,7 +11,8 @@ require (
 	github.com/peterbourgon/ff/v4 v4.0.0-beta.1
 	go.senan.xyz/taglib v0.14.0
 	golang.org/x/image v0.46.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.50.0
+	golang.org/x/term v0.48.0
 	golang.org/x/text v0.42.0
 )
 

@@ -14,7 +14,7 @@ import (
 	"github.com/belak/x/versionx"
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
-	"golang.org/x/sys/unix"
+	"golang.org/x/term"
 
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/mb"
@@ -130,19 +130,14 @@ func Main(ctx context.Context, args []string) int {
 
 // termWidth is f's terminal width, or 0 when f is not a terminal.
 func termWidth(f *os.File) int {
-	ws, err := unix.IoctlGetWinsize(int(f.Fd()), unix.TIOCGWINSZ)
+	w, _, err := term.GetSize(int(f.Fd()))
 	if err != nil {
 		return 0
 	}
-	return int(ws.Col)
+	return w
 }
 
-// isTerminal reports whether f is a terminal, not merely a character
-// device such as /dev/null.
-func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
-	return err == nil
-}
+func isTerminal(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
 // Run runs turnip with args (without the program name) and returns the
 // exit code.
