@@ -70,3 +70,16 @@ func TestPublish(t *testing.T) {
 	assert.NoError(t, err)
 	assert.False(t, same)
 }
+
+// TestRenamed checks how Publish tells a rename that NFS reported as
+// failed but that happened.
+func TestRenamed(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
+	write(t, src, "x")
+	assert.False(t, renamed(src, dst), "nothing moved")
+	write(t, dst, "y")
+	assert.False(t, renamed(src, dst), "src is still there")
+	assert.NoError(t, os.Remove(src))
+	assert.True(t, renamed(src, dst))
+}

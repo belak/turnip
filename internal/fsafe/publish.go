@@ -14,19 +14,21 @@ var ErrExists = errors.New("destination exists")
 // the platform's no-replace rename. Where the filesystem lacks one (as NFS
 // does), it checks that dst is free and then renames: only another program
 // creating dst between the two could be replaced, and nothing else writes
-// to an album while turnip works on it.
+// to an album while turnip works on it. A rename error is checked against
+// the files, since NFS can report one for a rename that happened.
 // Replacing a file turnip owns is a plain os.Rename, not Publish.
 func Publish(src, dst string) error {
 	err := renameNoReplace(src, dst)
+	if errors.Is(err, errNoReplaceUnsupported) {
+		err = publishChecked(src, dst)
+	}
 	switch {
-	case err == nil:
+	case err == nil, renamed(src, dst):
 		return nil
 	case errors.Is(err, fs.ErrExist):
 		return fmt.Errorf("%s: %w", dst, ErrExists)
-	case !errors.Is(err, errNoReplaceUnsupported):
-		return err
 	}
-	return publishChecked(src, dst)
+	return err
 }
 
 // publishChecked is Publish for filesystems without a no-replace rename.
@@ -60,7 +62,8 @@ func Same(a, b string) (bool, error) {
 // (which fails if it is not empty), then the directory is renamed with
 // the platform's no-replace rename. Where that is unsupported, a plain
 // rename is used; renaming a directory never replaces a file or a
-// non-empty directory.
+// non-empty directory. A rename error is checked against the files, as in
+// Publish.
 func PublishDir(src, dst string) error {
 	if info, err := os.Lstat(dst); err == nil {
 		if !info.IsDir() {
@@ -73,14 +76,22 @@ func PublishDir(src, dst string) error {
 		return err
 	}
 	err := renameNoReplace(src, dst)
+	if errors.Is(err, errNoReplaceUnsupported) {
+		err = os.Rename(src, dst)
+	}
 	switch {
-	case err == nil:
+	case err == nil, renamed(src, dst):
 		return nil
 	case errors.Is(err, fs.ErrExist):
 		return fmt.Errorf("%s: %w", dst, ErrExists)
-	case errors.Is(err, errNoReplaceUnsupported):
-		return os.Rename(src, dst)
-	default:
-		return err
 	}
+	return err
+}
+
+// renamed reports whether src is gone and dst is there, as after a rename
+// that NFS reported as failed.
+func renamed(src, dst string) bool {
+	_, serr := os.Lstat(src)
+	_, derr := os.Lstat(dst)
+	return errors.Is(serr, fs.ErrNotExist) && derr == nil
 }
