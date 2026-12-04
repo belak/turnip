@@ -4,9 +4,8 @@ Turnip tags, names, and tidies FLAC albums one album directory at a time.
 It replaces beets for one library, but keeps no library of its own: no
 database, no lock, no registry. What matters lives in or beside the files.
 
-It is being rebuilt against the v2 spec (`docs/handoff/turnip-v2-spec.md`,
-not checked in). This project is vibecoded and meant for personal use, so
-support is limited.
+This README and the code's tests define its behavior. This project is
+vibecoded and meant for personal use, so support is limited.
 
 ## Status
 
@@ -27,7 +26,11 @@ Every command takes one `DIR`: an album directory, or any file in one. Work
 across many albums is a shell loop. Every write is shown first and waits
 for approval on a terminal; `-n` shows the change screen and stops. Exit
 status is 0 for success or nothing to do, 1 for a failure, 2 for a usage
-error, and 3 when `-n` found changes.
+error, and 3 when `-n` found changes. Without a terminal, a command with
+changes exits 1 instead of applying; `q` at the screen exits 0 with
+nothing written. Each file is written to a verified copy inside the album
+directory and renamed over the original, so a crash leaves either the old
+file or the new one.
 
 - `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
   makes the album's text tags match its effective fields. The release is
@@ -59,21 +62,26 @@ error, and 3 when `-n` found changes.
 - `gain [-n] DIR` measures ReplayGain with `rsgain` and writes the
   `REPLAYGAIN_*` tags: track and album gain, or with `gain = "track"` in
   `turnip.toml` track gain only. Measurements are cached by the album's
-  audio identities, so renames and retags never cost a re-measure.
+  audio identities, so renames and retags never cost a re-measure. `gain`
+  owns every `REPLAYGAIN_*` tag and removes the ones it does not write.
 - `art [--refresh] [-n] DIR` owns the cover. `cover.jpg` or `cover.png` in
   the album directory is the intent: it is embedded in every file as a
   baseline JPEG of at most `art.embed_max` (1024) on a side, and every other
   picture is removed. With no cover file, the largest of the
   `art.cover_names` images, the files' embedded fronts, and the Cover Art
   Archive's front is written as the cover file, in its own format.
-  `--refresh` redoes that choice. With `art = "track"`, each file keeps its
-  own front cover, normalized the same way.
+  `--refresh` redoes that choice. If the Cover Art Archive cannot be
+  reached, the screen warns and the choice is made from the local images.
+  With `art = "track"`, each file keeps its own front cover, normalized
+  the same way.
 - `fix [--release ID] [--local] [--refresh] [--root R] [-n] DIR` runs
   `tag`, `art`, `gain`, and `rename` together, with one change screen and
   one approval. It writes `turnip.toml`, measures ReplayGain if needed,
   writes each file once (text tags, cover, and gain tags together), and
-  renames last. Adopting a library already under the root is a shell loop
-  of `fix`.
+  renames last. `--refresh` fetches the release again; only `art
+  --refresh` redoes the cover. `fix` has no `--keep`: run `tag --keep`
+  first. Adopting a library already under the root is a shell loop of
+  `fix`.
 - `import [--release ID] [--local] [--keep FIELDS] [--move] [--root R]
   [-n] SRC` plans `fix` on a rip outside the root, which it never changes,
   and shows the screen. On approval it copies the rip into

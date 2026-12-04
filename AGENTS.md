@@ -1,24 +1,28 @@
 # Turnip agent notes
 
-Turnip is a Go replacement for beets. Behavior is defined by the spec and
-nothing else:
+Turnip is a Go replacement for beets. The code, its tests, and
+`README.md` define its behavior. A change in behavior updates the README
+in the same commit; when the right behavior is unclear, ask rather than
+invent it.
 
-- Spec: `~/Code/turnip/docs/handoff/turnip-v2-spec.md` (git-ignored, so
-  use this path from a worktree; it is not synced to every machine)
-- Background: `docs/handoff/turnip-v2-council-memo.md`, and the older
+Background on the design, out of date in places (git-ignored, so use
+these paths from a worktree; they are not on every machine):
+
+- The v2 spec: `~/Code/turnip/docs/handoff/turnip-v2-spec.md`, and
+  `docs/handoff/turnip-v2-council-memo.md`
+- The older
   `~/Code/ai-research/composable-music-tools/turnip-redesign-handoff-spec.md`
-  it replaces
+  they replace
 
-Read the spec before changing behavior. Turnip is not in use yet, so
-config, file formats, and commands change without migrations. Record spec
-ambiguities in `SPEC-GAPS.md` instead of inventing behavior, and do not
-edit the spec or anything under `~/Code/ai-research` or `~/.dotfiles`.
+Turnip is not in use yet, so config, file formats, and commands change
+without migrations. Do not edit anything under `~/Code/ai-research` or
+`~/.dotfiles`.
 
 There is no database, lock, or registry: every command works on one album
 directory. The v1 mirror, encode, and MP3 frame-hash code is in git
 history (before the v2 slices) for a later mirror tool.
 
-Architecture (spec section 8): stages are pure functions of values
+Architecture: stages are pure functions of values
 (`inspect.Album`, `intent.Intent`, `mb.Release`, `config.Config`) that
 return a plan holding edits and the screen as data; adapters do the I/O;
 interfaces are small and defined where they are used. Each stage has the
@@ -45,7 +49,8 @@ planning again changes nothing.
 - `internal/fix` - composes the four stages into one plan and screen
   (`Load` reads what rename, gain, and art need after tag's plan, `Make`
   plans them), merges their edits into one write per file; `Executor`
-  applies in the spec's order; tests for idempotence and that fix's plan equals the
+  applies in order (turnip.toml, ReplayGain measured, cover, one write
+  per file, renames); tests for idempotence and that fix's plan equals the
   standalone stages'
 - `internal/importer` - import's copy flow around fix: staging under the
   root, sidecar selection, verified copies, "already imported", comparing

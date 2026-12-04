@@ -28,8 +28,7 @@ const (
 
 // Parse reads a turnip.toml for an album's files. fields is tags.fields,
 // the fields turnip writes; only editable fields in it may be set. Every
-// problem the file has (section 3.5 of the spec) is returned in one
-// *Error.
+// problem the file has is returned in one *Error.
 func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 	var raw map[string]any
 	if err := toml.NewDecoder(bytes.NewReader(data)).Decode(&raw); err != nil {
