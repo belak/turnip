@@ -149,21 +149,6 @@ func TestMake(t *testing.T) {
 		assert.Equal(t, []string{a.Files[0].Name + " is left from an interrupted rename but matches no planned name; rename it by hand"}, p.Errors)
 	})
 
-	t.Run("two names for one file", func(t *testing.T) {
-		a := &inspect.Album{Dir: target, Files: []inspect.File{
-			track("01 so what.flac", 1, "So What"),
-			track("01. So What.flac", 1, "So What"),
-		}}
-		f := facts(a, root+"/Miles Davis", target)
-		f.Stat[target] = f.Stat[a.Dir]
-		f.Stat[a.Path(a.Files[0])] = f.Stat[a.Path(a.Files[1])]
-		p := rename.Make(input(t, a, f))
-		record(t.Name(), p)
-		assert.Equal(t, 0, len(p.Errors))
-		assert.Equal(t, []string{"01 so what.flac"}, p.Unlink)
-		assert.Equal(t, 0, len(p.Moves))
-	})
-
 	t.Run("prunes the old artist directory under the root", func(t *testing.T) {
 		a := &inspect.Album{Dir: root + "/Miles Davis Sextet/Kind of Blue", Files: []inspect.File{track("01. So What.flac", 1, "So What")}}
 		p := rename.Make(input(t, a, facts(a)))

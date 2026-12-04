@@ -61,18 +61,12 @@ func gather(n Need) (Facts, error) {
 	return f, nil
 }
 
-// Apply carries out a plan: extra links removed, files renamed in order,
-// then the album directory moved and the directories it left empty
-// removed. Nothing is ever replaced. Cancelling ctx stops before the next
+// Apply carries out a plan: files renamed in order, then the album
+// directory moved and the directories it left empty removed. Nothing is ever replaced. Cancelling ctx stops before the next
 // step.
 func Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
 		return errors.New(strings.Join(p.Errors, "; "))
-	}
-	for _, name := range p.Unlink {
-		if err := os.Remove(filepath.Join(p.From, name)); err != nil {
-			return fmt.Errorf("remove the extra name %s: %w", name, err)
-		}
 	}
 	for _, m := range p.Moves {
 		if ctx.Err() != nil {
@@ -99,7 +93,7 @@ func Apply(ctx context.Context, p *Plan) error {
 	if err := os.MkdirAll(filepath.Dir(p.To), 0o755); err != nil {
 		return err
 	}
-	same, _, err := fsafe.Linked(p.From, p.To)
+	same, err := fsafe.Same(p.From, p.To)
 	switch {
 	case err == nil && same:
 		err = os.Rename(p.From, p.To)

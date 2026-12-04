@@ -1,6 +1,5 @@
 // Package fsafe holds the file safety primitives every writer uses:
-// verified copies, no-clobber publishing, and checks for two names of one
-// file.
+// verified copies and no-clobber publishing.
 package fsafe
 
 import (

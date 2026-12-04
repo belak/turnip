@@ -42,7 +42,7 @@ planning again changes nothing.
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,
   effective fields, the turnip.toml to create, and the change screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
-  and chains, settling two names for one file; `Load` reads the
+  and chains; `Load` reads the
   filesystem facts it plans from; goldens in `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
@@ -73,8 +73,8 @@ planning again changes nothing.
 - `internal/mb` - MusicBrainz client (lookup, search), Cover Art Archive
   listings and images, rate limiter, release JSON, release ID parsing
 - `internal/match` - track mapping, filename hints, candidate ranking
-- `internal/fsafe` - verified copies, no-clobber publishing, linked-name
-  checks
+- `internal/fsafe` - verified copies, no-clobber publishing (a checked
+  rename where the filesystem lacks a no-replace one, as NFS does)
 - `internal/art` - the art stage: the cover file, candidates, embedding,
   track mode; the image policy; the Cover Art Archive through the cache
 - `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album

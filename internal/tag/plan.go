@@ -153,7 +153,7 @@ func (pl *planner) mapTo(r *mb.Release) []string {
 	}
 	for _, id := range slices.Sorted(maps.Keys(byTrack)) {
 		if names := byTrack[id]; len(names) > 1 && exists[id] {
-			pl.fail("%s claim the same release track; run turnip rename, which settles two names for one file",
+			pl.fail("%s claim the same release track; remove the duplicate or fix its MUSICBRAINZ_RELEASETRACKID",
 				strings.Join(names, " and "))
 		}
 	}

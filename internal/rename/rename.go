@@ -1,7 +1,7 @@
 // Package rename is the rename stage: it plans how an album's audio files
 // and its directory are renamed to the path templates under the root.
 // Planning is pure. It needs a few facts about the filesystem (what
-// exists along the target path, which files are links to one another),
+// exists along the target path, and where the album and root live),
 // which Needs lists and Load reads; Apply carries a plan out.
 package rename
 
@@ -88,9 +88,6 @@ type Plan struct {
 	Target   string
 	// Moves are the file renames inside From, in order.
 	Moves []Move
-	// Unlink lists extra names of files that are links to another file in
-	// the album, left by an interrupted rename, to remove first.
-	Unlink []string
 	// Prune lists the directories under the root, nearest first, to
 	// remove if the move leaves them empty.
 	Prune []string
@@ -102,7 +99,7 @@ type Plan struct {
 
 // Changes reports whether applying the plan changes anything.
 func (p *Plan) Changes() bool {
-	return p.From != p.To || len(p.Moves) > 0 || len(p.Unlink) > 0
+	return p.From != p.To || len(p.Moves) > 0
 }
 
 // FromTags returns each file's fields as its tags give them, with the
@@ -126,13 +123,10 @@ func render(in Input) *paths.AlbumPaths {
 	return in.Paths.Album(in.Values, ".flac")
 }
 
-// Needs lists the facts Make needs: each file, the album directory and the
-// root, and every directory along the target path.
+// Needs lists the facts Make needs: the album directory and the root,
+// and every directory along the target path.
 func Needs(in Input) Need {
 	n := Need{Stat: []string{in.Album.Dir, in.Root}}
-	for _, f := range in.Album.Files {
-		n.Stat = append(n.Stat, in.Album.Path(f))
-	}
 	r := render(in)
 	if r.Dir == "" {
 		return n
@@ -153,18 +147,10 @@ func Make(in Input) *Plan {
 	p := &Plan{From: a.Dir, To: a.Dir, Names: make([]string, len(a.Files))}
 	fail := func(format string, args ...any) { p.Errors = append(p.Errors, fmt.Sprintf(format, args...)) }
 
-	links := linked(in, a)
-	var kept []meta.Values
-	var index []int
-	for i, v := range in.Values {
-		if !links[i] {
-			kept, index = append(kept, v), append(index, i)
-		}
-	}
-	r := in.Paths.Album(kept, ".flac")
-	for k, err := range r.TrackErrs {
+	r := in.Paths.Album(in.Values, ".flac")
+	for i, err := range r.TrackErrs {
 		if err != nil {
-			fail("%s: %v", a.Files[index[k]].Name, err)
+			fail("%s: %v", a.Files[i].Name, err)
 		}
 	}
 	for _, err := range r.Errs {
@@ -173,14 +159,9 @@ func Make(in Input) *Plan {
 	for i, f := range a.Files {
 		p.Names[i] = f.Name
 	}
-	for k, rel := range r.Tracks {
+	for i, rel := range r.Tracks {
 		if rel != "" {
-			p.Names[index[k]] = filepath.Base(rel)
-		}
-	}
-	for i := range a.Files {
-		if links[i] {
-			p.Unlink = append(p.Unlink, a.Files[i].Name)
+			p.Names[i] = filepath.Base(rel)
 		}
 	}
 	if r.Dir != "" {
@@ -194,7 +175,7 @@ func Make(in Input) *Plan {
 		planMoves(in, p, fail)
 	}
 	if len(p.Errors) > 0 {
-		p.To, p.Moves, p.Unlink, p.Prune = p.From, nil, nil, nil
+		p.To, p.Moves, p.Prune = p.From, nil, nil
 	}
 	screen(in, p)
 	return p
@@ -258,63 +239,15 @@ func checkDir(in Input, p *Plan, fail func(string, ...any)) {
 	}
 }
 
-// linked marks the files that are a second name for another file in the
-// album, as an interrupted no-clobber rename leaves them: of each group of
-// names for one file, the one already at its target is kept, else the
-// first.
-func linked(in Input, a *inspect.Album) map[int]bool {
-	st := in.Facts.Stat
-	byFile := map[[2]uint64][]int{}
-	for i, f := range a.Files {
-		s := st[a.Path(f)]
-		if s.Ino != 0 {
-			key := [2]uint64{s.Dev, s.Ino}
-			byFile[key] = append(byFile[key], i)
-		}
-	}
-	out := map[int]bool{}
-	for _, group := range byFile {
-		if len(group) < 2 {
-			continue
-		}
-		keep := group[0]
-		if target, err := in.Paths.Track(in.Values[group[0]], ".flac"); err == nil {
-			for _, i := range group {
-				if a.Files[i].Name == filepath.Base(target) {
-					keep = i
-				}
-			}
-		}
-		for _, i := range group {
-			if i != keep {
-				out[i] = true
-			}
-		}
-	}
-	return out
-}
-
 // planMoves orders the file renames: a file moves once its new name is
 // free, and a cycle is broken by moving one file aside first.
 func planMoves(in Input, p *Plan, fail func(string, ...any)) {
 	a := in.Album
 
-	skip := map[int]bool{}
-	for _, name := range p.Unlink {
-		for i, f := range a.Files {
-			if f.Name == name {
-				skip[i] = true
-			}
-		}
-	}
-
 	type pending struct{ from, to string }
 	var todo []pending
 	targets := map[string]string{}
 	for i, f := range a.Files {
-		if skip[i] {
-			continue
-		}
 		to := p.Names[i]
 		if prev, ok := targets[paths.Fold(to)]; ok {
 			fail("%s and %s would both be named %s", prev, f.Name, to)
@@ -369,10 +302,6 @@ func screen(in Input, p *Plan) {
 	for _, i := range meta.Order(in.Values, p.Names) {
 		f := a.Files[i]
 		t := review.Track{Pos: in.Values[i].Pos(), From: f.Name, To: p.Names[i], Length: f.Audio.Length}
-		if slices.Contains(p.Unlink, f.Name) {
-			t.To = f.Name
-			s.Notes = append(s.Notes, f.Name+" is a second name for another file in the album; it is removed")
-		}
 		s.Tracks = append(s.Tracks, t)
 	}
 	for _, m := range p.Moves {

@@ -38,7 +38,7 @@ func TestCopy(t *testing.T) {
 }
 
 func TestPublish(t *testing.T) {
-	for name, publish := range map[string]func(string, string) error{"rename": Publish, "link": publishByLink} {
+	for name, publish := range map[string]func(string, string) error{"rename": Publish, "checked": publishChecked} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
@@ -58,17 +58,15 @@ func TestPublish(t *testing.T) {
 		})
 	}
 
-	// A crash between link and remove leaves two names; Linked sees it.
+	// Same tells one file under two spellings from two files.
 	dir := t.TempDir()
-	src, dst := filepath.Join(dir, "a"), filepath.Join(dir, "b")
-	write(t, src, "x")
-	assert.NoError(t, os.Link(src, dst))
-	same, extra, err := Linked(src, dst)
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	write(t, a, "x")
+	write(t, b, "x")
+	same, err := Same(a, a)
 	assert.NoError(t, err)
-	assert.True(t, same && extra)
-	single := filepath.Join(dir, "c")
-	write(t, single, "y")
-	same, extra, err = Linked(single, single)
+	assert.True(t, same)
+	same, err = Same(a, b)
 	assert.NoError(t, err)
-	assert.True(t, same && !extra)
+	assert.False(t, same)
 }

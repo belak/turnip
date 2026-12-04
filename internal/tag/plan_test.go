@@ -229,7 +229,7 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, []string{
-			"02 freddie.flac and 03 blue.flac claim the same release track; run turnip rename, which settles two names for one file",
+			"02 freddie.flac and 03 blue.flac claim the same release track; remove the duplicate or fix its MUSICBRAINZ_RELEASETRACKID",
 			"04 bonus.flac maps to no track on the release; fix the files by hand or tag with --local",
 		}, p.Errors)
 		assert.NotZero(t, p.Proposed, "the editor still opens")

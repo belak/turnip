@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"syscall"
 )
 
 // ErrExists reports that Publish found something at the destination.
 var ErrExists = errors.New("destination exists")
 
-// Publish moves src to dst without ever replacing an existing dst: it uses
-// the platform's no-replace rename, or, where the filesystem lacks one (as
-// NFS does), a hard link followed by removing src. A crash between those
-// two steps leaves both names on one file, which rename settles.
+// Publish moves src to dst without replacing an existing dst. It uses
+// the platform's no-replace rename. Where the filesystem lacks one (as NFS
+// does), it checks that dst is free and then renames: only another program
+// creating dst between the two could be replaced, and nothing else writes
+// to an album while turnip works on it.
 // Replacing a file turnip owns is a plain os.Rename, not Publish.
 func Publish(src, dst string) error {
 	err := renameNoReplace(src, dst)
@@ -26,38 +26,33 @@ func Publish(src, dst string) error {
 	case !errors.Is(err, errNoReplaceUnsupported):
 		return err
 	}
-	return publishByLink(src, dst)
+	return publishChecked(src, dst)
 }
 
-// publishByLink is Publish for filesystems without a no-replace rename:
-// creating the link fails atomically if dst exists.
-func publishByLink(src, dst string) error {
-	if err := os.Link(src, dst); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("%s: %w", dst, ErrExists)
-		}
-		return fmt.Errorf("publish %s: %w", dst, err)
+// publishChecked is Publish for filesystems without a no-replace rename.
+func publishChecked(src, dst string) error {
+	exists, err := Exists(dst)
+	if err != nil {
+		return err
 	}
-	return os.Remove(src)
+	if exists {
+		return fmt.Errorf("%s: %w", dst, ErrExists)
+	}
+	return os.Rename(src, dst)
 }
 
-// Linked reports whether src and dst are two names for one file, as a
-// crash in Publish's link fallback leaves them. A case-only name on a
-// case-insensitive filesystem is the same file with a single link.
-func Linked(src, dst string) (same, extraLink bool, err error) {
-	a, err := os.Lstat(src)
+// Same reports whether a and b are one file, as a case-only rename on a
+// case-insensitive filesystem names it.
+func Same(a, b string) (bool, error) {
+	x, err := os.Lstat(a)
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
-	b, err := os.Lstat(dst)
+	y, err := os.Lstat(b)
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
-	if !os.SameFile(a, b) {
-		return false, false, nil
-	}
-	st, ok := a.Sys().(*syscall.Stat_t)
-	return true, ok && st.Nlink > 1, nil
+	return os.SameFile(x, y), nil
 }
 
 // PublishDir moves the directory src to dst without replacing anything

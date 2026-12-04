@@ -20,18 +20,6 @@ TRACKS
 
 2 tracks · 2 renamed
 
-=== TestMake/two_names_for_one_file
-Kind of Blue · Miles Davis                                  2 files → 2 tracks
-/music/Miles Davis/Kind of Blue (1959)/
-
-TRACKS
-  1  01 so what.flac                                                  0:00
-  1  01. So What.flac                                                 0:00
-
-01 so what.flac is a second name for another file in the album; it is removed
-
-2 tracks
-
 === TestMake/a_local_album_whose_dates_differ
 Kind of Blue · Miles Davis                                  2 files → 2 tracks
 /rips/kind-of-blue/
