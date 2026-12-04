@@ -13,7 +13,6 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 	"github.com/peterbourgon/ff/v4/ffhelp"
-	"golang.org/x/sys/unix"
 
 	"github.com/belak/turnip/internal/config"
 )
@@ -64,8 +63,8 @@ type app struct {
 }
 
 // IO is a command's standard streams. TTY says whether stdin and stderr
-// are terminals, which allows prompting; every writing command needs one.
-// Color says whether stdout takes ANSI colors.
+// are terminals, which allows prompting; Color whether stdout takes ANSI
+// colors.
 type IO struct {
 	Stdin  io.Reader
 	Stdout io.Writer
@@ -108,11 +107,9 @@ func Main(ctx context.Context, args []string) int {
 	})
 }
 
-// isTerminal reports whether f is a terminal, not merely a character
-// device such as /dev/null.
 func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
-	return err == nil
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // Run runs turnip with args (without the program name) and returns the

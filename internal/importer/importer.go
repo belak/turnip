@@ -286,7 +286,7 @@ func (c *Candidate) Album() *catalog.Album {
 // prepare chooses the cover and plans the change screen.
 func (im *Importer) prepare(ctx context.Context, c *Candidate) error {
 	a := c.Album()
-	src := fix.Source{Label: c.Label(), Copied: c.Other}
+	src := fix.Source{Label: c.Label()}
 	if !c.InPlace() {
 		root, err := fsafe.NewRoot(filepath.Dir(c.Dir))
 		if err != nil {
@@ -303,32 +303,21 @@ func (im *Importer) prepare(ctx context.Context, c *Candidate) error {
 	if !c.InPlace() {
 		im.resume(ctx, c)
 	}
-	if c.Release != nil {
-		used, err := im.releaseUsed(ctx, c.Release.ID)
-		if err != nil {
-			return err
-		}
-		if used != "" {
-			c.Plan.Errs = append(c.Plan.Errs, used)
-		}
-	}
 	return nil
 }
 
 // resume lets an import continue whose copy was published before a crash:
-// the destination then is an exact copy of this rip, and is not a
-// collision. Any other directory there stays an error.
+// the destination then holds this rip, and is not a collision.
 func (im *Importer) resume(ctx context.Context, c *Candidate) {
 	exists := fmt.Sprintf("%s/ already exists", c.Plan.Dir)
 	i := slices.Index(c.Plan.Errs, exists)
 	if i < 0 {
 		return
 	}
-	if err := im.checkEarlierCopy(ctx, c, c.Plan.Dir); err != nil {
-		c.Plan.Errs[i] = err.Error()
-		return
+	dst, err := im.Master.Abs(c.Plan.Dir)
+	if err == nil && im.holdsRip(ctx, c, dst) {
+		c.Plan.Errs = slices.Delete(c.Plan.Errs, i, i+1)
 	}
-	c.Plan.Errs = slices.Delete(c.Plan.Errs, i, i+1)
 }
 
 // Label names the rip on the change screen: its master-relative path in
@@ -449,13 +438,6 @@ func (im *Importer) Edit(ctx context.Context, c *Candidate, release string, want
 			return err
 		}
 	default:
-		used, err := im.releaseUsed(ctx, id)
-		if err != nil {
-			return err
-		}
-		if used != "" {
-			return errors.New(used)
-		}
 		if err := im.ChooseRelease(ctx, c, id); err != nil {
 			return err
 		}

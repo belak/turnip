@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/alecthomas/assert/v2"
 )
@@ -108,7 +107,6 @@ func TestRenderGolden(t *testing.T) {
 				{Pos: "2-1", From: "2.01. C.flac", To: "2.01. C.flac", Length: 63 * time.Second,
 					Changes: []Change{{Tag: "COMPOSER", Old: vals("Jo"), New: vals("Jo Smith"), Reason: ReasonMB}}},
 			}}, Options{}},
-		{"long values", longValues(), Options{All: true}},
 	}
 	for _, c := range cases {
 		b.WriteString("== " + c.name + "\n")
@@ -144,53 +142,4 @@ func TestHasChanges(t *testing.T) {
 	assert.False(t, a.HasChanges())
 	a.Tracks[0].To = "y"
 	assert.True(t, a.HasChanges())
-}
-
-// longValues is an album whose values differ only past what fits on a
-// line, or on a later line.
-func longValues() *Album {
-	prefix := strings.Repeat("a", 65)
-	return &Album{
-		Header: "Long · Band · 2020", From: "Band/Long (2020)", To: "Band/Long (2020)",
-		Tracks: []Track{{Pos: "1", From: "1.flac", To: "1.flac", Changes: []Change{
-			{Tag: "TITLE", Old: vals(prefix + "OLD"), New: vals(prefix + "NEW"), Reason: ReasonMB},
-			{Tag: "COMMENT", Old: vals("first line\nsecond OLD"), New: vals("first line\nsecond NEW"), Reason: ReasonMB},
-		}}},
-	}
-}
-
-func TestLongValues(t *testing.T) {
-	long := strings.Repeat("word ", 20)
-	accents := strings.Repeat("é", 70)
-	tests := []struct {
-		name     string
-		old, new string
-		want     []string
-	}{
-		{"suffix", strings.Repeat("a", 65) + "OLD", strings.Repeat("a", 65) + "NEW", []string{"aOLD", "aNEW"}},
-		{"prefix", "OLD " + long, "NEW " + long, []string{"OLD word", "NEW word"}},
-		{"middle", long + "OLD " + long, long + "NEW " + long, []string{"word OLD word", "word NEW word"}},
-		{"later line", "one\ntwo\nthree OLD", "one\ntwo\nthree NEW", []string{`one\ntwo\nthree OLD`, `one\ntwo\nthree NEW`}},
-		{"carriage return", "one\r\ntwo", "one\ntwo", []string{`one\r\ntwo`, `one\ntwo`}},
-		{"multi-byte", accents + "OLD", accents + "NEW", []string{"éOLD", "éNEW"}},
-		{"combining", accents + "Cafe\u0301", accents + "Caf\u00e9", []string{"Cafe\u0301", "Caf\u00e9", "U+0301"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var b strings.Builder
-			a := &Album{From: "a", To: "a", Tracks: []Track{{Pos: "1", From: "1.flac", To: "1.flac",
-				Changes: []Change{{Tag: "TITLE", Old: vals(tt.old), New: vals(tt.new), Reason: ReasonMB}}}}}
-			Render(&b, a, Options{})
-			out := b.String()
-			assert.True(t, utf8.ValidString(out))
-			for _, w := range tt.want {
-				assert.Contains(t, out, w)
-			}
-			for _, line := range strings.Split(out, "\n") {
-				if strings.Contains(line, "TITLE") {
-					assert.True(t, width(line) < 2*maxValue+40, line)
-				}
-			}
-		})
-	}
 }

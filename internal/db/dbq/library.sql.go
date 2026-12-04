@@ -79,22 +79,6 @@ func (q *Queries) GetAlbum(ctx context.Context, id int64) (Album, error) {
 	return i, err
 }
 
-const getAlbumByRelease = `-- name: GetAlbumByRelease :one
-SELECT id, release_id, path, added_at FROM albums WHERE release_id = ?
-`
-
-func (q *Queries) GetAlbumByRelease(ctx context.Context, releaseID sql.NullString) (Album, error) {
-	row := q.db.QueryRowContext(ctx, getAlbumByRelease, releaseID)
-	var i Album
-	err := row.Scan(
-		&i.ID,
-		&i.ReleaseID,
-		&i.Path,
-		&i.AddedAt,
-	)
-	return i, err
-}
-
 const getImportSource = `-- name: GetImportSource :one
 SELECT path, album_id, imported_at FROM import_sources WHERE path = ?
 `

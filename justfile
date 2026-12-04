@@ -29,7 +29,6 @@ test: generate
 [group('check')]
 golden:
     CGO_ENABLED=0 go test ./internal/paths -run TestGolden -update
-    CGO_ENABLED=0 go test ./internal/review -run TestRenderGolden -update
 
 # Run linting checks
 [group('check')]

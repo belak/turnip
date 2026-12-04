@@ -26,9 +26,6 @@ const (
 // LostFlag marks a removed tag the library has no value for.
 const LostFlag = "! no MusicBrainz value; lost unless kept (e)"
 
-// LostUneditableFlag is LostFlag for a field edit cannot set (lyrics).
-const LostUneditableFlag = "! no MusicBrainz value; lost"
-
 // DurationGap is how far a file's duration may be from its release
 // track's before the screen highlights it.
 const DurationGap = 3 * time.Second
@@ -252,14 +249,13 @@ func section(b *strings.Builder, indent string, changes []Change, o Options) {
 	tagW, oldW, newW := 0, 0, 0
 	for _, c := range changes {
 		tagW = max(tagW, width(c.Tag))
-		old, new := values(c)
-		oldW = max(oldW, min(width(old), 40))
+		oldW = max(oldW, min(width(display(c.Old)), 40))
 		if !c.Removed() {
-			newW = max(newW, min(width(new), 40))
+			newW = max(newW, min(width(display(c.New)), 40))
 		}
 	}
 	for _, c := range changes {
-		old, new := values(c)
+		old, new := display(c.Old), display(c.New)
 		prefix := indent + pad(c.Tag, tagW) + "  "
 		reason := c.Reason
 		if c.Flag != "" {
@@ -402,52 +398,18 @@ func plural(n int, one, many string) string {
 // maxValue is how many characters of a value the screen shows.
 const maxValue = 60
 
-// values returns a change's old and new values as shown: on one line, and
-// when too long, cut to a window that keeps the difference in view.
-func values(c Change) (old, new string) {
-	old, new = flatten(c.Old), flatten(c.New)
-	if c.Same() {
-		r := []rune(old)
-		old = clip(r, 0, len(r))
-		return old, old
-	}
-	o, n := []rune(old), []rune(new)
-	if len(o) <= maxValue && len(n) <= maxValue {
-		return old, new
-	}
-
-	// Find the differing runs between the common prefix and suffix, then
-	// spend the room left on context around them.
-	p := 0
-	for p < len(o) && p < len(n) && o[p] == n[p] {
-		p++
-	}
-	s := 0
-	for s < len(o)-p && s < len(n)-p && o[len(o)-1-s] == n[len(n)-1-s] {
-		s++
-	}
-	room := max(0, maxValue-max(len(o), len(n))+p+s)
-	after := min(s, room-min(p, room/2))
-	start := p - min(p, room-after)
-	return clip(o, start, len(o)-s+after), clip(n, start, len(n)-s+after)
-}
-
-// flatten joins a tag's values with "; " and shows line breaks as \n and
-// \r, so a difference on a later line stays visible.
-func flatten(vals []string) string {
+// display formats a tag's values on one line: joined with "; ", the first
+// line only, and cut at maxValue characters.
+func display(vals []string) string {
 	s := strings.Join(vals, "; ")
-	return strings.NewReplacer("\r", `\r`, "\n", `\n`).Replace(s)
-}
-
-// clip returns r[start:end], at most maxValue characters, with an
-// ellipsis on each side that was cut.
-func clip(r []rune, start, end int) string {
-	end = min(end, start+maxValue)
-	s := string(r[start:end])
-	if start > 0 {
-		s = "… " + s
+	cut := false
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s, cut = strings.TrimRight(s[:i], "\r"), true
 	}
-	if end < len(r) {
+	if r := []rune(s); len(r) > maxValue {
+		s, cut = string(r[:maxValue]), true
+	}
+	if cut {
 		s += " …"
 	}
 	return s

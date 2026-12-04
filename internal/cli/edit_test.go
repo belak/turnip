@@ -6,12 +6,12 @@ import (
 	"github.com/alecthomas/assert/v2"
 )
 
-// importOne imports a tagged rip of release 1.
+// importOne imports a tagged rip of release 1 without a terminal.
 func (e *env) importOne(t *testing.T, mbs *mbServer, extra ...string) {
 	t.Helper()
 	mbs.add(release(1, relOpts{}))
 	src := e.rip(t, "a", 2, append([]string{"MUSICBRAINZ_ALBUMID", mbid(1)}, extra...)...)
-	code, stdout, stderr := e.answer(t, "a\n", "import", src)
+	code, stdout, stderr := e.cmd(t, "import", src)
 	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
 }
 

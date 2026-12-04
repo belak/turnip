@@ -15,20 +15,13 @@ import (
 
 func (e *env) cachedRelease(t *testing.T, id string) *mb.Release {
 	t.Helper()
-	r, _ := e.cachedReleaseRow(t, id)
-	return r
-}
-
-// cachedReleaseRow returns a cached release and when it was fetched.
-func (e *env) cachedReleaseRow(t *testing.T, id string) (*mb.Release, string) {
-	t.Helper()
 	ctx := context.Background()
 	d, err := db.Open(ctx, filepath.Join(e.dir, "data", "turnip", "turnip.db"))
 	assert.NoError(t, err)
 	defer d.Close()
-	r, fetched, err := catalog.CachedRelease(ctx, d.Q, id)
+	r, _, err := catalog.CachedRelease(ctx, d.Q, id)
 	assert.NoError(t, err)
-	return r, fetched
+	return r
 }
 
 func (e *env) releaseHits(mbs *mbServer) int {
@@ -75,45 +68,12 @@ func TestFixRefresh(t *testing.T) {
 	al := e.albums(t)[0]
 	assert.Equal(t, []string{"Mine"}, al.Tracks[0].Fields["title"].Values, "the override stays")
 	assert.True(t, al.Tracks[0].Fields["title"].Override)
-}
 
-// A refresh that changes no value is still shown and recorded only on
-// approval.
-func TestFixRefreshNoChanges(t *testing.T) {
-	e := newEnv(t)
-	mbs := newMBServer(t)
-	e.importOne(t, mbs)
-	_, before := e.cachedReleaseRow(t, mbid(1))
-
-	code, stdout, stderr := e.cmd(t, "fix", "-n", "--refresh=all")
-	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
-	assert.Contains(t, stdout, refreshNote)
-	assert.Contains(t, stdout, "0 albums unchanged")
-	_, fetched := e.cachedReleaseRow(t, mbid(1))
-	assert.Equal(t, before, fetched)
-
-	code, stdout, stderr = e.answer(t, "q\n", "fix", "--refresh=all")
-	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
-	assert.Contains(t, stdout, refreshNote)
-	assert.Contains(t, stdout, "0 albums fixed, 0 albums unchanged")
-	_, fetched = e.cachedReleaseRow(t, mbid(1))
-	assert.Equal(t, before, fetched)
-
-	code, stdout, stderr = e.answer(t, "a\n", "fix", "--refresh=all")
-	assert.Equal(t, exitOK, code, "stdout: %s\nstderr: %s", stdout, stderr)
-	assert.Contains(t, stdout, "1 album fixed, 0 albums unchanged")
-	_, fetched = e.cachedReleaseRow(t, mbid(1))
-	assert.NotEqual(t, before, fetched)
-
-	// Fetched moments ago, so a plain --refresh skips it.
-	hits := e.releaseHits(mbs)
-	code, stdout, _ = e.cmd(t, "fix", "-n", "--refresh")
+	// Nothing changed upstream: the new data is still recorded.
+	code, stdout, _ = e.answer(t, "", "fix", "--refresh=all")
 	assert.Equal(t, exitOK, code)
 	assert.Contains(t, stdout, "1 album unchanged")
-	assert.Equal(t, hits, e.releaseHits(mbs))
 }
-
-const refreshNote = "release: refreshed with no changed values; its fetch time is recorded"
 
 func TestFixRefreshAfter(t *testing.T) {
 	e := newEnv(t)

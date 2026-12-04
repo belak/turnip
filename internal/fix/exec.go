@@ -251,7 +251,12 @@ func (e *Executor) moveDir(ctx context.Context, p *Plan) error {
 		if err := e.Root.MkdirAll(path.Dir(p.Dir)); err != nil {
 			return err
 		}
-		if err := publishDir(from, to); err != nil {
+		if same, _, err := fsafe.Linked(from, to); err == nil && same {
+			err = os.Rename(from, to)
+			if err != nil {
+				return fmt.Errorf("move %s/: %w", p.From, err)
+			}
+		} else if err := fsafe.PublishDir(from, to); err != nil {
 			return fmt.Errorf("move %s/: %w", p.From, err)
 		}
 		crash.Point(crash.PathRenamed)
@@ -266,84 +271,58 @@ func (e *Executor) moveDir(ctx context.Context, p *Plan) error {
 	return e.Root.RemoveEmptyDirs(path.Dir(p.Album.Path))
 }
 
-// publishDir moves an album directory. A case-only change of name on a
-// case-insensitive filesystem finds the directory itself at to, and is a
-// plain rename.
-func publishDir(from, to string) error {
-	a, err := os.Lstat(from)
-	if err != nil {
-		return err
-	}
-	if b, err := os.Lstat(to); err == nil && os.SameFile(a, b) {
-		return os.Rename(from, to)
-	}
-	return fsafe.PublishDir(from, to)
-}
-
-// renames gives each track its file name in two passes: every file being
-// renamed first moves to its temporary name, then on to its new name.
-// Swaps, cycles, and case-only renames then always find the new name
-// free. Each move is recorded as it completes, so no track is ever
-// recorded at a name that holds another track's file; after a crash the
-// planner finds a file at its temporary or new name.
+// renames gives each track its file name, ordering the renames so a file
+// moves only once its new name is free, and never replacing a file.
 func (e *Executor) renames(ctx, work context.Context, p *Plan) error {
-	var moving []*TrackPlan
+	var pending []*TrackPlan
 	for _, tp := range p.Tracks {
 		switch {
 		case tp.From != tp.To:
-			moving = append(moving, tp)
+			pending = append(pending, tp)
 		case tp.From != tp.Track.File:
 			if err := e.recordFile(work, tp); err != nil {
 				return err
 			}
 		}
 	}
-	if len(moving) == 0 {
-		return nil
-	}
-	if ctx.Err() != nil {
-		return ErrInterrupted
-	}
-	for _, tp := range moving {
-		temp := fsafe.TempName(tp.Track.ID, path.Ext(tp.To))
-		if err := e.rename(work, p, tp, temp, crash.TempRenamed); err != nil {
-			return err
+	for len(pending) > 0 {
+		var next []*TrackPlan
+		for _, tp := range pending {
+			if ctx.Err() != nil {
+				return ErrInterrupted
+			}
+			from, err := e.Root.Abs(path.Join(p.Dir, tp.From))
+			if err != nil {
+				return err
+			}
+			to, err := e.Root.Abs(path.Join(p.Dir, tp.To))
+			if err != nil {
+				return err
+			}
+			same, _, err := fsafe.Linked(from, to)
+			switch {
+			case err == nil && same:
+				err = os.Rename(from, to)
+			case err == nil:
+				next = append(next, tp)
+				continue
+			case errors.Is(err, os.ErrNotExist):
+				err = fsafe.Publish(from, to)
+			}
+			if err != nil {
+				return fmt.Errorf("rename %s: %w", tp.From, err)
+			}
+			crash.Point(crash.PathRenamed)
+			e.Done++
+			if err := e.recordFile(work, tp); err != nil {
+				return err
+			}
 		}
-	}
-	for _, tp := range moving {
-		if err := e.rename(work, p, tp, tp.To, crash.PathRenamed); err != nil {
-			return err
+		if len(next) == len(pending) {
+			return fmt.Errorf("cannot rename %s: %s is taken", next[0].From, next[0].To)
 		}
-		e.Done++
+		pending = next
 	}
-	return nil
-}
-
-// rename moves a track's file to name, never replacing a file, and
-// records it there. A file already at name is only recorded.
-func (e *Executor) rename(ctx context.Context, p *Plan, tp *TrackPlan, name, point string) error {
-	if tp.From != name {
-		from, err := e.Root.Abs(path.Join(p.Dir, tp.From))
-		if err != nil {
-			return err
-		}
-		to, err := e.Root.Abs(path.Join(p.Dir, name))
-		if err != nil {
-			return err
-		}
-		if err := fsafe.Publish(from, to); err != nil {
-			return fmt.Errorf("rename %s: %w", tp.From, err)
-		}
-		crash.Point(point)
-		tp.From = name
-	}
-	if tp.Track.File == name {
-		return nil
-	}
-	if err := e.DB.Q.UpdateTrackFile(ctx, dbq.UpdateTrackFileParams{File: name, ID: tp.Track.ID}); err != nil {
-		return fmt.Errorf("record %s: %w", name, err)
-	}
-	tp.Track.File = name
 	return nil
 }
 

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,14 +34,8 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv("TURNIP_TEST_MAIN") == "1" {
 		if point := os.Getenv("TURNIP_TEST_CRASH"); point != "" {
-			// point@n kills at the nth time the point is reached.
-			point, nth, _ := strings.Cut(point, "@")
-			left, _ := strconv.Atoi(nth)
 			crash.SetHook(func(p string) {
-				if p != point {
-					return
-				}
-				if left--; left <= 0 {
+				if p == point {
 					_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
 				}
 			})
@@ -64,8 +57,7 @@ func TestMain(m *testing.M) {
 var mbService = &MusicBrainz{URL: "http://127.0.0.1:1", CoverArtURL: "http://127.0.0.1:1"}
 
 // crashAt runs turnip in a subprocess that is killed with SIGKILL at a
-// crash point, and checks that it died there. A point of "name@n" kills
-// at the nth time name is reached.
+// crash point, and checks that it died there.
 func (e *env) crashAt(t *testing.T, point, input string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
@@ -154,55 +146,16 @@ func (e *env) answer(t *testing.T, input string, args ...string) (int, string, s
 	return code, stdout.String(), stderr.String()
 }
 
-// cancelAt runs turnip in process as if on a terminal whose input never
-// arrives, and cancels its context once stderr shows prompt, as Ctrl-C at
-// that prompt would.
-func (e *env) cancelAt(t *testing.T, prompt string, args ...string) (int, string, string) {
-	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	stdin, input := io.Pipe()
-	t.Cleanup(func() { _ = input.Close() })
-	var stdout bytes.Buffer
-	stderr := &cancelWriter{at: prompt, cancel: cancel}
-	code := Run(ctx, append([]string{"--config", e.config}, args...),
-		IO{Stdin: stdin, Stdout: &stdout, Stderr: stderr, TTY: true, MusicBrainz: mbService})
-	assert.Contains(t, stderr.buf.String(), prompt, "the prompt was never shown")
-	return code, stdout.String(), stderr.buf.String()
-}
-
-// cancelWriter collects output and calls cancel once it contains at.
-type cancelWriter struct {
-	buf    bytes.Buffer
-	at     string
-	cancel func()
-}
-
-func (w *cancelWriter) Write(p []byte) (int, error) {
-	w.buf.Write(p)
-	if strings.Contains(w.buf.String(), w.at) {
-		w.cancel()
-	}
-	return len(p), nil
-}
-
 // local writes an album of n tracks under the master at rel, named and
 // tagged as a rip might be, and records it as a local album.
 func (e *env) local(t *testing.T, rel string, n int, extra ...string) {
-	t.Helper()
-	e.record(t, rel, writeAlbum(t, filepath.Join(e.master, rel), n, extra...))
-}
-
-// record records the named files under the master at rel as a local
-// album, with the values their tags give.
-func (e *env) record(t *testing.T, rel string, names []string) {
 	t.Helper()
 	ctx := context.Background()
 	d, err := db.Open(ctx, filepath.Join(e.dir, "data", "turnip", "turnip.db"))
 	assert.NoError(t, err)
 	defer d.Close()
 	na := catalog.NewAlbum{Path: rel}
-	for _, name := range names {
+	for _, name := range writeAlbum(t, filepath.Join(e.master, rel), n, extra...) {
 		abs := filepath.Join(e.master, rel, name)
 		f, err := tags.Read(abs)
 		assert.NoError(t, err)

@@ -105,86 +105,38 @@ func (e *Executor) Apply(ctx context.Context, p *AlbumPlan) error {
 			return err
 		}
 	}
-	if err := e.moves(work, p, true); err != nil {
-		return err
-	}
-	interrupted := false
 	for i, t := range p.Tracks {
 		if ctx.Err() != nil {
-			interrupted = true
-			break
+			return ErrInterrupted
 		}
 		switch {
 		case t.Encode:
 			err = e.write(work, p, t, staged[t], front)
 		case t.Retag:
 			err = e.retag(work, stage, i, p, t, front)
-		case t.Record && !t.Move():
+		}
+		if err == nil && t.Move() {
+			err = e.move(work, t.Row, t.From, t.To)
+			if err == nil {
+				t.From = t.To
+			}
+		}
+		if err == nil && t.Record && !t.Encode && !t.Retag && !t.Move() {
 			err = e.record(work, t.Row, t.From)
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", t.To, err)
 		}
 	}
-	if c := p.Cover; c != nil && !interrupted {
+	if c := p.Cover; c != nil {
 		if ctx.Err() != nil {
-			interrupted = true
-		} else if err := e.cover(work, stage, p, c); err != nil {
+			return ErrInterrupted
+		}
+		if err := e.cover(work, stage, p, c); err != nil {
 			return fmt.Errorf("%s: %w", c.To, err)
 		}
 	}
-	// The files at temporary names move on even when interrupted; any
-	// left unwritten are rewritten by the next run.
-	if err := e.moves(work, p, false); err != nil {
-		return err
-	}
-	if interrupted {
-		return ErrInterrupted
-	}
 	return nil
-}
-
-// moves renames every moving file of the album in one of two passes:
-// toTemp moves each to its temporary name beside it, the other pass from
-// there to its new path. Writes happen between the two, so a new file
-// always finds a moved file's old path free, and the second pass finds
-// every new path free, swaps and cycles included.
-func (e *Executor) moves(ctx context.Context, p *AlbumPlan, toTemp bool) error {
-	step := func(row *dbq.MirrorFile, from *string, to string) error {
-		point := crash.OutputMoved
-		if toTemp {
-			to, point = tempPath(row.ID, *from), crash.OutputTempMoved
-		}
-		if err := e.move(ctx, row, *from, to, point); err != nil {
-			return fmt.Errorf("%s: %w", to, err)
-		}
-		*from = to
-		if !toTemp {
-			e.Done++
-		}
-		return nil
-	}
-	for _, t := range p.Tracks {
-		if t.Move() {
-			if err := step(t.Row, &t.From, t.To); err != nil {
-				return err
-			}
-		}
-	}
-	if c := p.Cover; c != nil && c.Move() {
-		return step(c.Row, &c.From, c.To)
-	}
-	return nil
-}
-
-// tempPath is the temporary path of the mirror file recorded with id
-// while it moves from rel: beside it, so the move stays a rename within
-// one directory. A file already at its temporary path keeps it.
-func tempPath(id int64, rel string) string {
-	if fsafe.IsTempName(path.Base(rel)) {
-		return rel
-	}
-	return path.Join(path.Dir(rel), fsafe.TempName(id, path.Ext(rel)))
 }
 
 // encode writes a track's audio into staging: an MP3 through the encode
@@ -388,14 +340,8 @@ func (e *Executor) publish(ctx context.Context, rowp **dbq.MirrorFile, row dbq.M
 }
 
 // move renames a file to its new path without replacing anything, then
-// records it. A file already at to is only recorded.
-func (e *Executor) move(ctx context.Context, row *dbq.MirrorFile, from, to, point string) error {
-	if from == to {
-		if row.Path == to {
-			return nil
-		}
-		return e.record(ctx, row, to)
-	}
+// records it.
+func (e *Executor) move(ctx context.Context, row *dbq.MirrorFile, from, to string) error {
 	fromAbs, err := e.root().Abs(from)
 	if err != nil {
 		return err
@@ -407,10 +353,16 @@ func (e *Executor) move(ctx context.Context, row *dbq.MirrorFile, from, to, poin
 	if err := e.root().MkdirAll(path.Dir(to)); err != nil {
 		return err
 	}
-	if err := fsafe.Publish(fromAbs, toAbs); err != nil {
+	if same, _, err := fsafe.Linked(fromAbs, toAbs); err == nil && same {
+		err = os.Rename(fromAbs, toAbs)
+		if err != nil {
+			return err
+		}
+	} else if err := fsafe.Publish(fromAbs, toAbs); err != nil {
 		return fmt.Errorf("move from %s: %w", from, err)
 	}
-	crash.Point(point)
+	crash.Point(crash.OutputMoved)
+	e.Done++
 	if err := e.record(ctx, row, to); err != nil {
 		return err
 	}
@@ -455,7 +407,13 @@ func (e *Executor) cover(ctx context.Context, stage string, p *AlbumPlan, c *Cov
 		}
 		c.From = target
 	}
-	if c.Record && !c.Write && !c.Move() {
+	if c.Move() {
+		if err := e.move(ctx, c.Row, c.From, c.To); err != nil {
+			return err
+		}
+		return nil
+	}
+	if c.Record && !c.Write {
 		return e.record(ctx, c.Row, c.From)
 	}
 	return nil

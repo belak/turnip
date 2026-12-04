@@ -85,7 +85,7 @@ func (a *app) planMirror(ctx context.Context, s *session, name string, albums []
 }
 
 func (a *app) listMirrors(ctx context.Context) error {
-	s, err := a.openSession(ctx, true)
+	s, err := a.openWriter(ctx)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (a *app) mirror(ctx context.Context, name string, dryRun bool) error {
 	if !dryRun && !a.tty {
 		return usageErr(errors.New("not a terminal; mirror shows its changes for approval (-n previews)"))
 	}
-	s, err := a.openSession(ctx, dryRun)
+	s, err := a.openWriter(ctx)
 	if err != nil {
 		return err
 	}
@@ -126,10 +126,8 @@ func (a *app) mirror(ctx context.Context, name string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	if !dryRun {
-		if err := pl.Mirror.Root.ClearStaging(); err != nil {
-			return failureErr(err)
-		}
+	if err := pl.Mirror.Root.ClearStaging(); err != nil {
+		return failureErr(err)
 	}
 
 	counts := plan.Count()
@@ -145,9 +143,6 @@ func (a *app) mirror(ctx context.Context, name string, dryRun bool) error {
 		if key == "v" {
 			all = !all
 			continue
-		}
-		if ctx.Err() != nil {
-			return failureErr(mirror.ErrInterrupted)
 		}
 		if key != "a" {
 			return nil

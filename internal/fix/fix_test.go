@@ -264,68 +264,6 @@ func TestFixMissing(t *testing.T) {
 	})
 }
 
-// TestFixUnsafeAlbumPath checks that only an absent album directory is
-// missing; anything else at its path is an error that keeps the album.
-func TestFixUnsafeAlbumPath(t *testing.T) {
-	const dir = "Artist/Album (2000)"
-	for _, tc := range []struct {
-		name  string
-		setup func(t *testing.T, master string)
-		want  string
-	}{
-		{"symlink", func(t *testing.T, master string) {
-			moved := filepath.Join(master, "moved")
-			assert.NoError(t, os.Rename(filepath.Join(master, dir), moved))
-			assert.NoError(t, os.Symlink(moved, filepath.Join(master, dir)))
-		}, "symlink at"},
-		{"file", func(t *testing.T, master string) {
-			assert.NoError(t, os.RemoveAll(filepath.Join(master, dir)))
-			assert.NoError(t, os.WriteFile(filepath.Join(master, dir), nil, 0o644))
-		}, dir + " is not a directory"},
-		{"parent is a file", func(t *testing.T, master string) {
-			assert.NoError(t, os.RemoveAll(filepath.Join(master, "Artist")))
-			assert.NoError(t, os.WriteFile(filepath.Join(master, "Artist"), nil, 0o644))
-		}, "not a directory"},
-		{"permission denied", func(t *testing.T, master string) {
-			if os.Geteuid() == 0 {
-				t.Skip("root ignores permissions")
-			}
-			parent := filepath.Join(master, "Artist")
-			assert.NoError(t, os.Chmod(parent, 0))
-			t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
-		}, "permission denied"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			e := newEnv(t, false)
-			id := e.local(t, dir, song(1), song(2))
-			tc.setup(t, e.root.Path)
-			p := e.plan(t, id)
-			assert.False(t, p.Missing)
-			assert.Equal(t, 1, len(p.Errs), "%v", p.Errs)
-			assert.Contains(t, p.Errs[0], tc.want)
-			err := (&Executor{Root: e.root, DB: e.db}).Apply(context.Background(), p)
-			assert.Error(t, err)
-			_, err = e.db.Q.GetAlbum(context.Background(), id)
-			assert.NoError(t, err)
-		})
-	}
-}
-
-// TestFixUnsafeMoveTarget checks that an album gone from its recorded path
-// is not missing when its desired path cannot be checked.
-func TestFixUnsafeMoveTarget(t *testing.T) {
-	e := newEnv(t, false)
-	id := e.local(t, "rips/a", song(1), song(2))
-	moved := filepath.Join(e.root.Path, "moved")
-	assert.NoError(t, os.Rename(filepath.Join(e.root.Path, "rips/a"), moved))
-	assert.NoError(t, os.MkdirAll(filepath.Join(e.root.Path, "Artist"), 0o755))
-	assert.NoError(t, os.Symlink(moved, filepath.Join(e.root.Path, "Artist/Album (2000)")))
-	p := e.plan(t, id)
-	assert.False(t, p.Missing)
-	assert.Equal(t, 1, len(p.Errs), "%v", p.Errs)
-	assert.Contains(t, p.Errs[0], "symlink at")
-}
-
 func TestFixRecoversInterruptedMoves(t *testing.T) {
 	e := newEnv(t, false)
 	id := e.local(t, "rips/a", song(1), song(2))

@@ -37,27 +37,6 @@ func TestOpenExisting(t *testing.T) {
 	assert.NoError(t, d.Close())
 }
 
-// TestOneAlbumPerRelease checks that a release has at most one album,
-// while any number of local albums have none.
-func TestOneAlbumPerRelease(t *testing.T) {
-	ctx := context.Background()
-	q := openTest(t).Q
-	r1 := sql.NullString{String: "r1", Valid: true}
-	assert.NoError(t, q.PutRelease(ctx, dbq.PutReleaseParams{ID: "r1", Data: "{}", FetchedAt: "now"}))
-	id, err := q.InsertAlbum(ctx, dbq.InsertAlbumParams{ReleaseID: r1, Path: "A", AddedAt: "now"})
-	assert.NoError(t, err)
-	_, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{ReleaseID: r1, Path: "B", AddedAt: "now"})
-	assert.Error(t, err)
-	al, err := q.GetAlbumByRelease(ctx, r1)
-	assert.NoError(t, err)
-	assert.Equal(t, id, al.ID)
-
-	_, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{Path: "C", AddedAt: "now"})
-	assert.NoError(t, err)
-	_, err = q.InsertAlbum(ctx, dbq.InsertAlbumParams{Path: "D", AddedAt: "now"})
-	assert.NoError(t, err)
-}
-
 // TestQueries runs the generated queries against the ncruces driver,
 // including RETURNING, NULL columns, upserts, and cascading deletes.
 func TestQueries(t *testing.T) {

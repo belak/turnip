@@ -91,7 +91,7 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 	if !dryRun && !a.tty {
 		return usageErr(errors.New("not a terminal; fix shows each change for approval (-n previews)"))
 	}
-	s, err := a.openSession(ctx, dryRun)
+	s, err := a.openWriter(ctx)
 	if err != nil {
 		return err
 	}
@@ -124,6 +124,13 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			}
 			if ed.Changed {
 				target = ed.Album
+			} else if !dryRun {
+				// Nothing changed upstream: keep the new data, so the next
+				// refresh skips it.
+				if err := w.im.Record(ctx, ed); err != nil {
+					return failureErr(err)
+				}
+				ed = nil
 			}
 		}
 		p := pl.Plan(ctx, target)
@@ -134,20 +141,15 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			}
 			continue
 		}
-		if !p.HasWork() && ed == nil {
+		if !p.HasWork() && (ed == nil || !ed.Changed) {
 			unchanged++
 			continue
 		}
-		ra := p.Review()
-		if ed != nil && !ed.Changed {
-			// Recording the new data lets the next refresh skip the album.
-			ra.Notes = append(ra.Notes, "release: refreshed with no changed values; its fetch time is recorded")
-		}
 		if dryRun {
-			a.screen(ra, false)
+			a.screen(p.Review(), false)
 			continue
 		}
-		switch a.approve(ra, []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}}) {
+		switch a.approve(p.Review(), []choice{{"a", "apply"}, {"e", "edit"}, {"q", "quit"}}) {
 		case "q", "":
 			quit = true
 		case "e":
@@ -159,7 +161,7 @@ func (a *app) fix(ctx context.Context, args []string, dryRun bool, refresh refre
 			fixed += n
 			quit = q
 		case "a":
-			if ed != nil {
+			if ed != nil && ed.Changed {
 				if err := w.im.Record(ctx, ed); err != nil {
 					return failureErr(err)
 				}

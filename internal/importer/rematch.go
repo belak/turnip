@@ -3,7 +3,6 @@ package importer
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -42,19 +41,6 @@ func (im *Importer) lookup(ctx context.Context, id string) (*mb.Release, []byte,
 	return r, data, false, nil
 }
 
-// releaseUsed reports why release id cannot be used, or "": a release has
-// at most one album, since the release cache is shared.
-func (im *Importer) releaseUsed(ctx context.Context, id string) (string, error) {
-	al, err := im.DB.Q.GetAlbumByRelease(ctx, sql.NullString{String: id, Valid: true})
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("release %s is already in the library as %s/", id, al.Path), nil
-}
-
 // EditAlbum applies an edit document's values to a library album. release
 // is the document's release field: unchanged, "" to make the album local
 // (keeping every value), or another release ID or URL to rematch.
@@ -87,13 +73,6 @@ func (im *Importer) EditAlbum(ctx context.Context, cur *catalog.Album, release s
 		}
 		e.ReleaseChanged = true
 	default:
-		used, err := im.releaseUsed(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if used != "" {
-			return nil, errors.New(used)
-		}
 		r, data, cached, err := im.lookup(ctx, id)
 		if err != nil {
 			return nil, err

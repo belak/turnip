@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/belak/turnip/internal/art"
-	"github.com/belak/turnip/internal/editdoc"
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/review"
@@ -161,10 +160,7 @@ func (p *Plan) changes(tp *TrackPlan) []review.Change {
 			// Not the field's canonical tag, or a value the library lacks.
 			c.Reason = review.ReasonRemoved
 			if f.Tags[0] == tag && f.Stored() && len(old) > 0 {
-				c.Flag = review.LostUneditableFlag
-				if slices.ContainsFunc(editdoc.Fields(), func(e meta.Field) bool { return e.Name == f.Name }) {
-					c.Flag = review.LostFlag
-				}
+				c.Flag = review.LostFlag
 			}
 		default:
 			c.Reason = review.ReasonMB

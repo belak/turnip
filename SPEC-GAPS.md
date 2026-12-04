@@ -56,9 +56,7 @@ albums unchanged. Albums with nothing to change are counted, not shown.
 **Missing tracks** (5. Fix). An album whose tracks are all gone is
 missing, even if its directory still holds other files. One track gone
 while others remain is an error for that album: restore the file, or
-delete the album directory. Only absence makes an album missing: a
-symlink, a file, or a path that cannot be read where its directory
-belongs is an error, and the album stays in the library.
+delete the album directory.
 
 **Additional files in fix** (5. Fix). `fix` moves the album directory
 whole, so every other file goes with it; `[sidecars]` filters only what
@@ -104,31 +102,21 @@ the files and tracks left over and offers `[d]`, `[l]`, or `[s]`.
 **Release ID in tags** (3. Import). Used only when every file has the same
 `MUSICBRAINZ_ALBUMID`.
 
-**Writing needs a terminal** (2, 3). Decided with Kaleb: `import`, `edit`,
-`fix`, and `mirror NAME` refuse to run without a terminal (exit 2), since
-section 2 says there is no unattended mode. This overrides section 3's
-"Without a terminal" rule: import never runs unattended, even with a
-release ID or `--local`. `-n` runs without a terminal.
-Ctrl-C at a prompt or in the editor exits 1, keeping what was applied.
+**`--local` without a terminal** (3. Import). Allowed: like `--release`,
+it is an explicit choice, so it imports without prompting.
 
 **Cover at import** (3, 9). Candidates are the rip's cover file (by
 `cover_names`, top level only), the first embedded front cover, and the
 Cover Art Archive front for the release; the largest by pixel count
-wins, earlier on a tie. The rip's cover file is a candidate whatever
-`[sidecars]` says. Unless it is the rip's `cover.jpg` or `cover.png` and
-copied as a sidecar, it is written into the copy as `cover.<ext>`,
-replacing the copy's `cover.*` files (never the source's). An in-place
-import never replaces a file, so it only adds a cover to an album with no
-`cover.*`.
+wins, earlier on a tie. Unless it already is the rip's `cover.jpg` or
+`cover.png`, it is written into the copy as `cover.<ext>`, replacing the
+copy's `cover.*` files (never the source's). An in-place import never
+replaces a file, so it only adds a cover to an album with no `cover.*`.
 
 **Interrupted copy** (3. Import). The copy is published, then recorded.
-When an import finds its template path holding an exact copy of the rip,
-and no album records it, it takes the copy as already published and
-records it. An exact copy holds the same set of files a copy would place
-(audio, sidecars, and the chosen cover): audio with the same audio
-identity, every other file with the same bytes. Any other directory there
-stops the album with an error listing each file that is missing, extra, or
-different; nothing is written and the source is left alone.
+When an import finds its template path holding every audio file of the
+rip, by name and audio identity, and no album records it, it takes the
+copy as already published and records it.
 
 **`--move`** (3. Import). Removes the files that were copied, then the
 source directory if nothing else is left; files import did not copy (an
@@ -136,9 +124,8 @@ excluded `.m3u`) stay and are reported.
 
 **Import exit code** (3. Import). Exit 1 when an album could not be
 imported for a reason other than being skipped by choice or already
-imported: an album directory that cannot be taken, a failed write, or,
-under `-n` without a terminal, no release ID or a release that does not
-fit.
+imported: no release ID without a terminal, a release that does not fit,
+a collision, or a failed write.
 
 **MusicBrainz cache** (8). The MusicBrainz client keeps no response cache;
 import looks a release up in the library's cache first and records it
@@ -205,17 +192,9 @@ for the MPEG frame hash when deciding a retag kept the audio.
 fetched within `refresh_after`; `--refresh=all` refetches every selected
 one. The new data is matched to the album's tracks the way an edit's
 rematch is, so a release whose track list no longer fits is an error for
-that album. When the new data changes no value, the change screen still
-shows the album, with a line saying the fetch time is recorded, and the
-data is recorded only on `[a] apply` like any other change; `-n` records
-nothing.
-
-**Dry runs** (2. Commands). Decided with Kaleb: `-n` and mirror listing
-take the writer lock, so nothing writes while they read, but change
-nothing else. They open the database read-only and clear no staging
-directory. With no database yet, they preview against an empty one in
-memory; a database that needs migrations is an error until a writing
-command runs. `doctor` reads the lock without creating or writing it.
+that album. When the new data changes no value, it is recorded at once,
+since nothing is written to files, so a long refresh resumes where it
+stopped; `-n` records nothing.
 
 **Length limits** (Path expression environment). Decided: the 200-byte
 limit counts UTF-8 bytes of each component, with the extension on the
@@ -239,11 +218,6 @@ each field's canonical tag is written.
 `UNSYNCEDLYRICS`, which mediafile also writes. Decided: `lyrics` reads
 `LYRICS`, then `UNSYNCEDLYRICS`; writes use `LYRICS`. Synced lyrics (ID3
 `SYLT`, LRC) are out of scope.
-
-**Lyrics at import** (3. Import, 7. Edit). Decided with Kaleb: lyrics are
-not kept. A matched import drops the rip's lyrics like its other tags, and
-the change screen marks them lost without offering `[e]`, since edit leaves
-multi-line values out. Keeping them waits until lyrics are wanted.
 
 **COMPILATION false** (Field registry). beets wrote `COMPILATION=0` on every
 track. Decided: write `COMPILATION=1` only when true and omit it otherwise,
@@ -271,24 +245,10 @@ never written.
 
 **No-clobber publication** (File safety). Decided: moves, copies, and new cover files publish with a no-replace rename (`renameat2(RENAME_NOREPLACE)` on
 Linux, `renamex_np(RENAME_EXCL)` on macOS). Where the filesystem lacks it,
-as Linux NFS does, Turnip checks that the destination is free and then
-does a plain rename. Turnip holds the writer lock, so only another program
-could fill the destination in between; Kaleb accepted that window. A
-rename error is checked against the files, since NFS can report one for a
-rename that happened. Only a staged replacement of turnip's own file uses
-a replacing rename.
-
-**Rename swaps and cycles** (5. Fix, 10. Mirror). Decided with Kaleb: every file
-being renamed in an album first moves to a temporary name in its own
-directory, `.turnip-move-<id><ext>` (the track's or mirror file's database
-ID), then on to its new name, so swaps, cycles, chains, and case-only
-renames all find the new name free. Each step is recorded as it
-completes, so the library never records a track at a name that holds
-another track's file. After a crash, the next run finds a file at its new
-or temporary name by its audio identity (mirror: its recorded hash) and
-finishes the move. A master file at a track's temporary name with other
-audio is reported and left alone. In a mirror, writes happen between the
-two passes, so a new file can take a moved file's old path.
+as Linux NFS does, Turnip creates a hard link, which fails atomically if
+the destination exists, then removes the old name; a crash between the two
+leaves two names on one file, and the next run removes the old one. Only a
+staged replacement of turnip's own file uses a replacing rename.
 
 **Staging behind symlinks** (File safety). Decided: staging is
 opened component by component with `O_NOFOLLOW`, and cleared with
@@ -324,20 +284,17 @@ much of that itself (it treats `Straße` and `Strasse` as one name), so
 there the exact-path check fires first; the folded check matters on
 case-sensitive filesystems such as freya's NFS share.
 
-**One album per release** (1. Model, 3. Import). The spec does not say
-whether two albums may use one release. Decided with Kaleb: no. The
-release cache is shared, so refreshing one album would move the other's
-MusicBrainz baseline, turning its values into overrides it never chose.
-Import reports a release another album uses as an error naming that
-album, offering `[d]`, `[l]`, and `[s]`, so a second rip of a release
-imports local. `edit` refuses a document that moves an album onto one,
-and `albums.release_id` is UNIQUE.
-
 ## Open
 
 **Approving a whole library** (6. Change screen). After the in-place
 import, the first `fix` of the master asks once per album, about 200
 times. An "apply to all remaining" key may be worth adding.
+
+**Lyrics** (7. Edit, 12. Non-goals). Lyrics are multi-line, which edit
+leaves out, so the document does not show them, and import's `[e]` cannot
+keep a rip's lyrics. A library value is kept as it is. Undecided whether
+lyrics are kept from the rip as an override automatically, editable as a
+TOML multi-line string, or dropped.
 
 **Multi-valued composer** (7. Edit). The edit mockup shows the MusicBrainz
 composer as an array. The registry still joins composers with ", " into

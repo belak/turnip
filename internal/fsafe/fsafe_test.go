@@ -1,10 +1,8 @@
 package fsafe
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -180,57 +178,37 @@ func TestStagingRefusesSymlinks(t *testing.T) {
 }
 
 func TestPublish(t *testing.T) {
-	tests := map[string]func(src, dst string) error{
-		"no-replace rename": platformRenameNoReplace,
-		"unsupported":       func(string, string) error { return errNoReplaceUnsupported },
-	}
-	for name, rename := range tests {
+	for name, publish := range map[string]func(string, string) error{"rename": Publish, "link": publishByLink} {
 		t.Run(name, func(t *testing.T) {
-			old := renameNoReplace
-			renameNoReplace = rename
-			t.Cleanup(func() { renameNoReplace = old })
-
 			dir := t.TempDir()
 			src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
 			write(t, src, "new")
 			write(t, dst, "someone else's")
-			err := Publish(src, dst)
+			err := publish(src, dst)
 			assert.IsError(t, err, ErrExists)
 			data, _ := os.ReadFile(dst)
 			assert.Equal(t, "someone else's", string(data))
 
 			assert.NoError(t, os.Remove(dst))
-			assert.NoError(t, Publish(src, dst))
+			assert.NoError(t, publish(src, dst))
 			data, _ = os.ReadFile(dst)
 			assert.Equal(t, "new", string(data))
 			_, err = os.Lstat(src)
 			assert.True(t, os.IsNotExist(err))
-			info, err := os.Lstat(dst)
-			assert.NoError(t, err)
-			assert.Equal(t, uint64(1), uint64(info.Sys().(*syscall.Stat_t).Nlink), "no extra hard link")
 		})
 	}
-}
 
-// A rename that reports an error after it happened, as NFS can, is taken
-// as done.
-func TestPublishAmbiguousError(t *testing.T) {
-	old := renameNoReplace
-	renameNoReplace = func(src, dst string) error {
-		if err := os.Rename(src, dst); err != nil {
-			return err
-		}
-		return errors.New("timed out")
-	}
-	t.Cleanup(func() { renameNoReplace = old })
-
+	// A crash between link and remove leaves two names; Linked sees it.
 	dir := t.TempDir()
-	src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
-	write(t, src, "new")
-	assert.NoError(t, Publish(src, dst))
-
-	// It still fails when the rename did not happen.
-	write(t, src, "again")
-	renameNoReplace = func(string, string) error { return errors.New("timed out") }
-	assert.Error(t, Publish(src, filepath.Join(dir, "other")))
+	src, dst := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	write(t, src, "x")
+	assert.NoError(t, os.Link(src, dst))
+	same, extra, err := Linked(src, dst)
+	assert.NoError(t, err)
+	assert.True(t, same && extra)
+	single := filepath.Join(dir, "c")
+	write(t, single, "y")
+	same, extra, err = Linked(single, single)
+	assert.NoError(t, err)
+	assert.True(t, same && !extra)
 }

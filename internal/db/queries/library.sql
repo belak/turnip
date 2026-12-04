@@ -17,9 +17,6 @@ SELECT * FROM albums ORDER BY path;
 -- name: GetAlbum :one
 SELECT * FROM albums WHERE id = ?;
 
--- name: GetAlbumByRelease :one
-SELECT * FROM albums WHERE release_id = ?;
-
 -- name: InsertAlbum :one
 INSERT INTO albums (release_id, path, added_at) VALUES (?, ?, ?) RETURNING id;
 

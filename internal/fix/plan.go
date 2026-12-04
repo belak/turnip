@@ -79,9 +79,6 @@ type Source struct {
 	Label string
 	// Cover, when set, is the cover chosen for the album.
 	Cover *Cover
-	// Copied lists the rip's non-audio files that an import copies. Only
-	// these count as its cover file.
-	Copied []string
 }
 
 // TrackPlan is one track's work.
@@ -177,7 +174,7 @@ func (pl *Planner) PlanSource(ctx context.Context, a *catalog.Album, src Source)
 		return p
 	}
 	pl.checkCollisions(p)
-	pl.planArt(p, src)
+	pl.planArt(p, src.Cover)
 	pl.planGain(p)
 	for _, tp := range p.Tracks {
 		tp.Tags = pl.tags(tp)
@@ -188,30 +185,17 @@ func (pl *Planner) PlanSource(ctx context.Context, a *catalog.Album, src Source)
 
 // locate finds the album directory: where the library says, or, after an
 // interrupted move, at its new path. An album found in neither is missing.
-// Only absence counts: a symlink, a file, or an error checking either path
-// fails the album instead.
 func (pl *Planner) locate(ctx context.Context, p *Plan, rendered []string) bool {
-	info, err := lstat(p.src, p.From)
-	switch {
-	case err == nil && info.IsDir():
+	if isDir(p.src, p.From) {
 		return true
-	case err != nil && !errors.Is(err, fs.ErrNotExist):
-		p.fail("%v", err)
-		return false
-	case err == nil || p.outside:
+	}
+	if p.outside {
 		p.fail("%s is not a directory", p.From)
 		return false
 	}
-	if p.Dir != p.From {
-		info, err := lstat(pl.Root, p.Dir)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			p.fail("%v", err)
-			return false
-		}
-		if err == nil && info.IsDir() && pl.holdsTracks(ctx, p, rendered) {
-			p.From = p.Dir
-			return true
-		}
+	if p.Dir != p.From && isDir(pl.Root, p.Dir) && pl.holdsTracks(ctx, p, rendered) {
+		p.From = p.Dir
+		return true
 	}
 	p.Missing = true
 	return false
@@ -239,18 +223,17 @@ func (pl *Planner) holdsTracks(ctx context.Context, p *Plan, rendered []string) 
 	return true
 }
 
-// lstat stats rel inside root, refusing a symlink anywhere on the path.
-func lstat(root fsafe.Root, rel string) (fs.FileInfo, error) {
+func isDir(root fsafe.Root, rel string) bool {
 	abs, err := root.Abs(rel)
 	if err != nil {
-		return nil, err
+		return false
 	}
-	return os.Lstat(abs)
+	info, err := os.Lstat(abs)
+	return err == nil && info.IsDir()
 }
 
 // read reads one track's file, at its recorded name or, after an
-// interrupted rename, at its new or temporary name. It reports a missing
-// file.
+// interrupted rename, at its desired name. It reports a missing file.
 func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bool) {
 	abs, err := p.src.Abs(path.Join(p.From, tp.From))
 	if err != nil {
@@ -258,15 +241,11 @@ func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bo
 		return false
 	}
 	info, err := os.Lstat(abs)
-	if errors.Is(err, fs.ErrNotExist) && !p.outside {
-		name, ferr := pl.findMoved(ctx, p, tp)
-		if ferr != nil {
-			p.fail("%v", ferr)
-			return false
-		}
-		if name != "" {
-			tp.From = name
-			if abs, err = p.src.Abs(path.Join(p.From, name)); err == nil {
+	if errors.Is(err, fs.ErrNotExist) && tp.To != tp.From && !p.outside {
+		alt, aerr := p.src.Abs(path.Join(p.From, tp.To))
+		if aerr == nil {
+			if id, ierr := flac.AudioIdentity(ctx, alt); ierr == nil && id == tp.Track.AudioID {
+				tp.From, abs = tp.To, alt
 				info, err = os.Lstat(abs)
 			}
 		}
@@ -293,39 +272,7 @@ func (pl *Planner) read(ctx context.Context, p *Plan, tp *TrackPlan) (missing bo
 		return false
 	}
 	tp.AudioChanged = tp.Audio != tp.Track.AudioID
-	if tp.AudioChanged && fsafe.IsTempName(tp.From) {
-		p.fail("%s: %s does not hold this track's audio; move it aside", p.From, tp.From)
-	}
 	return false
-}
-
-// findMoved looks for a track's file that an interrupted rename left at
-// its new name or its temporary one, by its audio identity, and returns
-// that name, or "" if it is at neither. A file at the temporary name with
-// other audio is an error: it is not the track, and turnip will not
-// touch it.
-func (pl *Planner) findMoved(ctx context.Context, p *Plan, tp *TrackPlan) (string, error) {
-	temp := fsafe.TempName(tp.Track.ID, path.Ext(tp.To))
-	for _, name := range []string{tp.To, temp} {
-		if name == tp.From {
-			continue
-		}
-		abs, err := p.src.Abs(path.Join(p.From, name))
-		if err != nil {
-			return "", err
-		}
-		if _, err := os.Lstat(abs); errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		id, err := flac.AudioIdentity(ctx, abs)
-		if err == nil && id == tp.Track.AudioID {
-			return name, nil
-		}
-		if name == temp {
-			return "", fmt.Errorf("%s: %s does not hold this track's audio; move it aside", p.From, temp)
-		}
-	}
-	return "", nil
 }
 
 // checkCollisions refuses a destination that belongs to anything else: a
@@ -372,17 +319,9 @@ func (pl *Planner) checkCollisions(p *Plan) {
 		if tp.To == tp.From {
 			continue
 		}
-		temp := fsafe.TempName(tp.Track.ID, path.Ext(tp.To))
 		for _, e := range entries {
-			name := paths.Fold(e.Name())
-			if own[name] {
-				continue
-			}
-			if name == paths.Fold(tp.To) {
+			if paths.Fold(e.Name()) == paths.Fold(tp.To) && !own[paths.Fold(e.Name())] {
 				p.fail("%s: %s is already taken by a file that is not a track", tp.From, tp.To)
-			}
-			if name == paths.Fold(temp) {
-				p.fail("%s: %s is in the way of the rename; move it aside", tp.From, e.Name())
 			}
 		}
 	}
@@ -417,18 +356,13 @@ func foldedSibling(root fsafe.Root, dir string) string {
 // planArt picks the album's front cover: the one chosen for an import,
 // else the largest cover.jpg or cover.png, else the largest embedded front
 // cover, written out as the cover file. The embedded copy derives from it.
-// An import reads only a cover file it copies.
-func (pl *Planner) planArt(p *Plan, src Source) {
-	keep := func(string) bool { return true }
-	if p.outside {
-		keep = func(name string) bool { return slices.Contains(src.Copied, name) }
-	}
+func (pl *Planner) planArt(p *Plan, chosen *Cover) {
 	var cover []byte
-	if src.Cover != nil {
-		p.Cover, cover = src.Cover, src.Cover.Data
+	if chosen != nil {
+		p.Cover, cover = chosen, chosen.Data
 	} else {
 		var err error
-		if cover, err = coverFile(p.src, p.From, keep); err != nil {
+		if cover, err = CoverFile(p.src, p.From); err != nil {
 			p.fail("cover: %v", err)
 			return
 		}
@@ -466,11 +400,6 @@ func (pl *Planner) planArt(p *Plan, src Source) {
 // CoverFile reads an album's cover file: the largest image named cover
 // with an image extension, or nil when there is none.
 func CoverFile(root fsafe.Root, dir string) ([]byte, error) {
-	return coverFile(root, dir, func(string) bool { return true })
-}
-
-// coverFile is CoverFile over only the file names keep accepts.
-func coverFile(root fsafe.Root, dir string, keep func(name string) bool) ([]byte, error) {
 	abs, err := root.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -483,7 +412,7 @@ func coverFile(root fsafe.Root, dir string, keep func(name string) bool) ([]byte
 	bestPixels := 0
 	for _, e := range entries {
 		name := e.Name()
-		if !e.Type().IsRegular() || !keep(name) || !art.IsImageName(name) ||
+		if !e.Type().IsRegular() || !art.IsImageName(name) ||
 			!strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), art.CoverStem) {
 			continue
 		}
