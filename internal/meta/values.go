@@ -59,12 +59,6 @@ func (v Values) Clone() Values {
 	return out
 }
 
-// Equal reports whether two value lists are the same, treating nil and
-// empty alike.
-func Equal(a, b []string) bool {
-	return slices.Equal(a, b)
-}
-
 // FromRelease returns the MusicBrainz values of one release track, and
 // false when the release has no track with that ID. Derived fields are
 // left for Derive. featInTitle moves the track's featured artists from

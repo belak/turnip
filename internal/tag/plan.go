@@ -180,9 +180,9 @@ func (pl *planner) released() {
 	pl.mapping = pl.mapTo(r)
 	pl.base = make([]meta.Values, len(pl.files))
 	for i, id := range pl.mapping {
-		pl.base[i], _ = meta.FromRelease(r, id, pl.in.FeaturedInTitle)
-		if pl.base[i] == nil {
-			pl.base[i] = meta.Values{}
+		pl.base[i] = meta.Values{}
+		if v, ok := meta.FromRelease(r, id, pl.in.FeaturedInTitle); ok {
+			pl.base[i] = v
 		}
 	}
 	if pl.creating() {
@@ -204,7 +204,7 @@ func (pl *planner) keep() {
 		for i, file := range pl.in.Album.Files {
 			vals[i] = file.Values[name]
 		}
-		shared := f.Album && !slices.ContainsFunc(vals, func(v []string) bool { return !meta.Equal(v, vals[0]) })
+		shared := f.Album && !slices.ContainsFunc(vals, func(v []string) bool { return !slices.Equal(v, vals[0]) })
 		if shared && len(vals) > 0 {
 			if len(vals[0]) > 0 {
 				pl.album[name] = slices.Clone(vals[0])
@@ -225,7 +225,7 @@ func (pl *planner) redundant() []string {
 	var out []string
 	for _, name := range pl.album.Names() {
 		v := pl.album[name]
-		if !slices.ContainsFunc(pl.base, func(b meta.Values) bool { return !meta.Equal(b[name], v) }) {
+		if !slices.ContainsFunc(pl.base, func(b meta.Values) bool { return !slices.Equal(b[name], v) }) {
 			out = append(out, fmt.Sprintf("[album] %s = %s", name, show(v)))
 		}
 	}
@@ -234,7 +234,7 @@ func (pl *planner) redundant() []string {
 			continue // shared audio: described once, for its first file
 		}
 		for _, name := range pl.track[i].Names() {
-			if meta.Equal(pl.track[i][name], pl.base[i][name]) {
+			if slices.Equal(pl.track[i][name], pl.base[i][name]) {
 				out = append(out, fmt.Sprintf("%s on %s = %s", name, f.Name, show(pl.track[i][name])))
 			}
 		}
@@ -270,7 +270,7 @@ func (pl *planner) local() {
 func (pl *planner) seed(i int) {
 	vals := pl.editable(pl.in.Album.Files[i].Values)
 	for _, name := range slices.Sorted(maps.Keys(vals)) {
-		if v, ok := pl.album.Lookup(name); ok && meta.Equal(v, vals[name]) {
+		if v, ok := pl.album.Lookup(name); ok && slices.Equal(v, vals[name]) {
 			continue
 		}
 		pl.track[i][name] = vals[name]

@@ -161,7 +161,7 @@ func (pl *planner) changes(i int) []review.Change {
 		case len(c.New) == 0 && known && len(want[fd.Tags[0]]) > 0 && tag != fd.Tags[0]:
 			// Another spelling of a field written under its main tag.
 			c.Reason = "replaced by " + fd.Tags[0]
-			if meta.Equal(c.Old, want[fd.Tags[0]]) {
+			if slices.Equal(c.Old, want[fd.Tags[0]]) {
 				c.Reason = "same as " + fd.Tags[0]
 			}
 		case len(c.New) == 0:

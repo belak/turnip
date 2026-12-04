@@ -69,7 +69,7 @@ func Local(files []File, values []meta.Values, comments []string, fields []strin
 	}
 	for _, f := range editable(fields) {
 		shared := f.Album && len(values) > 0 && !slices.ContainsFunc(values, func(v meta.Values) bool {
-			return !meta.Equal(v[f.Name], values[0][f.Name])
+			return !slices.Equal(v[f.Name], values[0][f.Name])
 		})
 		if shared {
 			if v := values[0][f.Name]; len(v) > 0 {
