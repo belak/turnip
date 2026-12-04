@@ -38,11 +38,11 @@ type Measurement struct {
 	Album    *Value           `json:"album,omitempty"`
 }
 
-// Key returns the cache key for audio measured together: a hash of the
-// sorted audio identities and the settings.
-func Key(ids []string, album bool) string {
+// Key returns the cache key for audio measured together in mode m: a hash
+// of the sorted audio identities and the settings.
+func Key(ids []string, m rsgain.Mode) string {
 	sorted := slices.Sorted(slices.Values(ids))
-	sum := sha256.Sum256([]byte(rsgain.Settings(album) + "\n" + strings.Join(sorted, "\n")))
+	sum := sha256.Sum256([]byte(rsgain.Settings(m) + "\n" + strings.Join(sorted, "\n")))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -58,13 +58,18 @@ type Input struct {
 	Measured map[string]Measurement
 }
 
-func (in Input) album() bool { return in.Mode != intent.ModeTrack }
+func (in Input) mode() rsgain.Mode {
+	if in.Mode == intent.ModeTrack {
+		return rsgain.Track
+	}
+	return rsgain.Album
+}
 
 // Job is a measurement to take: files (by name) measured together.
 type Job struct {
 	Key   string
 	Files []string
-	Album bool
+	Mode  rsgain.Mode
 }
 
 // Plan is the gain stage's work for one album.
@@ -87,12 +92,12 @@ func (p *Plan) Changes() bool { return len(p.Measure) > 0 || len(p.Edits) > 0 }
 
 // Needs lists the cache keys the plan reads.
 func Needs(in Input) []string {
-	if in.album() {
-		return []string{Key(ids(in.Album.Files), true)}
+	if in.mode() == rsgain.Album {
+		return []string{Key(ids(in.Album.Files), rsgain.Album)}
 	}
 	var out []string
 	for _, f := range in.Album.Files {
-		if k := Key([]string{f.AudioID}, false); !slices.Contains(out, k) {
+		if k := Key([]string{f.AudioID}, rsgain.Track); !slices.Contains(out, k) {
 			out = append(out, k)
 		}
 	}
@@ -112,11 +117,11 @@ func Make(in Input) *Plan {
 	a := in.Album
 	p := &Plan{Dir: a.Dir, Mode: in.Mode, in: in}
 	want := make([]map[string][]string, len(a.Files))
-	if in.album() {
-		key := Key(ids(a.Files), true)
+	if in.mode() == rsgain.Album {
+		key := Key(ids(a.Files), rsgain.Album)
 		m, ok := in.Measured[key]
 		if !ok || m.Album == nil {
-			p.Measure = []Job{{Key: key, Files: a.Names(), Album: true}}
+			p.Measure = []Job{{Key: key, Files: a.Names(), Mode: rsgain.Album}}
 		} else {
 			for i, f := range a.Files {
 				t := m.Tracks[f.AudioID]
@@ -131,7 +136,7 @@ func Make(in Input) *Plan {
 	} else {
 		var missing []string
 		for i, f := range a.Files {
-			m, ok := in.Measured[Key([]string{f.AudioID}, false)]
+			m, ok := in.Measured[Key([]string{f.AudioID}, rsgain.Track)]
 			t, has := m.Tracks[f.AudioID]
 			if !ok || !has {
 				missing = append(missing, f.Name)
@@ -143,7 +148,7 @@ func Make(in Input) *Plan {
 			}
 		}
 		if len(missing) > 0 {
-			p.Measure = []Job{{Files: missing}}
+			p.Measure = []Job{{Files: missing, Mode: rsgain.Track}}
 		}
 	}
 
@@ -171,7 +176,7 @@ func gainTags(all map[string][]string) map[string][]string {
 
 func summary(in Input, p *Plan) string {
 	mode := "album gain"
-	if !in.album() {
+	if in.mode() == rsgain.Track {
 		mode = "track gain"
 	}
 	switch {

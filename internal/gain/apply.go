@@ -12,9 +12,9 @@ import (
 	"github.com/belak/turnip/internal/rsgain"
 )
 
-// Measurer measures files together, in album mode or each alone.
+// Measurer measures files together in album mode, or each alone.
 type Measurer interface {
-	Measure(ctx context.Context, files []string, album bool) ([]rsgain.Result, error)
+	Measure(ctx context.Context, files []string, m rsgain.Mode) ([]rsgain.Result, error)
 }
 
 // Load reads the cached measurements Needs lists into in.Measured; a
@@ -60,12 +60,12 @@ func (e *Executor) Measure(ctx context.Context, p *Plan) (*Plan, error) {
 		for i, name := range j.Files {
 			paths[i] = filepath.Join(in.Album.Dir, name)
 		}
-		res, err := e.RSGain.Measure(ctx, paths, j.Album)
+		res, err := e.RSGain.Measure(ctx, paths, j.Mode)
 		if err != nil {
 			return p, fmt.Errorf("measure ReplayGain: %w", err)
 		}
-		if j.Album {
-			m := Measurement{Settings: rsgain.Settings(true), Tracks: map[string]Value{},
+		if j.Mode == rsgain.Album {
+			m := Measurement{Settings: rsgain.Settings(rsgain.Album), Tracks: map[string]Value{},
 				Album: &Value{Gain: res[0].AlbumGain, Peak: res[0].AlbumPeak}}
 			for i, name := range j.Files {
 				m.Tracks[byName[name].AudioID] = Value{Gain: res[i].TrackGain, Peak: res[i].TrackPeak}
@@ -78,8 +78,8 @@ func (e *Executor) Measure(ctx context.Context, p *Plan) (*Plan, error) {
 		}
 		for i, name := range j.Files {
 			id := byName[name].AudioID
-			key := Key([]string{id}, false)
-			m := Measurement{Settings: rsgain.Settings(false), Tracks: map[string]Value{
+			key := Key([]string{id}, rsgain.Track)
+			m := Measurement{Settings: rsgain.Settings(rsgain.Track), Tracks: map[string]Value{
 				id: {Gain: res[i].TrackGain, Peak: res[i].TrackPeak},
 			}}
 			if err := e.Cache.PutJSON(Path(key), m); err != nil {

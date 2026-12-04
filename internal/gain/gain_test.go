@@ -41,17 +41,17 @@ func album() *inspect.Album {
 	}}
 }
 
-func measured(album bool) map[string]gain.Measurement {
+func measured(mode intent.Mode) map[string]gain.Measurement {
 	a := gain.Value{Gain: -5.01, Peak: 0.24411}
 	b := gain.Value{Gain: -5.04, Peak: 0.24411}
-	if album {
-		return map[string]gain.Measurement{gain.Key([]string{idB, idA}, true): {
-			Settings: rsgain.Settings(true), Tracks: map[string]gain.Value{idA: a, idB: b}, Album: &gain.Value{Gain: -5.02, Peak: 0.24411},
+	if mode != intent.ModeTrack {
+		return map[string]gain.Measurement{gain.Key([]string{idB, idA}, rsgain.Album): {
+			Settings: rsgain.Settings(rsgain.Album), Tracks: map[string]gain.Value{idA: a, idB: b}, Album: &gain.Value{Gain: -5.02, Peak: 0.24411},
 		}}
 	}
 	return map[string]gain.Measurement{
-		gain.Key([]string{idA}, false): {Tracks: map[string]gain.Value{idA: a}},
-		gain.Key([]string{idB}, false): {Tracks: map[string]gain.Value{idB: b}},
+		gain.Key([]string{idA}, rsgain.Track): {Tracks: map[string]gain.Value{idA: a}},
+		gain.Key([]string{idB}, rsgain.Track): {Tracks: map[string]gain.Value{idB: b}},
 	}
 }
 
@@ -65,10 +65,10 @@ func TestMake(t *testing.T) {
 
 	t.Run("nothing cached measures the album", func(t *testing.T) {
 		in := gain.Input{Album: album()}
-		assert.Equal(t, []string{gain.Key([]string{idA, idB}, true)}, gain.Needs(in))
+		assert.Equal(t, []string{gain.Key([]string{idA, idB}, rsgain.Album)}, gain.Needs(in))
 		p := gain.Make(in)
 		record(t.Name(), p)
-		assert.Equal(t, []gain.Job{{Key: gain.Key([]string{idA, idB}, true), Files: []string{"01.flac", "02.flac"}, Album: true}}, p.Measure)
+		assert.Equal(t, []gain.Job{{Key: gain.Key([]string{idA, idB}, rsgain.Album), Files: []string{"01.flac", "02.flac"}, Mode: rsgain.Album}}, p.Measure)
 		assert.Equal(t, 0, len(p.Edits))
 		assert.Equal(t, "ReplayGain will be measured for 2 tracks (album gain)", p.Summary)
 	})
@@ -76,7 +76,7 @@ func TestMake(t *testing.T) {
 	for _, mode := range []intent.Mode{"", intent.ModeTrack} {
 		name := map[intent.Mode]string{"": "album", intent.ModeTrack: "track"}[mode]
 		t.Run("cached, "+name+" mode", func(t *testing.T) {
-			in := gain.Input{Album: album(), Mode: mode, Measured: measured(mode == "")}
+			in := gain.Input{Album: album(), Mode: mode, Measured: measured(mode)}
 			p := gain.Make(in)
 			record(t.Name(), p)
 			assert.Equal(t, 0, len(p.Measure))
@@ -94,10 +94,10 @@ func TestMake(t *testing.T) {
 	}
 
 	t.Run("track mode measures only the files it lacks", func(t *testing.T) {
-		m := measured(false)
-		delete(m, gain.Key([]string{idB}, false))
+		m := measured(intent.ModeTrack)
+		delete(m, gain.Key([]string{idB}, rsgain.Track))
 		p := gain.Make(gain.Input{Album: album(), Mode: intent.ModeTrack, Measured: m})
-		assert.Equal(t, []gain.Job{{Files: []string{"02.flac"}}}, p.Measure)
+		assert.Equal(t, []gain.Job{{Files: []string{"02.flac"}, Mode: rsgain.Track}}, p.Measure)
 	})
 
 	t.Run("the key follows the audio, not the names", func(t *testing.T) {

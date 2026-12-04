@@ -31,7 +31,7 @@ func TestMeasure(t *testing.T) {
 		before = append(before, h)
 	}
 
-	res, err := Helper{}.Measure(context.Background(), files, true)
+	res, err := Helper{}.Measure(context.Background(), files, Album)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, len(res))
 	for _, r := range res {
@@ -75,7 +75,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Parse(strings.NewReader(tt.out), tt.files, true)
+			got, err := Parse(strings.NewReader(tt.out), tt.files, Album)
 			if tt.wantErr != "" {
 				assert.Error(t, err)
 				assert.Contains(t, err.Error(), tt.wantErr)
@@ -100,12 +100,12 @@ func TestMeasureSilentAlbum(t *testing.T) {
 	for _, f := range files {
 		fixture.FLAC{Silent: true}.Write(t, f)
 	}
-	_, err := Helper{}.Measure(context.Background(), files, true)
+	_, err := Helper{}.Measure(context.Background(), files, Album)
 	assert.IsError(t, err, ErrSilentAlbum)
 
 	// One silent track in an otherwise audible album is fine.
 	fixture.FLAC{}.Write(t, files[1])
-	res, err := Helper{}.Measure(context.Background(), files, true)
+	res, err := Helper{}.Measure(context.Background(), files, Album)
 	assert.NoError(t, err)
 	assert.Equal(t, 0.0, res[0].TrackPeak)
 	assert.True(t, res[1].TrackPeak > 0)
@@ -117,7 +117,7 @@ func TestMeasureTrackMode(t *testing.T) {
 	fixture.FLAC{Tone: 880}.Write(t, files[0])
 	fixture.FLAC{Tone: 440}.Write(t, files[1])
 
-	res, err := Helper{Path: "rsgain"}.Measure(context.Background(), files, false)
+	res, err := Helper{Path: "rsgain"}.Measure(context.Background(), files, Track)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, len(res))
 	for _, r := range res {
@@ -125,9 +125,9 @@ func TestMeasureTrackMode(t *testing.T) {
 		assert.Equal(t, 0.0, r.AlbumGain)
 		assert.Equal(t, 0.0, r.AlbumPeak)
 	}
-	assert.Equal(t, []string{"custom", "--tagmode=s", "--loudness=-18", "--output", "--quiet", "--", "x"}, Args([]string{"x"}, false))
-	assert.NotEqual(t, Settings(true), Settings(false))
+	assert.Equal(t, []string{"custom", "--tagmode=s", "--loudness=-18", "--output", "--quiet", "--", "x"}, Args([]string{"x"}, Track))
+	assert.NotEqual(t, Settings(Album), Settings(Track))
 
-	_, err = Helper{Path: filepath.Join(dir, "missing")}.Measure(context.Background(), files, false)
+	_, err = Helper{Path: filepath.Join(dir, "missing")}.Measure(context.Background(), files, Track)
 	assert.Error(t, err)
 }

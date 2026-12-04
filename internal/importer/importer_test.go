@@ -28,6 +28,7 @@ import (
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
+	"github.com/belak/turnip/internal/rsgain"
 	"github.com/belak/turnip/internal/tag"
 	"github.com/belak/turnip/internal/tags"
 	"github.com/belak/turnip/internal/testkit"
@@ -141,7 +142,7 @@ func samePlan() *fix.Plan {
 	return &fix.Plan{
 		Tag:    &tag.Plan{Intent: []byte("mb_release = \"\"\n")},
 		Rename: &rename.Plan{To: "/music/A", Moves: []rename.Move{{From: "01.flac", To: "01. One.flac"}}},
-		Gain:   &gain.Plan{Measure: []gain.Job{{Key: "k", Files: []string{"01.flac"}, Album: true}}},
+		Gain:   &gain.Plan{Measure: []gain.Job{{Key: "k", Files: []string{"01.flac"}, Mode: rsgain.Album}}},
 		Art:    &art.Plan{Cover: &art.Image{Name: "cover.jpg", Data: []byte("jpg")}},
 		Edits:  []retag.Edit{edit},
 		Screen: review.Album{

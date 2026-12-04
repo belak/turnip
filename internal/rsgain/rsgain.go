@@ -19,10 +19,19 @@ import (
 // Target is the ReplayGain 2 reference loudness in LUFS.
 const Target = -18
 
-// Settings identifies the measurement settings of a mode, album gain or
-// each track alone. A cached measurement with other settings is stale.
-func Settings(album bool) string {
-	if album {
+// Mode is how files are measured: each track alone, or together as an
+// album, which adds album gain.
+type Mode int
+
+const (
+	Track Mode = iota
+	Album
+)
+
+// Settings identifies the measurement settings of a mode. A cached
+// measurement with other settings is stale.
+func Settings(m Mode) string {
+	if m == Album {
 		return "rsgain rg2 -18lufs sample-peak album"
 	}
 	return "rsgain rg2 -18lufs sample-peak track"
@@ -43,11 +52,11 @@ type Result struct {
 }
 
 // Args returns the rsgain arguments for an album's files: custom mode,
-// album gain when album is set, scan only (-s s), tab-delimited output,
+// album gain in Album mode, scan only (-s s), tab-delimited output,
 // quiet.
-func Args(files []string, album bool) []string {
+func Args(files []string, m Mode) []string {
 	args := []string{"custom"}
-	if album {
+	if m == Album {
 		args = append(args, "--album")
 	}
 	args = append(args, "--tagmode=s", "--loudness="+strconv.Itoa(Target), "--output", "--quiet", "--")
@@ -61,9 +70,9 @@ type Helper struct {
 }
 
 // Measure runs rsgain over one album's files, in order, and returns one
-// result per file: with album gain when album is set, else each track's
-// own, with the album fields zero. The files are never modified.
-func (h Helper) Measure(ctx context.Context, files []string, album bool) ([]Result, error) {
+// result per file: with album gain in Album mode, else each track's own,
+// with the album fields zero. The files are never modified.
+func (h Helper) Measure(ctx context.Context, files []string, m Mode) ([]Result, error) {
 	if len(files) == 0 {
 		return nil, nil
 	}
@@ -71,19 +80,19 @@ func (h Helper) Measure(ctx context.Context, files []string, album bool) ([]Resu
 	if bin == "" {
 		bin = "rsgain"
 	}
-	cmd := exec.CommandContext(ctx, bin, Args(files, album)...)
+	cmd := exec.CommandContext(ctx, bin, Args(files, m)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("rsgain: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return Parse(&stdout, files, album)
+	return Parse(&stdout, files, m)
 }
 
 // Parse reads rsgain's tab-delimited output: a header, one row per file in
 // argument order, then in album mode an Album row.
-func Parse(r io.Reader, files []string, album bool) ([]Result, error) {
+func Parse(r io.Reader, files []string, m Mode) ([]Result, error) {
 	cr := csv.NewReader(r)
 	cr.Comma = '\t'
 	cr.LazyQuotes = true
@@ -111,7 +120,7 @@ func Parse(r io.Reader, files []string, album bool) ([]Result, error) {
 	}
 	body := rows[1:]
 	want := len(files)
-	if album {
+	if m == Album {
 		want++
 	}
 	if len(body) != want {
@@ -145,7 +154,7 @@ func Parse(r io.Reader, files []string, album bool) ([]Result, error) {
 		}
 		out[i] = Result{TrackGain: gain, TrackPeak: peak}
 	}
-	if !album {
+	if m == Track {
 		if silent(out) {
 			return nil, ErrSilentAlbum
 		}
