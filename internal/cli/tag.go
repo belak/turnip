@@ -169,16 +169,13 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 	return tp, nil
 }
 
-// make plans from in, fetching the release its target names. On an error
+// make plans from in, loading the release its target names. On an error
 // the planner keeps its last plan.
 func (tp *tagPlanner) make(ctx context.Context, in tag.Input) error {
-	in.Release, in.Fetched, in.Refresh = nil, false, false
-	if !in.Target.Local {
-		r, err := tp.s.release(ctx, in.Target.Release, tp.refresh)
-		if err != nil {
-			return err
-		}
-		in.Release, in.Fetched, in.Refresh = r.Release, r.Fetched, tp.refresh
+	in.Refresh = tp.refresh
+	in, err := tag.Load(ctx, tp.s.releases, in)
+	if err != nil {
+		return err
 	}
 	p, err := tag.Make(in)
 	if err != nil {

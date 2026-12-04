@@ -40,7 +40,8 @@ planning again changes nothing.
   end-to-end tests, including SIGKILL crash tests that re-run the test
   binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,
-  effective fields, the turnip.toml to create, and the change screen; goldens in `testdata/plans.golden`; `Executor` applies a plan
+  effective fields, the turnip.toml to create, and the change screen; goldens in `testdata/plans.golden`; `Load` reads the
+  release through the cache; `Executor` applies a plan
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
   and chains; `Load` reads the
   filesystem facts it plans from; goldens in `testdata/plans.golden`

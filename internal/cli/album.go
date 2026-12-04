@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/belak/turnip/internal/cache"
@@ -90,14 +89,4 @@ func (s *session) readIntent() error {
 		return failureErr(fmt.Errorf("%s: %w", s.album.Dir, err))
 	}
 	return nil
-}
-
-// release gets a release for planning: from the cache, else from
-// MusicBrainz, which refresh forces.
-func (s *session) release(ctx context.Context, id string, refresh bool) (*cache.Release, error) {
-	r, err := s.releases.Get(ctx, id, refresh)
-	if errors.Is(err, mb.ErrNotFound) {
-		return nil, fmt.Errorf("release %s: %w", id, err)
-	}
-	return r, err
 }
