@@ -114,10 +114,31 @@ type SubdirAudioError struct {
 	Files []string
 }
 
+// Error lists the directories holding the files, one per line.
 func (e *SubdirAudioError) Error() string {
-	return fmt.Sprintf("%s: audio files below the album directory: %s; "+
-		"move them into the album directory or tag them as their own albums",
-		e.Dir, strings.Join(e.Files, ", "))
+	var dirs []string
+	count := map[string]int{}
+	for _, f := range e.Files {
+		d := filepath.Dir(f)
+		if count[d] == 0 {
+			dirs = append(dirs, d)
+		}
+		count[d]++
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: audio files below the album directory:\n", e.Dir)
+	for _, d := range dirs {
+		fmt.Fprintf(&b, "  %s/ (%s)\n", d, plural(count[d], "file", "files"))
+	}
+	b.WriteString("move them into the album directory, or tag each folder as its own album")
+	return b.String()
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 // Read reads the album directory dir. Audio files below dir are an error

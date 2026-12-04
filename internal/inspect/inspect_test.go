@@ -61,6 +61,9 @@ func TestReadAudioBelow(t *testing.T) {
 	var sub *inspect.SubdirAudioError
 	assert.True(t, errors.As(err, &sub), "%v", err)
 	assert.Equal(t, []string{"CD1/01.flac", "CD2/01.flac"}, sub.Files)
+	assert.Equal(t, dir+": audio files below the album directory:\n"+
+		"  CD1/ (1 file)\n  CD2/ (1 file)\n"+
+		"move them into the album directory, or tag each folder as its own album", err.Error())
 }
 
 func TestReadSymlink(t *testing.T) {
