@@ -45,6 +45,9 @@ func (a *app) show(s *review.Album, all bool) {
 func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 	if s, changes := l.plan(); !changes && len(s.Errors) == 0 {
 		fmt.Fprintf(a.stdout, "%s: up to date\n", s.From)
+		for _, w := range s.Warnings {
+			fmt.Fprintln(a.stdout, review.Options{Color: a.color}.Warning(w))
+		}
 		return nil
 	}
 	defer func() {

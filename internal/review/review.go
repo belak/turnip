@@ -165,6 +165,9 @@ func (o Options) paint(color, s string) string {
 	return "\x1b[" + color + "m" + s + "\x1b[0m"
 }
 
+// Warning formats one warning line.
+func (o Options) Warning(w string) string { return o.paint(yellow, "warning: "+w) }
+
 // Render writes the change screen for one album, ending with the summary.
 func Render(b *strings.Builder, a *Album, o Options) {
 	if a.Header != "" {
@@ -182,7 +185,7 @@ func Render(b *strings.Builder, a *Album, o Options) {
 		b.WriteString(o.paint(red, "error: "+e) + "\n")
 	}
 	for _, w := range a.Warnings {
-		b.WriteString(o.paint(yellow, "warning: "+w) + "\n")
+		b.WriteString(o.Warning(w) + "\n")
 	}
 	if len(a.Errors)+len(a.Warnings) > 0 {
 		b.WriteString("\n")

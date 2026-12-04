@@ -9,6 +9,7 @@ import (
 	"github.com/alecthomas/assert/v2"
 
 	"github.com/belak/turnip/internal/crash"
+	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/testkit"
 )
@@ -324,6 +325,23 @@ func TestTagFeaturedInTitle(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1 (feat. Guest)\n")
 	assert.NotContains(t, out, "Artist feat. Guest")
+}
+
+// TestTagUpToDateWarns checks that an album with nothing to change still
+// shows the warnings, such as an override that now equals MusicBrainz.
+func TestTagUpToDateWarns(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 1}))
+	dir := e.rip(t, "a", 1, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+	code, _, stderr := e.answer(t, "a\n", "tag", dir)
+	assert.Equal(t, exitOK, code, stderr)
+
+	fixture.WriteFile(t, filepath.Join(dir, "turnip.toml"),
+		[]byte("mb_release = \""+testkit.MBID(1)+"\"\n[album]\nalbum = \"Album\"\n"))
+	code, out, stderr := e.cmd(t, "tag", "-n", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, dir+": up to date\nwarning: [album] album = \"Album\" equals MusicBrainz; delete the line\n", out)
 }
 
 // TestTagKeepUsage checks --keep's refusals: a field turnip.toml cannot
