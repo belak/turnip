@@ -24,8 +24,8 @@ func TestTagFirstRunFromTags(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "Album · Artist · 2000 US · CAT-1")
 	assert.Contains(t, out, "from tags, refreshed from MusicBrainz")
-	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1 (MB)")
-	assert.Contains(t, squash(out), "GENRE: Rock (nothing replaces it")
+	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1\n")
+	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n nothing replaces it")
 	assert.Contains(t, out, "turnip.toml will be created")
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
 	_, err := os.Stat(filepath.Join(e.dir, "cache", "turnip", "releases", testkit.MBID(1)+".json"))
@@ -317,7 +317,7 @@ func TestTagFeaturedInTitle(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1 (feat. Guest) (MB)")
+	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1 (feat. Guest)\n")
 	assert.NotContains(t, out, "Artist feat. Guest")
 }
 

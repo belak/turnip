@@ -220,11 +220,7 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 			}
 			slices.Sort(keys)
 			for _, k := range keys {
-				c := review.Change{Tag: k, Old: old[k], New: want[i][k], Reason: review.ReasonGain}
-				if len(c.New) == 0 {
-					c.Reason = review.ReasonRemoved
-				}
-				t.Changes = append(t.Changes, c)
+				t.Changes = append(t.Changes, review.Change{Tag: k, Old: old[k], New: want[i][k], Reason: review.ReasonGain})
 			}
 		}
 		s.Tracks = append(s.Tracks, t)

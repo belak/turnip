@@ -265,9 +265,24 @@ func TestScreens(t *testing.T) {
 		assert.Equal(t, []string{"Disasterpeace"}, text["ALBUMARTIST"], "read from ALBUM ARTIST")
 		assert.Equal(t, []string{"2012"}, text["DATE"], "read from YEAR")
 		out := screen(p)
-		assert.Contains(t, out, "ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)\n")
-		assert.Contains(t, out, "YEAR: 2012 (same as DATE)\n")
-		assert.Contains(t, out, "DISCC, TOTALDISCS: 1 (same as DISCTOTAL)\n")
+		assert.NotContains(t, out, "ALBUM ARTIST", "the same value under another spelling is no change")
+		assert.NotContains(t, out, "YEAR")
+		all := screenAll(p)
+		assert.Contains(t, all, "ALBUM ARTIST, ALBUM_ARTIST: Disasterpeace (same as ALBUMARTIST)\n")
+		assert.Contains(t, all, "YEAR: 2012 (same as DATE)\n")
+		assert.Contains(t, all, "DISCC, TOTALDISCS: 1 (same as DISCTOTAL)\n")
+	})
+
+	t.Run("another spelling's value is the field's old value", func(t *testing.T) {
+		a := rip()
+		for i, f := range a.Files {
+			f.Tags["YEAR"] = []string{"1959"}
+			a.Files[i].Values = meta.FromTags(f.Tags)
+		}
+		p := make_(t, input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue()))
+		out := screen(p)
+		assert.Contains(t, out, "  DATE: 1959 (YEAR) → 1997\n")
+		assert.NotContains(t, out, "YEAR:")
 	})
 
 	t.Run("a pregap track is track 0", func(t *testing.T) {

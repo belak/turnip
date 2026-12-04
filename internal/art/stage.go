@@ -319,9 +319,6 @@ func pictureChange(f inspect.File, want []byte) []review.Change {
 	if len(c.New) == 0 && len(c.Old) == 0 {
 		return nil
 	}
-	if len(c.New) == 0 {
-		c.Reason = review.ReasonRemoved
-	}
 	return []review.Change{c}
 }
 

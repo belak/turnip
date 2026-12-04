@@ -157,9 +157,11 @@ func (pl *planner) changes(i int) []review.Change {
 	for _, tag := range slices.Sorted(maps.Keys(keys)) {
 		c := review.Change{Tag: tag, Old: old[tag], New: want[tag]}
 		fd, known := meta.ForTag(tag)
+		c.Detail = known && fd.Detail
 		switch {
 		case len(c.New) == 0 && known && len(want[fd.Tags[0]]) > 0 && tag != fd.Tags[0]:
 			// Another spelling of a field written under its main tag.
+			c.Spelling = true
 			c.Reason = "replaced by " + fd.Tags[0]
 			if slices.Equal(c.Old, want[fd.Tags[0]]) {
 				c.Reason = "same as " + fd.Tags[0]
@@ -183,7 +185,24 @@ func (pl *planner) changes(i int) []review.Change {
 	slices.SortStableFunc(out, func(a, b review.Change) int {
 		return cmp.Or(cmp.Compare(tagRank(a.Tag), tagRank(b.Tag)), compareBool(other(a.Tag), other(b.Tag)))
 	})
-	return mergeSpellings(out)
+	return mergeSpellings(foldSpellings(out))
+}
+
+// foldSpellings gives a field whose main tag had no value the value of
+// the other spelling it replaces, so the screen shows "DATE: 1959 (YEAR)
+// → 1997" as one change.
+func foldSpellings(changes []review.Change) []review.Change {
+	for _, c := range changes {
+		if !c.Spelling {
+			continue
+		}
+		fd, _ := meta.ForTag(c.Tag)
+		i := slices.IndexFunc(changes, func(m review.Change) bool { return m.Tag == fd.Tags[0] })
+		if i >= 0 && len(changes[i].Old) == 0 && changes[i].OldTag == "" {
+			changes[i].Old, changes[i].OldTag = c.Old, c.Tag
+		}
+	}
+	return changes
 }
 
 func compareBool(a, b bool) int {
@@ -198,16 +217,18 @@ func compareBool(a, b bool) int {
 }
 
 // mergeSpellings puts removed spellings of one field that hold the same
-// value on one line: "ALBUM ARTIST, ALBUM_ARTIST: … (same as ALBUMARTIST)".
+// value on one line: "ALBUM ARTIST, ALBUM_ARTIST: … (same as ALBUMARTIST)",
+// or "LYRICS, UNSYNCEDLYRICS: …" when nothing replaces them.
 func mergeSpellings(changes []review.Change) []review.Change {
 	var out []review.Change
 	at := map[string]int{}
 	for _, c := range changes {
-		if !strings.HasPrefix(c.Reason, "same as ") && !strings.HasPrefix(c.Reason, "replaced by ") {
+		fd, known := meta.ForTag(c.Tag)
+		if !c.Spelling && (c.Flag == "" || !known) {
 			out = append(out, c)
 			continue
 		}
-		key := c.Reason + "\x00" + strings.Join(c.Old, "\x01")
+		key := fd.Name + "\x00" + c.Reason + "\x00" + c.Flag + "\x00" + strings.Join(c.Old, "\x01")
 		if i, ok := at[key]; ok {
 			out[i].Tag += ", " + c.Tag
 			continue

@@ -33,6 +33,9 @@ type Field struct {
 	Zero bool
 	// Derived fields are computed from other fields, never stored or read.
 	Derived bool
+	// Detail fields are bookkeeping (IDs, sort names, totals) that the
+	// change screen counts in one line instead of showing.
+	Detail bool
 	// Source says where the desired value comes from.
 	Source string
 	// Beets is the beets field this was ported from, if any.
@@ -50,29 +53,29 @@ type Field struct {
 var registry = []Field{
 	{Name: "album", Type: String, Editable: true, Required: true, Source: "MB", Beets: "album", Tags: []string{"ALBUM"}, Album: true},
 	{Name: "albumartist", Type: String, Editable: true, Required: true, Source: "MB", Beets: "albumartist", Tags: []string{"ALBUMARTIST", "ALBUM ARTIST", "ALBUM_ARTIST"}, Album: true},
-	{Name: "albumartist_sort", Type: String, Editable: true, Source: "MB", Beets: "albumartist_sort", Tags: []string{"ALBUMARTISTSORT"}, Album: true},
+	{Name: "albumartist_sort", Type: String, Editable: true, Source: "MB", Beets: "albumartist_sort", Tags: []string{"ALBUMARTISTSORT"}, Album: true, Detail: true},
 	{Name: "genre", Type: String, Editable: true, Source: "turnip.toml", Beets: "genre", Tags: []string{"GENRE"}, Album: true},
 	{Name: "date", Type: Date, Editable: true, Source: "MB release date", Beets: "date", Tags: []string{"DATE", "YEAR"}, Album: true},
 	{Name: "year", Type: Int, Derived: true, Source: "derived from date", Beets: "year", Album: true},
 	{Name: "original_date", Type: Date, Editable: true, Source: "MB", Beets: "original_date", Tags: []string{"ORIGINALDATE"}, Album: true},
 	{Name: "compilation", Type: Bool, Editable: true, Source: "MB, or albumartist is Various Artists", Beets: "comp", Tags: []string{"COMPILATION"}, Album: true},
-	{Name: "discs", Type: Int, Derived: true, Source: "derived", Beets: "disctotal", Tags: []string{"DISCTOTAL", "TOTALDISCS", "DISCC"}, Album: true},
-	{Name: "mb_albumid", Type: MBID, Source: "MB", Beets: "mb_albumid", Tags: []string{"MUSICBRAINZ_ALBUMID"}, Album: true},
-	{Name: "mb_albumartistid", Type: MBIDList, Source: "MB", Beets: "mb_albumartistid", Tags: []string{"MUSICBRAINZ_ALBUMARTISTID"}, Album: true},
-	{Name: "mb_releasegroupid", Type: MBID, Source: "MB", Beets: "mb_releasegroupid", Tags: []string{"MUSICBRAINZ_RELEASEGROUPID"}, Album: true},
+	{Name: "discs", Type: Int, Derived: true, Source: "derived", Beets: "disctotal", Tags: []string{"DISCTOTAL", "TOTALDISCS", "DISCC"}, Album: true, Detail: true},
+	{Name: "mb_albumid", Type: MBID, Source: "MB", Beets: "mb_albumid", Tags: []string{"MUSICBRAINZ_ALBUMID"}, Album: true, Detail: true},
+	{Name: "mb_albumartistid", Type: MBIDList, Source: "MB", Beets: "mb_albumartistid", Tags: []string{"MUSICBRAINZ_ALBUMARTISTID"}, Album: true, Detail: true},
+	{Name: "mb_releasegroupid", Type: MBID, Source: "MB", Beets: "mb_releasegroupid", Tags: []string{"MUSICBRAINZ_RELEASEGROUPID"}, Album: true, Detail: true},
 	{Name: "cover", Type: Image, Source: "art policy", Beets: "images", Album: true},
 
 	{Name: "title", Type: String, Editable: true, Required: true, Source: "MB", Beets: "title", Tags: []string{"TITLE"}},
 	{Name: "artist", Type: String, Editable: true, Source: "MB", Beets: "artist", Tags: []string{"ARTIST"}},
 	{Name: "composer", Type: String, Editable: true, Source: "MB", Beets: "composer", Tags: []string{"COMPOSER"}},
-	{Name: "composer_sort", Type: String, Editable: true, Source: "MB", Beets: "composer_sort", Tags: []string{"COMPOSERSORT"}},
+	{Name: "composer_sort", Type: String, Editable: true, Source: "MB", Beets: "composer_sort", Tags: []string{"COMPOSERSORT"}, Detail: true},
 	{Name: "disc", Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER", "DISC"}},
 	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER", "TRACK"}, Zero: true},
-	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS", "TRACKC"}},
+	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS", "TRACKC"}, Detail: true},
 	{Name: "lyrics", Type: String, Editable: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
-	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}},
-	{Name: "mb_releasetrackid", Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}},
-	{Name: "mb_artistid", Type: MBIDList, Source: "MB", Beets: "mb_artistid", Tags: []string{"MUSICBRAINZ_ARTISTID"}},
+	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}, Detail: true},
+	{Name: "mb_releasetrackid", Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}, Detail: true},
+	{Name: "mb_artistid", Type: MBIDList, Source: "MB", Beets: "mb_artistid", Tags: []string{"MUSICBRAINZ_ARTISTID"}, Detail: true},
 	{Name: "rg_track_gain", Type: Analysis, Source: "measured", Beets: "rg_track_gain", Tags: []string{"REPLAYGAIN_TRACK_GAIN"}},
 	{Name: "rg_track_peak", Type: Analysis, Source: "measured", Beets: "rg_track_peak", Tags: []string{"REPLAYGAIN_TRACK_PEAK"}},
 	{Name: "rg_album_gain", Type: Analysis, Source: "measured", Beets: "rg_album_gain", Tags: []string{"REPLAYGAIN_ALBUM_GAIN"}},

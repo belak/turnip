@@ -1,7 +1,10 @@
 // Package review renders the change screen every writing command shows
-// before it writes: the changed fields grouped album-wide or per track,
-// every track line with its rename and durations, removed tags, extra
+// before it writes. By default it shows what the decision rests on: how
+// the durations fit the release, the changed fields grouped album-wide or
+// per track, every track line with its rename, the values dropped, extra
 // sections such as the files that move and the cover, and a summary.
+// Bookkeeping tags are counted in one line, and other spellings of a
+// field are left out; Options.All shows every tag.
 package review
 
 import (
@@ -71,14 +74,27 @@ type Track struct {
 	Changes []Change
 }
 
+// changed reports whether the track is renamed or any of its tags change.
+func (t Track) changed() bool {
+	return t.From != t.To || slices.ContainsFunc(t.Changes, func(c Change) bool { return !c.Same() })
+}
+
 // Change is one tag on one track. Old equal to New is an unchanged tag,
 // shown only with every field.
 type Change struct {
 	Tag      string
 	Old, New []string
-	Reason   string
+	// OldTag, when set, is the other spelling Old was read from.
+	OldTag string
+	Reason string
 	// Flag replaces the reason for a removed tag that loses a value.
 	Flag string
+	// Detail marks a bookkeeping tag (IDs, sort names, totals), counted
+	// in one line unless every tag is shown.
+	Detail bool
+	// Spelling marks the removal of another spelling of a field that is
+	// written under its main tag, shown only with every tag.
+	Spelling bool
 }
 
 // Same reports whether the tag is unchanged.
@@ -91,13 +107,33 @@ func (c Change) Removed() bool { return len(c.New) == 0 && len(c.Old) > 0 }
 // screen shows in full.
 func (c Change) changed() bool { return !c.Same() && !c.Removed() }
 
-func (c Change) key() string {
-	return c.Tag + "\x00" + strings.Join(c.Old, "\x01") + "\x00" + strings.Join(c.New, "\x01") + "\x00" + c.Reason + "\x00" + c.Flag
+// shown reports whether the default screen shows the change on its own
+// line: a changed or added value of a field that is not bookkeeping, or a
+// removal the stage on screen decides on, such as a picture art drops.
+func (c Change) shown() bool {
+	return !c.Same() && !c.Detail && !c.Spelling && (!c.Removed() || c.Reason != ReasonRemoved)
 }
+
+// lost reports whether the change drops a value nothing replaces.
+func (c Change) lost() bool { return c.Removed() && c.Flag != "" }
+
+// dropped reports whether tag removes a tag it does not write, without
+// losing a value turnip.toml could keep.
+func (c Change) dropped() bool { return c.Removed() && c.Reason == ReasonRemoved && c.Flag == "" }
+
+func (c Change) key() string {
+	return c.Tag + "\x00" + strings.Join(c.Old, "\x01") + "\x00" + strings.Join(c.New, "\x01") + "\x00" +
+		c.OldTag + "\x00" + c.Reason + "\x00" + c.Flag
+}
+
+// quiet are the reasons the screen leaves unsaid: where most values come
+// from, or what the stage on screen writes anyway.
+var quiet = map[string]bool{ReasonMB: true, ReasonLocal: true, ReasonGain: true, ReasonArt: true}
 
 // Options control rendering.
 type Options struct {
-	// All shows unchanged fields too.
+	// All shows every tag: unchanged ones, bookkeeping, other spellings,
+	// removals in place, and every track's durations.
 	All bool
 	// Color adds ANSI colors: red removed, green added, yellow changed.
 	Color bool
@@ -127,6 +163,9 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	for _, l := range a.Lines {
 		b.WriteString(l + "\n")
 	}
+	if l := fit(a, o); l != "" {
+		b.WriteString(l + "\n")
+	}
 	b.WriteString("\n")
 	for _, e := range a.Errors {
 		b.WriteString(o.paint(red, "error: "+e) + "\n")
@@ -140,22 +179,14 @@ func Render(b *strings.Builder, a *Album, o Options) {
 
 	wide := everyTrack(a)
 	var albumLines []Change
-	var unchanged []string
 	for _, c := range wide {
-		switch {
-		case !c.Same() || o.All:
+		if o.All || c.shown() {
 			albumLines = append(albumLines, c)
-		default:
-			unchanged = append(unchanged, c.Tag)
 		}
 	}
-	if len(albumLines)+len(unchanged) > 0 {
+	if len(albumLines) > 0 {
 		b.WriteString(o.paint(bold, "ALBUM (every track)") + "\n")
 		section(b, "  ", albumLines, o)
-		// Named so a tag that stays is not mistaken for one that goes.
-		if len(unchanged) > 0 {
-			b.WriteString("  unchanged: " + strings.Join(unchanged, ", ") + "\n")
-		}
 		b.WriteString("\n")
 	}
 
@@ -163,6 +194,15 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	trackLines(b, a, wide, o)
 	b.WriteString("\n")
 
+	if !o.All {
+		if lines := dropped(a, o); len(lines) > 0 {
+			b.WriteString(o.paint(bold, "DROPPED") + "\n")
+			for _, l := range lines {
+				b.WriteString("  " + l + "\n")
+			}
+			b.WriteString("\n")
+		}
+	}
 	for _, sec := range a.Sections {
 		b.WriteString(o.paint(bold, sec.Title) + "\n")
 		for _, l := range sec.Lines {
@@ -170,19 +210,23 @@ func Render(b *strings.Builder, a *Album, o Options) {
 		}
 		b.WriteString("\n")
 	}
-	for _, n := range a.Notes {
+	notes := a.Notes
+	if l := bookkeeping(a); l != "" && !o.All {
+		notes = append([]string{l}, notes...)
+	}
+	for _, n := range notes {
 		b.WriteString(n + "\n")
 	}
-	if len(a.Notes) > 0 {
+	if len(notes) > 0 {
 		b.WriteString("\n")
 	}
 	b.WriteString(summary(a, wide) + "\n")
 }
 
 // everyTrack finds the changes equal on every track, unchanged fields
-// and removals included.
+// and removals included. A single track's changes are its own.
 func everyTrack(a *Album) []Change {
-	if len(a.Tracks) == 0 {
+	if len(a.Tracks) < 2 {
 		return nil
 	}
 	counts := map[string]int{}
@@ -200,37 +244,169 @@ func everyTrack(a *Album) []Change {
 	return out
 }
 
+// trackLines writes every track: its name and rename, its durations when
+// they are off or every tag is shown, and its own changes. When other
+// tracks change, a track that changes in no way says so.
 func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 	wide := map[string]bool{}
 	for _, c := range every {
 		wide[c.key()] = true
 	}
+	any := slices.ContainsFunc(a.Tracks, Track.changed)
 	for _, t := range a.Tracks {
 		line := "  " + t.From
 		if t.From != t.To {
 			line += " → " + t.To
 		}
-		b.WriteString(line + " " + lengths(t, o) + "\n")
 		var own []Change
 		for _, c := range t.Changes {
-			if wide[c.key()] || (c.Same() && !o.All) {
-				continue
+			if !wide[c.key()] && (o.All || c.shown()) {
+				own = append(own, c)
 			}
-			own = append(own, c)
 		}
+		if l := lengths(t, o); l != "" {
+			line += " " + l
+		}
+		if any && !t.changed() {
+			line += " (unchanged)"
+		}
+		b.WriteString(line + "\n")
 		section(b, "    ", own, o)
 	}
 }
 
+// fit is a line on how the tracks' durations fit their release tracks':
+// the largest gap, or how many are off by more than DurationGap, and how
+// many the release has no length for. It is empty without a release.
+func fit(a *Album, o Options) string {
+	var largest time.Duration
+	off, unknown, known := 0, 0, 0
+	for _, t := range a.Tracks {
+		if t.Want == 0 {
+			unknown++
+			continue
+		}
+		known++
+		gap := (t.Length - t.Want).Abs()
+		largest = max(largest, gap)
+		if gap > DurationGap {
+			off++
+		}
+	}
+	if known == 0 {
+		return ""
+	}
+	s := fmt.Sprintf("durations fit MusicBrainz (largest gap %ds)", int((largest+time.Second/2)/time.Second))
+	if off > 0 {
+		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds from MusicBrainz",
+			plural(off, "track", "tracks"), int(DurationGap/time.Second)))
+	}
+	if unknown > 0 {
+		s += fmt.Sprintf("; MusicBrainz has no length for %s", plural(unknown, "track", "tracks"))
+	}
+	return s
+}
+
+// dropped describes the tags that go: values nothing replaces, by tag,
+// with the value when every track had the same one, then the names of the
+// other tags removed. Other spellings of written fields are left out.
+func dropped(a *Album, o Options) []string {
+	type lost struct {
+		tracks int
+		value  string
+	}
+	var order []string
+	byTag := map[string]*lost{}
+	var names []string
+	for _, t := range a.Tracks {
+		for _, c := range t.Changes {
+			switch {
+			case c.lost():
+				l, ok := byTag[c.Tag]
+				if !ok {
+					l = &lost{value: display(c.Old, false)}
+					byTag[c.Tag] = l
+					order = append(order, c.Tag)
+				}
+				l.tracks++
+				if l.value != display(c.Old, false) {
+					l.value = ""
+				}
+			case c.dropped():
+				for _, tag := range strings.Split(c.Tag, ", ") {
+					if !slices.Contains(names, tag) {
+						names = append(names, tag)
+					}
+				}
+			}
+		}
+	}
+	var out []string
+	for _, tag := range order {
+		l := byTag[tag]
+		where := "on " + plural(l.tracks, "track", "tracks")
+		switch {
+		case l.tracks == len(a.Tracks) && l.value != "":
+			where = o.paint(red, l.value)
+		case l.tracks == len(a.Tracks):
+			where = "on every track"
+		}
+		out = append(out, tag+": "+where)
+	}
+	switch len(out) {
+	case 0:
+	case 1:
+		out = append(out, "  "+LostFlag)
+	default:
+		out = append(out, "  nothing replaces these; keep them with e or --keep")
+	}
+	if len(names) > 0 {
+		out = append(out, "also removed: "+strings.Join(names, ", "))
+	}
+	return out
+}
+
+// bookkeeping is a line naming the bookkeeping tags written or changed,
+// with the MusicBrainz IDs as one.
+func bookkeeping(a *Album) string {
+	var names []string
+	ids := false
+	for _, t := range a.Tracks {
+		for _, c := range t.Changes {
+			if !c.Detail || c.Same() || c.Removed() {
+				continue
+			}
+			if strings.HasPrefix(c.Tag, "MUSICBRAINZ_") {
+				ids = true
+				continue
+			}
+			if !slices.Contains(names, c.Tag) {
+				names = append(names, c.Tag)
+			}
+		}
+	}
+	if ids {
+		names = append([]string{"MusicBrainz IDs"}, names...)
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return "also written: " + strings.Join(names, ", ") + " (v shows them)"
+}
+
 // lengths is a track's duration, and its release track's when known, in
-// parentheses; a gap over DurationGap is flagged.
+// parentheses, flagged when the gap is over DurationGap. Only a flagged
+// one is shown unless every tag is.
 func lengths(t Track, o Options) string {
 	s := duration(t.Length)
 	if t.Want > 0 {
 		s += "; MusicBrainz " + duration(t.Want)
-		if gap := t.Length - t.Want; gap > DurationGap || gap < -DurationGap {
+		if (t.Length - t.Want).Abs() > DurationGap {
 			return o.paint(yellow, "("+s+" !)")
 		}
+	}
+	if !o.All {
+		return ""
 	}
 	return "(" + s + ")"
 }
@@ -240,10 +416,19 @@ func lengths(t Track, o Options) string {
 func section(b *strings.Builder, indent string, changes []Change, o Options) {
 	for _, c := range changes {
 		why := c.Reason
+		if quiet[why] {
+			why = ""
+		}
 		if c.Flag != "" {
 			why = c.Flag
 		}
+		if c.Removed() && why == "" {
+			why = ReasonRemoved
+		}
 		old, new := display(c.Old, c.changed()), display(c.New, c.changed())
+		if c.OldTag != "" && old != "" {
+			old += " (" + c.OldTag + ")"
+		}
 		var v string
 		switch {
 		case c.Removed():
@@ -258,11 +443,14 @@ func section(b *strings.Builder, indent string, changes []Change, o Options) {
 			v = colorWords(old, ow, om, o) + " → " + colorWords(new, nw, nm, o)
 			for _, p := range pairs {
 				if note := codePointNote(ow[p.old].text, nw[p.new].text); note != "" {
-					why += "; " + note
+					why = strings.TrimPrefix(why+"; "+note, "; ")
 				}
 			}
 		}
-		fmt.Fprintf(b, "%s%s: %s (%s)\n", indent, c.Tag, v, why)
+		if why != "" {
+			v += " (" + why + ")"
+		}
+		fmt.Fprintf(b, "%s%s: %s\n", indent, c.Tag, v)
 	}
 }
 
@@ -291,30 +479,33 @@ func colorWords(s string, ws []word, marks []rune, o Options) string {
 	return b.String()
 }
 
+// summary counts what the screen shows: the tracks, the moves, the
+// changed values (an album-wide one once), and the tags that go.
 func summary(a *Album, every []Change) string {
 	parts := []string{plural(len(a.Tracks), "track", "tracks")}
-	renamed, titles, artists := 0, 0, 0
-	removedTags := map[string]bool{}
+	wide := map[string]bool{}
+	changes := 0
+	for _, c := range every {
+		wide[c.key()] = true
+		if c.shown() {
+			changes++
+		}
+	}
+	renamed := 0
+	lost, removed := map[string]bool{}, map[string]bool{}
 	for _, t := range a.Tracks {
 		if t.From != t.To {
 			renamed++
 		}
 		for _, c := range t.Changes {
 			switch {
-			case c.Same():
-			case c.Removed():
-				removedTags[c.Tag] = true
-			case c.Tag == "TITLE":
-				titles++
-			case c.Tag == "ARTIST":
-				artists++
+			case c.lost():
+				lost[c.Tag] = true
+			case c.dropped():
+				removed[c.Tag] = true
+			case c.shown() && !wide[c.key()]:
+				changes++
 			}
-		}
-	}
-	albumFields := 0
-	for _, c := range every {
-		if !c.Same() && !c.Removed() {
-			albumFields++
 		}
 	}
 	if a.From != a.To {
@@ -323,17 +514,14 @@ func summary(a *Album, every []Change) string {
 	if renamed > 0 {
 		parts = append(parts, fmt.Sprintf("%d renamed", renamed))
 	}
-	if albumFields > 0 {
-		parts = append(parts, plural(albumFields, "album field", "album fields"))
+	if changes > 0 {
+		parts = append(parts, plural(changes, "value changed", "values changed"))
 	}
-	if titles > 0 {
-		parts = append(parts, plural(titles, "title rewritten", "titles rewritten"))
+	if len(lost) > 0 {
+		parts = append(parts, plural(len(lost), "value dropped", "values dropped"))
 	}
-	if artists > 0 {
-		parts = append(parts, plural(artists, "artist rewritten", "artists rewritten"))
-	}
-	if len(removedTags) > 0 {
-		parts = append(parts, plural(len(removedTags), "tag removed", "tags removed"))
+	if len(removed) > 0 {
+		parts = append(parts, plural(len(removed), "tag removed", "tags removed"))
 	}
 	return strings.Join(parts, " · ")
 }

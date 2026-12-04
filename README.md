@@ -32,6 +32,15 @@ nothing written. Each file is written to a verified copy inside the album
 directory and renamed over the original, so a crash leaves either the old
 file or the new one.
 
+The change screen shows what the approval rests on: whether the durations
+fit the release (a track off by more than 3s is flagged), the fields that
+change, every track with its rename (`(unchanged)` when others change),
+and in DROPPED the values nothing replaces and the other tags removed.
+Bookkeeping (MusicBrainz IDs, sort names, totals) is counted in one line,
+and another spelling of a field written under its main tag is left out,
+or shown as the field's old value (`DATE: 1959 (YEAR) → 1997`). `v`
+shows every tag and every duration.
+
 - `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
   makes the album's text tags match its effective fields. The release is
   `--release`, else `mb_release` in `turnip.toml`, else the

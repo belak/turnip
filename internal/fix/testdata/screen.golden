@@ -1,31 +1,23 @@
 Kind of Blue · Miles Davis · 1959 US · CAT-1
 /tmp/music/incoming/kob/
 release 00000000-0000-4000-8000-000000000001 (from tags)
+durations fit MusicBrainz (largest gap 0s)
 
 ALBUM (every track)
-  ALBUM: kind of blue → Kind of Blue (MB)
-  ALBUMARTISTSORT: + Miles Davis (MB)
-  DATE: + 1959 (MB)
-  ORIGINALDATE: + 1999 (MB)
-  DISCTOTAL: + 1 (MB)
-  MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
-  MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
-  ARTIST: + Miles Davis (MB)
-  DISCNUMBER: + 1 (MB)
-  TRACKTOTAL: + 2 (MB)
-  MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
-  COMMENT: rip (removed)
-  unchanged: ALBUMARTIST, MUSICBRAINZ_ALBUMID
+  ALBUM: kind of blue → Kind of Blue
+  DATE: + 1959
+  ORIGINALDATE: + 1999
+  ARTIST: + Miles Davis
+  DISCNUMBER: + 1
 
 TRACKS
-  01 x.flac → 01. So What.flac (0:00; MusicBrainz 0:00)
-    TITLE: track 1 → So What (MB)
-    MUSICBRAINZ_TRACKID: + rec-1 (MB)
-    MUSICBRAINZ_RELEASETRACKID: + rt-1-1 (MB)
-  02 x.flac → 02. Blue in Green.flac (0:00; MusicBrainz 0:00)
-    TITLE: track 2 → Blue in Green (MB)
-    MUSICBRAINZ_TRACKID: + rec-2 (MB)
-    MUSICBRAINZ_RELEASETRACKID: + rt-1-2 (MB)
+  01 x.flac → 01. So What.flac
+    TITLE: track 1 → So What
+  02 x.flac → 02. Blue in Green.flac
+    TITLE: track 2 → Blue in Green
+
+DROPPED
+  also removed: COMMENT
 
 FILES
   move /tmp/music/incoming/kob/ → /tmp/music/Miles Davis/Kind of Blue (1959)/
@@ -35,7 +27,8 @@ ART
   write cover.jpg from the front cover in 01 x.flac (200×200 JPEG)
   already embedded in every file
 
+also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
 turnip.toml will be created
 ReplayGain will be measured for 2 tracks (album gain)
 
-2 tracks · album moved · 2 renamed · 11 album fields · 2 titles rewritten · 2 artists rewritten · 1 tag removed
+2 tracks · album moved · 2 renamed · 7 values changed · 1 tag removed

@@ -68,3 +68,10 @@ func screen(p *tag.Plan) string {
 	review.Render(&b, &p.Screen, review.Options{})
 	return b.String()
 }
+
+// screenAll is the screen with every tag shown, as v shows it.
+func screenAll(p *tag.Plan) string {
+	var b strings.Builder
+	review.Render(&b, &p.Screen, review.Options{All: true})
+	return b.String()
+}

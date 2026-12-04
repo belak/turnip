@@ -3,8 +3,8 @@ Kind of Blue · Miles Davis
 /rips/kind-of-blue/
 
 TRACKS
-  01 so what.flac → 01. So What.flac (0:00)
-  02. Freddie Freeloader.flac (0:00)
+  01 so what.flac → 01. So What.flac
+  02. Freddie Freeloader.flac (unchanged)
 
 FILES
   move /rips/kind-of-blue/ → /music/Miles Davis/Kind of Blue (1959)/
@@ -16,8 +16,8 @@ Kind of Blue · Miles Davis
 /music/Miles Davis/Kind of Blue (1959)/
 
 TRACKS
-  02. All Blues.flac → 01. So What.flac (0:00)
-  01. So What.flac → 02. All Blues.flac (0:00)
+  02. All Blues.flac → 01. So What.flac
+  01. So What.flac → 02. All Blues.flac
 
 01. So What.flac moves aside to .turnip-swap-9aebf8ed0827dc79.flac first, to free its name
 
@@ -30,8 +30,8 @@ Kind of Blue · Miles Davis
 error: Miles Davis/Kind of Blue (1960)/02. Blue.flac: track is outside the album directory Miles Davis/Kind of Blue (1959)
 
 TRACKS
-  a.flac → 01. So What.flac (0:00)
-  b.flac → 02. Blue.flac (0:00)
+  a.flac → 01. So What.flac
+  b.flac → 02. Blue.flac
 
 2 tracks · 2 renamed
 
