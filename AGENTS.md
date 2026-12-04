@@ -92,8 +92,8 @@ planning again changes nothing.
   files with tags, audio identity, durations, and pictures
 - `internal/doctor` - helper checks
 - `internal/fixture` - test FLAC and image generation
-- `internal/testkit` - helpers shared by tests: `Golden` (`-update`), the MusicBrainz
-  `Release` builder, `File`/`Album`/`ApplyEdits`
+- `internal/testkit` - helpers shared by tests: `Golden` (`-update`), the
+  MusicBrainz `Release` builder, `File`/`Album`/`ApplyEdits`
 
 ## Rules
 

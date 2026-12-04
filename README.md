@@ -59,12 +59,13 @@ shows every tag and every duration.
   `MUSICBRAINZ_ALBUMID`, `_RELEASETRACKID`, and `_TRACKID` tags, which
   matching uses. `--keep genre,lyrics` seeds overrides from the current
   tags into a new `turnip.toml`. Once the file exists, `--release`,
-  `--local`, and `--keep` are refused with what to edit instead. The change screen waits for `[a] apply`, `[e] edit` (the
-  proposed `turnip.toml`, re-planned when saved), `[r] release`, `[q]
-  quit`, or `[v] show all`. `r`, offered while the album has no
-  `turnip.toml` (saved or edited), reopens the release prompt with the
-  last search's results (searching first if there were none), and `s`
-  there goes back to the screen. `fix` and `import` have it too.
+  `--local`, and `--keep` are refused with what to edit instead. The
+  change screen waits for `[a] apply`, `[e] edit` (the proposed
+  `turnip.toml`, re-planned when saved), `[r] release`, `[q] quit`, or
+  `[v] show all`. `r`, offered while the album has no `turnip.toml`
+  (saved or edited), reopens the release prompt with the last search's
+  results (searching first if there were none), and `s` there goes back
+  to the screen. `fix` and `import` have it too.
 - `rename [--root R] [-n] DIR` renames the audio files to the track
   template and moves the album directory to its template path under the
   root (`--root`, else `paths.root`), from the tags as they are. Other
@@ -109,7 +110,8 @@ shows every tag and every duration.
   `cover.png`, and the rip's cover files and that image are not copied.
   `--move` then removes what was copied, and what art used. An album
   already at its target is finished in place, so an interrupted import is
-  finished by running it again.
+  finished by running it again; there `--move` follows only once fix is
+  applied or up to date, and quitting or skipping leaves the rip.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml
