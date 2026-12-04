@@ -320,7 +320,7 @@ func screen(in Input, p *Plan, embed []byte) {
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
 	if len(p.Lines) > 0 {
-		s.Sections = append(s.Sections, review.Section{Title: "ART", Lines: p.Lines})
+		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Lines})
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]

@@ -310,7 +310,7 @@ func screen(in Input, p *Plan) {
 		}
 	}
 	if p.From != p.To {
-		s.Sections = append(s.Sections, review.Section{Title: "FILES", Lines: files(in, p)})
+		s.Sections = append(s.Sections, review.Section{Title: review.FilesSection, Lines: files(in, p)})
 	}
 	p.Screen = s
 }

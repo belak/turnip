@@ -54,6 +54,14 @@ type Section struct {
 	Lines []string
 }
 
+// Section titles more than one stage writes or reads.
+const (
+	// FilesSection is rename's, which import replaces with its copy.
+	FilesSection = "FILES"
+	// ArtSection is art's, in its screen and fix's.
+	ArtSection = "ART"
+)
+
 // Track is one track's changes.
 type Track struct {
 	From, To string

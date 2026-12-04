@@ -131,7 +131,7 @@ func (p *Plan) screen() {
 	}
 	s.Sections = slices.Concat(s.Sections, p.Rename.Screen.Sections)
 	if len(p.Art.Lines) > 0 {
-		s.Sections = append(s.Sections, review.Section{Title: "ART", Lines: p.Art.Lines})
+		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Art.Lines})
 	}
 	s.Notes = slices.Concat(s.Notes, []string{p.Gain.Summary}, p.Rename.Screen.Notes)
 	p.Screen = s

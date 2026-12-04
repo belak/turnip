@@ -136,7 +136,7 @@ func Screen(s review.Album, src string, a *inspect.Album, copied, left []string,
 	} else {
 		lines = append(lines, "the rip is left as it is")
 	}
-	files := review.Section{Title: "FILES", Lines: lines}
+	files := review.Section{Title: review.FilesSection, Lines: lines}
 	s.Sections = slices.Clone(s.Sections)
 	for i, sec := range s.Sections {
 		if sec.Title == files.Title {
@@ -281,7 +281,7 @@ func approved(p *fix.Plan) approval {
 	s.From, s.Lines = "", nil
 	// FILES names the directory the plan was made in; the moves and the
 	// target are compared on their own.
-	s.Sections = slices.DeleteFunc(slices.Clone(s.Sections), func(sec review.Section) bool { return sec.Title == "FILES" })
+	s.Sections = slices.DeleteFunc(slices.Clone(s.Sections), func(sec review.Section) bool { return sec.Title == review.FilesSection })
 	if len(s.Sections) == 0 {
 		s.Sections = nil
 	}
