@@ -192,6 +192,9 @@ func (tp *tagPlanner) make(ctx context.Context, in tag.Input) error {
 // target.
 func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	cur, err := intent.Parse(text, intent.Files(tp.s.album), tp.s.cfg.Tags.Fields)
+	if ie, ok := errors.AsType[*intent.Error](err); ok {
+		return editProblems(ie.Problems)
+	}
 	if err != nil {
 		return err
 	}
@@ -199,12 +202,12 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	in.Cur, in.Keep = cur, nil
 	in.Target, in.From, _ = tag.Choose(tag.Request{}, cur, tp.s.album)
 	if err := tp.make(ctx, in); err != nil {
-		if _, ok := errors.AsType[*intent.Error](err); ok {
-			return err
+		if ie, ok := errors.AsType[*intent.Error](err); ok {
+			return editProblems(ie.Problems)
 		}
 		// Reopen the editor with the problem, such as a release that
 		// cannot be fetched.
-		return &intent.Error{Problems: []string{err.Error()}}
+		return editProblems{err.Error()}
 	}
 	return nil
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
-	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -173,7 +172,7 @@ func TestReviewEditProblems(t *testing.T) {
 		if strings.Contains(string(text), "fixed") {
 			return nil
 		}
-		return &intent.Error{Problems: []string{"name is wrong"}}
+		return editProblems{"name is wrong"}
 	}
 	seen := editor(t, replace(`"one"`, `"bad"`), replace(`"bad"`, `"fixed"`))
 	code, _, stderr := s.review(t, "e\na\n", true, false)
@@ -184,7 +183,7 @@ func TestReviewEditProblems(t *testing.T) {
 
 	s = newStage()
 	s.text = []byte("name = \"one\"\n")
-	s.replan = func([]byte) error { return &intent.Error{Problems: []string{"name is wrong"}} }
+	s.replan = func([]byte) error { return editProblems{"name is wrong"} }
 	seen = editor(t, replace(`"one"`, `"bad"`))
 	_, _, stderr = s.review(t, "e\nq\n", true, false)
 	assert.Equal(t, 1, len(s.replans), "saved as it was reopened: given up")

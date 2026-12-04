@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,7 +17,7 @@ import (
 // reviewLoop shows a change screen and asks until it is applied or quit.
 // plan returns the current plan's screen, whose errors stop the apply,
 // and whether applying it changes anything. replan takes the text saved
-// in the editor; an *intent.Error from it reopens the editor with the
+// in the editor; an editProblems from it reopens the editor with the
 // problems on top. A loop without proposed has no editor. choose reopens
 // the release prompt and plans again; it is offered while canChoose
 // reports true.
@@ -109,6 +110,12 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 	}
 }
 
+// editProblems are what is wrong with the text saved in the editor, which
+// reopens with them on top.
+type editProblems []string
+
+func (e editProblems) Error() string { return strings.Join(e, "; ") }
+
 // edit opens the proposed turnip.toml in $EDITOR and re-plans from what
 // is saved, reopening the editor on errors. It reports false when the
 // text came back unchanged.
@@ -135,15 +142,15 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 		out = intent.StripErrors(out)
 		// Saved as it was opened: nothing to plan, even when the text
 		// still has the errors it was reopened with.
-		if string(out) == string(intent.StripErrors(orig)) || string(out) == string(intent.StripErrors(text)) {
+		if bytes.Equal(out, intent.StripErrors(orig)) || bytes.Equal(out, intent.StripErrors(text)) {
 			return false, nil
 		}
 		err = l.replan(ctx, out)
-		if ie, ok := errors.AsType[*intent.Error](err); ok {
-			for _, p := range ie.Problems {
+		if problems, ok := errors.AsType[editProblems](err); ok {
+			for _, p := range problems {
 				a.warn("%s", p)
 			}
-			text = intent.WithErrors(out, ie.Problems)
+			text = intent.WithErrors(out, problems)
 			continue
 		}
 		if err != nil {
