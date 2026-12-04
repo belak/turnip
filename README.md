@@ -31,10 +31,11 @@ changes exits 1 instead of applying; `q` at the screen exits 0 with
 nothing written. Each file is written to a verified copy inside the album
 directory and renamed over the original, so a crash leaves either the old
 file or the new one. While a change is applied, stderr shows a line for
-each step (copy, ReplayGain, cover, write, move): on a terminal the step
-under way updates in place with the file it is on, then ends as a ✓ line,
-or ✗ where it failed. `-v` (`--verbose`) also prints every file copied or
-written on a line of its own, as a log.
+each step (copy, ReplayGain, cover, write, move, and remove for
+`--move`): on a terminal the step under way updates in place with the
+file it is on, then ends as a ✓ line, or ✗ where it failed. `-v`
+(`--verbose`) also prints every file copied or written on a line of its
+own, as a log.
 
 The change screen shows what the approval rests on: whether the durations
 fit the release (when a track is off by more than 3s, how many are, with

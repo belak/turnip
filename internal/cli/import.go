@@ -10,6 +10,7 @@ import (
 
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/importer"
+	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -118,17 +119,22 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 				ex := a.fixExecutor(onCopy.s, p)
 				ex.Writer.InPlace = true
 				target = onCopy.plan.Rename.To
-				_, err = ex.Apply(ctx, onCopy.plan)
-				return err
+				if _, err := ex.Apply(ctx, onCopy.plan); err != nil || !o.move {
+					return err
+				}
+				if err := removeSource(p, src, append(copied, fp.plan.Art.Uses...)); err != nil {
+					return fmt.Errorf("imported to %s/, but %w", target, err)
+				}
+				return nil
 			})
 			if err != nil {
 				return err
 			}
 			fmt.Fprintf(a.stdout, "imported to %s/\n", target)
-			if !o.move {
-				return nil
+			if o.move {
+				a.leftInRip(left)
 			}
-			return a.moveSource(src, append(copied, fp.plan.Art.Uses...), left)
+			return nil
 		},
 	}, o.dryRun)
 }
@@ -166,17 +172,30 @@ func (a *app) alreadyImported(ctx context.Context, s *session, target string, o 
 		return nil
 	}
 	copied, left := importer.Select(s.album, s.cfg.Sidecars, artUses)
-	return a.moveSource(s.album.Dir, append(copied, artUses...), left)
+	err := a.withProgress(func(p *progress) error {
+		return removeSource(p, s.album.Dir, append(copied, artUses...))
+	})
+	if err != nil {
+		return err
+	}
+	a.leftInRip(left)
+	return nil
 }
 
-// moveSource removes the copied files from src for --move.
-func (a *app) moveSource(src string, copied, left []string) error {
-	if err := importer.RemoveSource(src, copied); err != nil {
-		return fmt.Errorf("remove the source: %w", err)
+// removeSource is --move's step: it removes the files import took from
+// src.
+func removeSource(p *progress, src string, files []string) error {
+	p.Step("remove", retag.Files(len(files))+" from the rip", 0)
+	if err := importer.RemoveSource(src, files); err != nil {
+		return fmt.Errorf("removing the rip's files failed: %w", err)
 	}
-	fmt.Fprintln(a.stdout, "copied files removed from the rip")
+	return nil
+}
+
+// leftInRip names the files --move left in the rip, which import did not
+// take.
+func (a *app) leftInRip(left []string) {
 	if len(left) > 0 {
 		fmt.Fprintf(a.stdout, "left in the rip, not imported: %s\n", strings.Join(left, ", "))
 	}
-	return nil
 }
