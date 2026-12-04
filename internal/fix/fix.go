@@ -99,8 +99,8 @@ func (p *Plan) Changes() bool {
 	return p.Tag.Changes() || p.Rename.Changes() || p.Gain.Changes() || p.Art.Changes()
 }
 
-// screen is tag's screen with rename's names and target, and a line each
-// for the cover and ReplayGain.
+// screen is tag's screen with rename's names, rename's FILES and art's
+// ART sections, and a line for ReplayGain.
 func (p *Plan) screen() {
 	s := p.Tag.Screen
 	s.Tracks = slices.Clone(s.Tracks)
@@ -116,6 +116,10 @@ func (p *Plan) screen() {
 			s.Tracks[i].To = to
 		}
 	}
-	s.Notes = slices.Concat(s.Notes, []string{p.Art.Summary, p.Gain.Summary}, p.Rename.Screen.Notes)
+	s.Sections = slices.Concat(s.Sections, p.Rename.Screen.Sections)
+	if len(p.Art.Lines) > 0 {
+		s.Sections = append(s.Sections, review.Section{Title: "ART", Lines: p.Art.Lines})
+	}
+	s.Notes = slices.Concat(s.Notes, []string{p.Gain.Summary}, p.Rename.Screen.Notes)
 	p.Screen = s
 }

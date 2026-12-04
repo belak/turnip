@@ -60,7 +60,7 @@ func TestMake(t *testing.T) {
 	record := func(name string, p *art.Plan) {
 		var b strings.Builder
 		review.Render(&b, &p.Screen, review.Options{})
-		golden.WriteString("=== " + name + "\n" + b.String() + "--- " + p.Summary + "\n\n")
+		golden.WriteString("=== " + name + "\n" + b.String() + "\n")
 	}
 	big := fixture.JPEG(t, 1200, 1200)
 	small := fixture.JPEG(t, 500, 500)
@@ -82,7 +82,7 @@ func TestMake(t *testing.T) {
 		in.Album = applied(t, a, p)
 		again := art.Make(in)
 		assert.False(t, again.Changes())
-		assert.Equal(t, "art: up to date (keep cover.jpg, 1200×1200 JPEG)", again.Summary)
+		assert.Equal(t, []string{"keep cover.jpg (1200×1200 JPEG)", "already embedded in every file"}, again.Lines)
 	})
 
 	t.Run("a small baseline cover is embedded as it is", func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestMake(t *testing.T) {
 		a := &inspect.Album{Dir: "/a", Files: []inspect.File{file(t, "01.flac")}}
 		p := art.Make(art.Input{Album: a, Policy: policy()})
 		assert.False(t, p.Changes())
-		assert.Equal(t, "art: no cover found", p.Summary)
+		assert.Equal(t, []string{"no cover file, and no image to make one from"}, p.Lines)
 	})
 
 	testkit.Golden(t, "plans.golden", golden.String())

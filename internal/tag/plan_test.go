@@ -370,7 +370,7 @@ func TestReleaseLine(t *testing.T) {
 			}
 			in.Fetched, in.Refresh = c.fetched, c.refresh
 			p := make_(t, in)
-			assert.Equal(t, "release  "+c.target.ID+"  "+c.want, p.Screen.Lines[0])
+			assert.Equal(t, "release "+c.target.ID+" ("+c.want+")", p.Screen.Lines[0])
 		})
 	}
 }

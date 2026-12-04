@@ -1,66 +1,56 @@
 == changes
-Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935    5 files → 5 tracks
-rips/kind-of-blue/  →  Miles Davis/Kind of Blue (1997)/
+Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
+rips/kind-of-blue/
 
 ALBUM (every track)
-  ALBUMARTIST   Miles Davis Sextet  →  Miles Davis  MB
-                            ------
-  ORIGINALDATE                      +  1959-08-17   MB
+  ALBUMARTIST: Miles Davis Sextet → Miles Davis (MB)
+  ORIGINALDATE: + 1959-08-17 (MB)
 
 TRACKS
-  1  01 So What.flac            →  01. So What.flac                   9:22 / 9:25
-  2  02. Freddie Freeloader.flac                                      9:46 / 9:46
-  3  03 Blue in Green.flac      →  03. Blue in Green.flac             5:37 / 5:37
-     TITLE  Blue In Green  →  Blue in Green  MB
-                 ~~                ~~
-  4  04 All Blues.flac          →  04. All Blues.flac                 11:33 / 11:22 !
-     ARTIST  Miles Davis Sextet  →  Miles Davis  override
-                         ------
-  5  05 Flamenco Sketches.flac  →  05. Flamenco Sketches.flac         9:26 / 9:26
-     TITLE  Flamenco Sketches’  →  Flamenco Sketches'  MB
-                     ~~~~~~~~~              ~~~~~~~~~
-                             ^ ’ U+2019 becomes ' U+0027
+  01 So What.flac → 01. So What.flac (9:22; MusicBrainz 9:25)
+  02. Freddie Freeloader.flac (9:46; MusicBrainz 9:46)
+  03 Blue in Green.flac → 03. Blue in Green.flac (5:37; MusicBrainz 5:37)
+    TITLE: Blue In Green → Blue in Green (MB)
+  04 All Blues.flac → 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
+    ARTIST: Miles Davis Sextet → Miles Davis (override)
+  05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
+    TITLE: Flamenco Sketches’ → Flamenco Sketches' (MB; ’ U+2019 becomes ' U+0027)
 
 REMOVED (every track)
-  COMMENT  EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that …  removed
-  GENRE    Jazz                                      ! removed with no replacement; keep it with e or --keep
+  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 ReplayGain: measured for 5 tracks before writing
 
 5 tracks · album moved · 4 renamed · 2 album fields · 2 titles rewritten · 1 artist rewritten · 2 tags removed
 == show all
-Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935    5 files → 5 tracks
-rips/kind-of-blue/  →  Miles Davis/Kind of Blue (1997)/
+Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935
+rips/kind-of-blue/
 
 ALBUM (every track)
-  ALBUMARTIST   Miles Davis Sextet  →  Miles Davis   MB
-                            ------
-  ORIGINALDATE                      +  1959-08-17    MB
-  ALBUM         Kind of Blue        =  Kind of Blue  MB
+  ALBUMARTIST: Miles Davis Sextet → Miles Davis (MB)
+  ORIGINALDATE: + 1959-08-17 (MB)
+  ALBUM: = Kind of Blue (MB)
 
 TRACKS
-  1  01 So What.flac            →  01. So What.flac                   9:22 / 9:25
-  2  02. Freddie Freeloader.flac                                      9:46 / 9:46
-  3  03 Blue in Green.flac      →  03. Blue in Green.flac             5:37 / 5:37
-     TITLE  Blue In Green  →  Blue in Green  MB
-                 ~~                ~~
-  4  04 All Blues.flac          →  04. All Blues.flac                 11:33 / 11:22 !
-     ARTIST  Miles Davis Sextet  →  Miles Davis  override
-                         ------
-  5  05 Flamenco Sketches.flac  →  05. Flamenco Sketches.flac         9:26 / 9:26
-     TITLE  Flamenco Sketches’  →  Flamenco Sketches'  MB
-                     ~~~~~~~~~              ~~~~~~~~~
-                             ^ ’ U+2019 becomes ' U+0027
+  01 So What.flac → 01. So What.flac (9:22; MusicBrainz 9:25)
+  02. Freddie Freeloader.flac (9:46; MusicBrainz 9:46)
+  03 Blue in Green.flac → 03. Blue in Green.flac (5:37; MusicBrainz 5:37)
+    TITLE: Blue In Green → Blue in Green (MB)
+  04 All Blues.flac → 04. All Blues.flac (11:33; MusicBrainz 11:22 !)
+    ARTIST: Miles Davis Sextet → Miles Davis (override)
+  05 Flamenco Sketches.flac → 05. Flamenco Sketches.flac (9:26; MusicBrainz 9:26)
+    TITLE: Flamenco Sketches’ → Flamenco Sketches' (MB; ’ U+2019 becomes ' U+0027)
 
 REMOVED (every track)
-  COMMENT  EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that …  removed
-  GENRE    Jazz                                      ! removed with no replacement; keep it with e or --keep
+  COMMENT: EAC V1.6 from 23. March 2021, 10:00:00 with a long tail that … (removed)
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
 
 ReplayGain: measured for 5 tracks before writing
 
 5 tracks · album moved · 4 renamed · 2 album fields · 2 titles rewritten · 1 artist rewritten · 2 tags removed
 == errors, warnings, and sections
-Gone · Someone · 2001                                       2 files → 2 tracks
+Gone · Someone · 2001
 Someone/Gone (2001)/
 release  00000000-0000-4000-8000-000000000001 (refreshed from MusicBrainz)
 
@@ -68,22 +58,21 @@ error: 02.flac maps to no track on the release
 warning: [album] genre is set on every track, so it applies to none
 
 TRACKS
-  1  01.flac                                                          0:00
-  ?  02.flac                                                          0:00
+  01.flac (0:00)
+  02.flac (0:00)
 
 OVERRIDES
   kept     composer = "Bill Evans" on 1
 
 2 tracks
 == multi-disc, no rename
-Two · Band · 2014                                           3 files → 3 tracks
+Two · Band · 2014
 Band/Two (2014)/
 
 TRACKS
-  1-1  1.01. A.flac                                                   1:01
-  1-2  1.02. B.flac                                                   1:02
-  2-1  2.01. C.flac                                                   1:03
-       COMPOSER  Jo  →  Jo Smith  MB
-                           +++++
+  1.01. A.flac (1:01)
+  1.02. B.flac (1:02)
+  2.01. C.flac (1:03)
+    COMPOSER: Jo → Jo Smith (MB)
 
 3 tracks

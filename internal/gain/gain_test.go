@@ -70,7 +70,7 @@ func TestMake(t *testing.T) {
 		record(t.Name(), p)
 		assert.Equal(t, []gain.Job{{Key: gain.Key([]string{idA, idB}, true), Files: []string{"01.flac", "02.flac"}, Album: true}}, p.Measure)
 		assert.Equal(t, 0, len(p.Edits))
-		assert.Equal(t, "ReplayGain: will measure 2 tracks (album gain)", p.Summary)
+		assert.Equal(t, "ReplayGain will be measured for 2 tracks (album gain)", p.Summary)
 	})
 
 	for _, mode := range []intent.Mode{"", intent.ModeTrack} {
@@ -89,7 +89,7 @@ func TestMake(t *testing.T) {
 			in.Album = testkit.ApplyEdits(in.Album, p.Edits)
 			again := gain.Make(in)
 			assert.False(t, again.Changes(), "idempotent")
-			assert.Equal(t, "ReplayGain: up to date ("+map[intent.Mode]string{"": "album gain", intent.ModeTrack: "track gain"}[mode]+")", again.Summary)
+			assert.Equal(t, "ReplayGain is up to date ("+map[intent.Mode]string{"": "album gain", intent.ModeTrack: "track gain"}[mode]+")", again.Summary)
 		})
 	}
 

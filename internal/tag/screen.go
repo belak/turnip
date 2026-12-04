@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/belak/turnip/internal/intent"
@@ -56,22 +55,6 @@ func releaseTrack(r *mb.Release, id string) (mb.TrackRef, bool) {
 	return mb.TrackRef{}, false
 }
 
-// pos is a file's position on the screen: its release position, else its
-// effective disc and number.
-func (pl *planner) pos(i int) string {
-	if pl.in.Release != nil && pl.mapping != nil {
-		ref, ok := releaseTrack(pl.in.Release, pl.mapping[i])
-		if !ok {
-			return "?"
-		}
-		if len(pl.in.Release.Media) > 1 {
-			return fmt.Sprintf("%d-%d", ref.Disc, ref.Track.Position)
-		}
-		return strconv.Itoa(ref.Track.Position)
-	}
-	return pl.p.Effective[i].Pos()
-}
-
 // from says how the target was chosen: the album's turnip.toml, when it
 // has one, names it.
 func (pl *planner) from() string {
@@ -95,37 +78,37 @@ func (pl *planner) refreshed() bool {
 
 func (pl *planner) screen() {
 	p := pl.p
-	s := review.Album{Files: len(pl.files), From: pl.a.Dir, To: pl.a.Dir, Errors: p.Errors, Warnings: pl.warnings}
+	s := review.Album{From: pl.a.Dir, To: pl.a.Dir, Errors: p.Errors, Warnings: pl.warnings}
 	r := pl.in.Release
+	line, source := "local album", "from "+pl.from()
 	if r != nil {
 		s.Header = Header(r)
-		line := "release  " + r.ID + "  from " + pl.from()
+		line = "release " + r.ID
 		switch {
 		case pl.refreshed():
-			line += ", refreshed from MusicBrainz"
+			source += ", refreshed from MusicBrainz"
 		case pl.in.Fetched:
-			line += ", fetched from MusicBrainz"
+			source += ", fetched from MusicBrainz"
 		}
-		s.Lines = append(s.Lines, line)
 	} else {
 		v := meta.Values{}
 		if len(p.Effective) > 0 {
 			v = p.Effective[0]
 		}
 		s.Header = joinNonEmpty(" · ", v.Get("album"), v.Get("albumartist"), "local")
-		s.Lines = append(s.Lines, "local album  from "+pl.from())
 	}
 	if d := pl.in.Disk; d != nil && d.Release != pl.in.Target.Release {
 		was := d.Release
 		if was == "" {
 			was = "local"
 		}
-		s.Lines = append(s.Lines, "was      "+was)
+		source += "; was " + was
 	}
+	s.Lines = append(s.Lines, line+" ("+source+")")
 
 	for _, i := range meta.Order(pl.p.Effective, pl.a.Names()) {
 		f := pl.a.Files[i]
-		t := review.Track{Pos: pl.pos(i), From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if r != nil && pl.mapping != nil {
 			if ref, ok := releaseTrack(r, pl.mapping[i]); ok {
 				if ms, ok := ref.Track.LengthMS(); ok {
@@ -150,9 +133,9 @@ func (pl *planner) screen() {
 	switch {
 	case p.Intent == nil:
 	case pl.in.Disk == nil:
-		s.Notes = append(s.Notes, intent.FileName+": will be created")
+		s.Notes = append(s.Notes, intent.FileName+" will be created")
 	default:
-		s.Notes = append(s.Notes, intent.FileName+": will be written as edited")
+		s.Notes = append(s.Notes, intent.FileName+" will be written as edited")
 	}
 	p.Screen = s
 }

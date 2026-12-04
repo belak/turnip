@@ -294,14 +294,14 @@ func planMoves(in Input, p *Plan, fail func(string, ...any)) {
 
 func screen(in Input, p *Plan) {
 	a := in.Album
-	s := review.Album{Files: len(a.Files), From: p.From, To: p.To, Errors: p.Errors}
+	s := review.Album{From: p.From, To: p.To, Errors: p.Errors}
 	if len(in.Values) > 0 {
 		v := in.Values[0]
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
 	for _, i := range meta.Order(in.Values, p.Names) {
 		f := a.Files[i]
-		t := review.Track{Pos: in.Values[i].Pos(), From: f.Name, To: p.Names[i], Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: p.Names[i], Length: f.Audio.Length}
 		s.Tracks = append(s.Tracks, t)
 	}
 	for _, m := range p.Moves {
@@ -309,5 +309,35 @@ func screen(in Input, p *Plan) {
 			s.Notes = append(s.Notes, m.From+" moves aside to "+m.To+" first, to free its name")
 		}
 	}
+	if p.From != p.To {
+		s.Sections = append(s.Sections, review.Section{Title: "FILES", Lines: files(in, p)})
+	}
 	p.Screen = s
+}
+
+// files describes the album directory's move: where it goes, the other
+// files that go with it, and the directories it may leave empty.
+func files(in Input, p *Plan) []string {
+	verb := "move"
+	if in.Copy {
+		verb = "copy"
+	}
+	lines := []string{verb + " " + p.From + "/ → " + p.To + "/"}
+	var with []string
+	for _, rel := range in.Album.Other {
+		top, _, nested := strings.Cut(rel, "/")
+		if nested {
+			top += "/"
+		}
+		if !slices.Contains(with, top) {
+			with = append(with, top)
+		}
+	}
+	if len(with) > 0 {
+		lines = append(lines, "with: "+strings.Join(with, ", "))
+	}
+	for _, d := range p.Prune {
+		lines = append(lines, "remove "+d+"/ if it is left empty")
+	}
+	return lines
 }

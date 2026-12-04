@@ -166,7 +166,7 @@ func TestStandaloneLaw(t *testing.T) {
 	ain, err = art.Load(ctx, w.cache, testkit.NoCoverArt{}, ain)
 	assert.NoError(t, err)
 	artAlone := art.Make(ain)
-	assert.Equal(t, p.Art.Summary, artAlone.Summary)
+	assert.Equal(t, p.Art.Lines, artAlone.Lines)
 	assert.Equal(t, changes(p.Art.Edits), changes(artAlone.Edits))
 }
 

@@ -107,6 +107,45 @@ func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album
 	return nil
 }
 
+// Screen returns a fix screen made for an import of the album a at src:
+// its FILES section says what is copied, what stays behind, and what
+// becomes of the rip, whichever directory the plan was made in.
+func Screen(s review.Album, src string, a *inspect.Album, copied, left []string, move bool) review.Album {
+	s.From = src
+	audio := map[string]bool{}
+	for _, f := range a.Files {
+		audio[f.Name] = true
+	}
+	lines := []string{"copy " + src + "/ → " + s.To + "/"}
+	if move {
+		lines = append(lines, "then the copied files are deleted from the rip")
+	} else {
+		lines = append(lines, "the rip is left as it is")
+	}
+	var with []string
+	for _, rel := range copied {
+		if !audio[rel] {
+			with = append(with, rel)
+		}
+	}
+	if len(with) > 0 {
+		lines = append(lines, "with: "+strings.Join(with, ", "))
+	}
+	if len(left) > 0 {
+		lines = append(lines, "skip: "+strings.Join(left, ", ")+" (excluded by [sidecars])")
+	}
+	files := review.Section{Title: "FILES", Lines: lines}
+	s.Sections = slices.Clone(s.Sections)
+	for i, sec := range s.Sections {
+		if sec.Title == files.Title {
+			s.Sections[i] = files
+			return s
+		}
+	}
+	s.Sections = append(s.Sections, files)
+	return s
+}
+
 // RemoveStaging removes a staged copy, and the staging directory under
 // root when that leaves it empty.
 func RemoveStaging(root, staging string) error {
@@ -218,8 +257,8 @@ func RemoveSource(src string, copied []string) error {
 // each was made in: the plan made on the copy against the one approved on
 // the source. It compares whole values, so anything it does not set aside
 // counts as a difference: the screen the user approved, without the
-// directory and the release line (which says whether the release was
-// fetched), and what the screen only summarizes.
+// directory, its FILES section, and the release line (which says whether
+// the release was fetched), and what the screen only summarizes.
 func Same(a, b *fix.Plan) bool {
 	return reflect.DeepEqual(approved(a), approved(b))
 }
@@ -238,6 +277,12 @@ type approval struct {
 func approved(p *fix.Plan) approval {
 	s := p.Screen
 	s.From, s.Lines = "", nil
+	// FILES names the directory the plan was made in; the moves and the
+	// target are compared on their own.
+	s.Sections = slices.DeleteFunc(slices.Clone(s.Sections), func(sec review.Section) bool { return sec.Title == "FILES" })
+	if len(s.Sections) == 0 {
+		s.Sections = nil
+	}
 	edits := slices.Clone(p.Edits)
 	for i := range edits {
 		// The file's stat when read: a copy's differs.

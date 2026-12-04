@@ -180,11 +180,11 @@ func summary(in Input, p *Plan) string {
 		for _, j := range p.Measure {
 			n += len(j.Files)
 		}
-		return fmt.Sprintf("ReplayGain: will measure %s (%s)", plural(n, "track", "tracks"), mode)
+		return fmt.Sprintf("ReplayGain will be measured for %s (%s)", plural(n, "track", "tracks"), mode)
 	case len(p.Edits) > 0:
-		return fmt.Sprintf("ReplayGain: will write %s (%s, measured before)", plural(len(p.Edits), "file", "files"), mode)
+		return fmt.Sprintf("ReplayGain will be written to %s (%s, measured before)", plural(len(p.Edits), "file", "files"), mode)
 	default:
-		return "ReplayGain: up to date (" + mode + ")"
+		return "ReplayGain is up to date (" + mode + ")"
 	}
 }
 
@@ -197,14 +197,14 @@ func plural(n int, one, many string) string {
 
 func screen(in Input, p *Plan, want []map[string][]string) {
 	a := in.Album
-	s := review.Album{Files: len(a.Files), From: a.Dir, To: a.Dir, Notes: []string{p.Summary}}
+	s := review.Album{From: a.Dir, To: a.Dir, Notes: []string{p.Summary}}
 	if len(a.Files) > 0 {
 		v := a.Files[0].Values
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		t := review.Track{Pos: f.Values.Pos(), From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if len(p.Measure) == 0 {
 			old := gainTags(f.Tags)
 			keys := slices.Sorted(maps.Keys(old))

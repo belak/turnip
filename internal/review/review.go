@@ -1,7 +1,7 @@
 // Package review renders the change screen every writing command shows
 // before it writes: the changed fields grouped album-wide or per track,
 // every track line with its rename and durations, removed tags, extra
-// sections such as overrides, and a summary.
+// sections such as the files that move and the cover, and a summary.
 package review
 
 import (
@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // Reasons a change is made.
@@ -23,22 +22,18 @@ const (
 )
 
 // LostFlag marks a removed tag whose value nothing replaces.
-const LostFlag = "! removed with no replacement; keep it with e or --keep"
+const LostFlag = "nothing replaces it; keep it with e or --keep"
 
 // DurationGap is how far a file's duration may be from its release
 // track's before the screen highlights it.
 const DurationGap = 3 * time.Second
 
-// diffTags get a word-level diff under their values.
-var diffTags = []string{"TITLE", "ARTIST", "ALBUMARTIST", "ALBUM", "COMPOSER"}
-
 // Album is one album's changes.
 type Album struct {
 	// Header names the album: title, artist, year and country, label.
 	Header string
-	Files  int
 	// From is the album directory now, To where it goes; equal when it
-	// stays.
+	// stays. A move is described in a FILES section.
 	From, To string
 	// Lines follow the header: the release, the source of the plan.
 	Lines []string
@@ -46,7 +41,8 @@ type Album struct {
 	Errors   []string
 	Warnings []string
 	Tracks   []Track
-	// Sections are titled blocks after the tracks, such as overrides.
+	// Sections are titled blocks after the tracks, such as the files
+	// that move and the cover.
 	Sections []Section
 	// Notes are extra lines, such as ReplayGain to measure.
 	Notes []string
@@ -60,8 +56,6 @@ type Section struct {
 
 // Track is one track's changes.
 type Track struct {
-	// Pos is the track's position: "3", or "2-3" on a multi-disc album.
-	Pos      string
 	From, To string
 	Length   time.Duration
 	// Want is the release track's length, 0 when there is none.
@@ -101,11 +95,12 @@ type Options struct {
 	Color bool
 }
 
-// ANSI colors.
+// ANSI colors, and bold for section titles.
 const (
 	red    = "31"
 	green  = "32"
 	yellow = "33"
+	bold   = "1"
 )
 
 func (o Options) paint(color, s string) string {
@@ -117,17 +112,10 @@ func (o Options) paint(color, s string) string {
 
 // Render writes the change screen for one album, ending with the summary.
 func Render(b *strings.Builder, a *Album, o Options) {
-	header := a.Header
-	if a.Files > 0 {
-		right := plural(a.Files, "file", "files") + " → " + plural(len(a.Tracks), "track", "tracks")
-		header += strings.Repeat(" ", max(3, 78-width(header)-width(right))) + right
+	if a.Header != "" {
+		b.WriteString(a.Header + "\n")
 	}
-	b.WriteString(header + "\n")
-	if a.From != a.To {
-		fmt.Fprintf(b, "%s/  →  %s/\n", a.From, a.To)
-	} else {
-		fmt.Fprintf(b, "%s/\n", a.From)
-	}
+	fmt.Fprintf(b, "%s/\n", a.From)
 	for _, l := range a.Lines {
 		b.WriteString(l + "\n")
 	}
@@ -154,23 +142,23 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	}
 	removedLines = append(removedLines, removedWide...)
 	if len(albumLines) > 0 {
-		b.WriteString("ALBUM (every track)\n")
+		b.WriteString(o.paint(bold, "ALBUM (every track)") + "\n")
 		section(b, "  ", albumLines, o)
 		b.WriteString("\n")
 	}
 
-	b.WriteString("TRACKS\n")
+	b.WriteString(o.paint(bold, "TRACKS") + "\n")
 	trackLines(b, a, albumWide, removedWide, o)
 	b.WriteString("\n")
 
 	if len(removedLines) > 0 {
-		b.WriteString("REMOVED (every track)\n")
+		b.WriteString(o.paint(bold, "REMOVED (every track)") + "\n")
 		section(b, "  ", removedLines, o)
 		b.WriteString("\n")
 	}
 
 	for _, sec := range a.Sections {
-		b.WriteString(sec.Title + "\n")
+		b.WriteString(o.paint(bold, sec.Title) + "\n")
 		for _, l := range sec.Lines {
 			b.WriteString("  " + l + "\n")
 		}
@@ -215,30 +203,12 @@ func trackLines(b *strings.Builder, a *Album, albumWide, removedWide []Change, o
 	for _, c := range append(slices.Clone(albumWide), removedWide...) {
 		wide[c.key()] = true
 	}
-	posW, fromW := 0, 0
 	for _, t := range a.Tracks {
-		posW = max(posW, width(t.Pos))
+		line := "  " + t.From
 		if t.From != t.To {
-			fromW = max(fromW, width(t.From))
+			line += " → " + t.To
 		}
-	}
-	for _, t := range a.Tracks {
-		line := "  " + pad(t.Pos, posW) + "  "
-		if t.From != t.To {
-			line += pad(t.From, fromW) + "  →  " + t.To
-		} else {
-			line += t.From
-		}
-		dur := duration(t.Length)
-		if t.Want > 0 {
-			dur += " / " + duration(t.Want)
-			if gap := t.Length - t.Want; gap > DurationGap || gap < -DurationGap {
-				dur = o.paint(yellow, dur+" !")
-			}
-		}
-		line += strings.Repeat(" ", max(2, 70-width(line))) + dur
-		b.WriteString(line + "\n")
-
+		b.WriteString(line + " " + lengths(t, o) + "\n")
 		var own []Change
 		for _, c := range t.Changes {
 			if wide[c.key()] || (c.Same() && !o.All) {
@@ -246,79 +216,52 @@ func trackLines(b *strings.Builder, a *Album, albumWide, removedWide []Change, o
 			}
 			own = append(own, c)
 		}
-		section(b, "     "+strings.Repeat(" ", posW-1), own, o)
+		section(b, "    ", own, o)
 	}
 }
 
-// section writes aligned change lines: tag, old value, arrow or plus, new
-// value, and reason, with a word-diff line and a code-point note under
-// the tags that get them.
-func section(b *strings.Builder, indent string, changes []Change, o Options) {
-	tagW, oldW, newW := 0, 0, 0
-	for _, c := range changes {
-		tagW = max(tagW, width(c.Tag))
-		oldW = max(oldW, min(width(display(c.Old, c.changed())), 40))
-		if !c.Removed() {
-			newW = max(newW, min(width(display(c.New, true)), 40))
+// lengths is a track's duration, and its release track's when known, in
+// parentheses; a gap over DurationGap is flagged.
+func lengths(t Track, o Options) string {
+	s := duration(t.Length)
+	if t.Want > 0 {
+		s += "; MusicBrainz " + duration(t.Want)
+		if gap := t.Length - t.Want; gap > DurationGap || gap < -DurationGap {
+			return o.paint(yellow, "("+s+" !)")
 		}
 	}
+	return "(" + s + ")"
+}
+
+// section writes one line per change: the tag, its values, and why, with
+// a note on any change too small to see.
+func section(b *strings.Builder, indent string, changes []Change, o Options) {
 	for _, c := range changes {
-		old, new := display(c.Old, c.changed()), display(c.New, c.changed())
-		prefix := indent + pad(c.Tag, tagW) + "  "
-		reason := c.Reason
+		why := c.Reason
 		if c.Flag != "" {
-			reason = c.Flag
+			why = c.Flag
 		}
-
-		if c.Removed() {
-			fmt.Fprintf(b, "%s%s  %s\n", prefix, o.paint(red, old)+strings.Repeat(" ", max(0, oldW-width(old))), reason)
-			continue
-		}
-		if c.Same() {
-			fmt.Fprintf(b, "%s%s  =  %s  %s\n", prefix, pad(old, oldW), pad(old, newW), reason)
-			continue
-		}
-
-		oldWords, newWords := words(old), words(new)
-		oldMarks, newMarks, pairs := wordDiff(oldWords, newWords)
-		arrow := "→"
-		if old == "" {
-			arrow = "+"
-		}
-		oldCol := width(prefix)
-		newCol := oldCol + max(width(old), oldW) + 5
-		fmt.Fprintf(b, "%s%s  %s  %s  %s\n", prefix,
-			colorWords(old, oldWords, oldMarks, o)+strings.Repeat(" ", max(0, oldW-width(old))),
-			arrow,
-			colorWords(new, newWords, newMarks, o)+strings.Repeat(" ", max(0, newW-width(new))),
-			reason)
-
-		if slices.Contains(diffTags, c.Tag) && old != "" && hasMarks(oldMarks, newMarks) {
-			var m strings.Builder
-			markLine(&m, oldCol, oldWords, oldMarks)
-			cur := utf8.RuneCountInString(m.String())
-			var n strings.Builder
-			markLine(&n, newCol-cur, newWords, newMarks)
-			m.WriteString(n.String())
-			b.WriteString(strings.TrimRight(m.String(), " ") + "\n")
-		}
-		for _, p := range pairs {
-			at, note := codePointNote(oldWords[p.old].text, newWords[p.new].text)
-			if at >= 0 {
-				col := oldCol + oldWords[p.old].start + at
-				fmt.Fprintf(b, "%s^ %s\n", strings.Repeat(" ", col), note)
+		old, new := display(c.Old, c.changed()), display(c.New, c.changed())
+		var v string
+		switch {
+		case c.Removed():
+			v = o.paint(red, old)
+		case c.Same():
+			v = "= " + old
+		case old == "":
+			v = "+ " + o.paint(green, new)
+		default:
+			ow, nw := words(old), words(new)
+			om, nm, pairs := wordDiff(ow, nw)
+			v = colorWords(old, ow, om, o) + " → " + colorWords(new, nw, nm, o)
+			for _, p := range pairs {
+				if note := codePointNote(ow[p.old].text, nw[p.new].text); note != "" {
+					why += "; " + note
+				}
 			}
 		}
+		fmt.Fprintf(b, "%s%s: %s (%s)\n", indent, c.Tag, v, why)
 	}
-}
-
-func hasMarks(a, b []rune) bool {
-	for _, m := range append(slices.Clone(a), b...) {
-		if m != same {
-			return true
-		}
-	}
-	return false
 }
 
 // colorWords paints the marked words of s.
@@ -431,10 +374,4 @@ func display(vals []string, changed bool) string {
 func duration(d time.Duration) string {
 	s := int((d + time.Second/2) / time.Second)
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
-}
-
-func width(s string) int { return utf8.RuneCountInString(s) }
-
-func pad(s string, w int) string {
-	return s + strings.Repeat(" ", max(0, w-width(s)))
 }

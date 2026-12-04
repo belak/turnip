@@ -249,19 +249,6 @@ func formatInt(n int) string {
 	return strconv.Itoa(n)
 }
 
-// Pos is a track's position for the change screen: "3", "2-3" on an
-// album with more than one disc, or "-" without a number.
-func (v Values) Pos() string {
-	switch {
-	case !v.Has("number"):
-		return "-"
-	case v.Int("discs") > 1:
-		return strconv.Itoa(v.Int("disc")) + "-" + strconv.Itoa(v.Int("number"))
-	default:
-		return strconv.Itoa(v.Int("number"))
-	}
-}
-
 // Order returns track indexes in change-screen order: by disc, then
 // number, then name. names aligns with values.
 func Order(values []Values, names []string) []int {

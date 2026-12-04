@@ -1,37 +1,35 @@
 === TestScreens/first_tag_from_the_tags'_release_ID
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from tags, refreshed from MusicBrainz
+release 00000000-0000-4000-8000-000000000001 (from tags, refreshed from MusicBrainz)
 
 ALBUM (every track)
-  ALBUM                       Kind Of Blue  →  Kind of Blue                          MB
-                                   ~~               ~~
-  ALBUMARTISTSORT                           +  Miles Davis                           MB
-  DATE                                      +  1997                                  MB
-  ORIGINALDATE                              +  1959-08-17                            MB
-  DISCTOTAL                                 +  1                                     MB
-  MUSICBRAINZ_ALBUMARTISTID                 +  artist-Miles Davis                    MB
-  MUSICBRAINZ_RELEASEGROUPID                +  10000000-0000-4000-8000-000000000001  MB
-  ARTIST                                    +  Miles Davis                           MB
-  DISCNUMBER                                +  1                                     MB
-  TRACKTOTAL                                +  3                                     MB
-  MUSICBRAINZ_ARTISTID                      +  artist-Miles Davis                    MB
+  ALBUM: Kind Of Blue → Kind of Blue (MB)
+  ALBUMARTISTSORT: + Miles Davis (MB)
+  DATE: + 1997 (MB)
+  ORIGINALDATE: + 1959-08-17 (MB)
+  DISCTOTAL: + 1 (MB)
+  MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
+  MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+  ARTIST: + Miles Davis (MB)
+  DISCNUMBER: + 1 (MB)
+  TRACKTOTAL: + 3 (MB)
+  MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-     MUSICBRAINZ_TRACKID    +  rec-1  MB
-  2  02 freddie.flac                                                  0:00 / 0:00
-     MUSICBRAINZ_TRACKID    +  rec-2  MB
-  3  03 blue.flac                                                     0:00 / 0:00
-     TITLE                Blue In Green  →  Blue in Green  MB
-                               ~~                ~~
-     MUSICBRAINZ_TRACKID                 +  rec-3          MB
+  01 so what.flac (0:00; MusicBrainz 0:00)
+    MUSICBRAINZ_TRACKID: + rec-1 (MB)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+    MUSICBRAINZ_TRACKID: + rec-2 (MB)
+  03 blue.flac (0:00; MusicBrainz 0:00)
+    TITLE: Blue In Green → Blue in Green (MB)
+    MUSICBRAINZ_TRACKID: + rec-3 (MB)
 
 REMOVED (every track)
-  GENRE    Jazz     ! removed with no replacement; keep it with e or --keep
-  COMMENT  EAC rip  removed
+  GENRE: Jazz (nothing replaces it; keep it with e or --keep)
+  COMMENT: EAC rip (removed)
 
-turnip.toml: will be created
+turnip.toml will be created
 
 3 tracks · 11 album fields · 1 title rewritten · 3 artists rewritten · 2 tags removed
 --- turnip.toml
@@ -48,38 +46,36 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
 
 === TestScreens/--keep_seeds_genre
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from tags
+release 00000000-0000-4000-8000-000000000001 (from tags)
 
 ALBUM (every track)
-  ALBUM                       Kind Of Blue  →  Kind of Blue                          MB
-                                   ~~               ~~
-  ALBUMARTISTSORT                           +  Miles Davis                           MB
-  DATE                                      +  1997                                  MB
-  ORIGINALDATE                              +  1959-08-17                            MB
-  DISCTOTAL                                 +  1                                     MB
-  MUSICBRAINZ_ALBUMARTISTID                 +  artist-Miles Davis                    MB
-  MUSICBRAINZ_RELEASEGROUPID                +  10000000-0000-4000-8000-000000000001  MB
-  ARTIST                                    +  Miles Davis                           MB
-  DISCNUMBER                                +  1                                     MB
-  TRACKTOTAL                                +  3                                     MB
-  MUSICBRAINZ_ARTISTID                      +  artist-Miles Davis                    MB
+  ALBUM: Kind Of Blue → Kind of Blue (MB)
+  ALBUMARTISTSORT: + Miles Davis (MB)
+  DATE: + 1997 (MB)
+  ORIGINALDATE: + 1959-08-17 (MB)
+  DISCTOTAL: + 1 (MB)
+  MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
+  MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+  ARTIST: + Miles Davis (MB)
+  DISCNUMBER: + 1 (MB)
+  TRACKTOTAL: + 3 (MB)
+  MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-     MUSICBRAINZ_TRACKID    +  rec-1  MB
-  2  02 freddie.flac                                                  0:00 / 0:00
-     MUSICBRAINZ_TRACKID    +  rec-2  MB
-  3  03 blue.flac                                                     0:00 / 0:00
-     TITLE                Blue In Green  →  Blue in Green  MB
-                               ~~                ~~
-     MUSICBRAINZ_TRACKID                 +  rec-3          MB
+  01 so what.flac (0:00; MusicBrainz 0:00)
+    MUSICBRAINZ_TRACKID: + rec-1 (MB)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+    MUSICBRAINZ_TRACKID: + rec-2 (MB)
+  03 blue.flac (0:00; MusicBrainz 0:00)
+    TITLE: Blue In Green → Blue in Green (MB)
+    MUSICBRAINZ_TRACKID: + rec-3 (MB)
 
 REMOVED (every track)
-  COMMENT  EAC rip  removed
+  COMMENT: EAC rip (removed)
 
-turnip.toml: will be created
+turnip.toml will be created
 
 3 tracks · 11 album fields · 1 title rewritten · 3 artists rewritten · 1 tag removed
 --- turnip.toml
@@ -97,87 +93,82 @@ genre = "Jazz"
 [track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
 
 === TestScreens/a_sparse_hand-written_turnip.toml
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from turnip.toml
+release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-  2  02 freddie.flac                                                  0:00 / 0:00
-  3  03 blue.flac                                                     0:00 / 0:00
-     COMPOSER    +  Bill Evans  override
+  01 so what.flac (0:00; MusicBrainz 0:00)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+  03 blue.flac (0:00; MusicBrainz 0:00)
+    COMPOSER: + Bill Evans (override)
 
 3 tracks
 
 === TestScreens/an_override_equal_to_MusicBrainz_warns
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from turnip.toml
+release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
 
 warning: title on 01 so what.flac = "So What" equals MusicBrainz; delete the line
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-  2  02 freddie.flac                                                  0:00 / 0:00
-  3  03 blue.flac                                                     0:00 / 0:00
+  01 so what.flac (0:00; MusicBrainz 0:00)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+  03 blue.flac (0:00; MusicBrainz 0:00)
 
 3 tracks
 
 === TestScreens/--refresh_with_a_changed_title
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from turnip.toml, refreshed from MusicBrainz
+release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-  2  02 freddie.flac                                                  0:00 / 0:00
-     TITLE  Freddie Freeloader  →  Freddie Freeloader (take 2)  MB
-                                                      +++++ ++
-  3  03 blue.flac                                                     0:00 / 0:00
+  01 so what.flac (0:00; MusicBrainz 0:00)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+    TITLE: Freddie Freeloader → Freddie Freeloader (take 2) (MB)
+  03 blue.flac (0:00; MusicBrainz 0:00)
 
 3 tracks · 1 title rewritten
 
 === TestScreens/a_refresh_leaves_turnip.toml_alone
-Kind of Blue · Miles Davis · 1997 US · CK 1                 3 files → 3 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from turnip.toml, refreshed from MusicBrainz
+release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-     TITLE  So What  →  So What?  MB
-               ~~~~        ~~~~~
-  2  02 freddie.flac                                                  0:00 / 0:00
-  3  03 blue.flac                                                     0:00 / 0:00
+  01 so what.flac (0:00; MusicBrainz 0:00)
+    TITLE: So What → So What? (MB)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+  03 blue.flac (0:00; MusicBrainz 0:00)
 
 3 tracks · 1 title rewritten
 
 === TestScreens/an_edited_mb_release_is_a_rematch
-Kind of Blue (Legacy Edition) · Miles Davis · 1997 US · CK 2   3 files → 3 tracks
+Kind of Blue (Legacy Edition) · Miles Davis · 1997 US · CK 2
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000002  from turnip.toml
-was      00000000-0000-4000-8000-000000000001
+release 00000000-0000-4000-8000-000000000002 (from turnip.toml; was 00000000-0000-4000-8000-000000000001)
 
 warning: title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line
 
 ALBUM (every track)
-  ALBUM                       Kind of Blue                          →  Kind of Blue (Legacy Edition)         MB
-                                                                                    +++++++ ++++++++
-  GENRE                                                             +  Jazz                                  override
-  MUSICBRAINZ_ALBUMID         00000000-0000-4000-8000-000000000001  →  00000000-0000-4000-8000-000000000002  MB
-  MUSICBRAINZ_RELEASEGROUPID  10000000-0000-4000-8000-000000000001  →  10000000-0000-4000-8000-000000000002  MB
+  ALBUM: Kind of Blue → Kind of Blue (Legacy Edition) (MB)
+  GENRE: + Jazz (override)
+  MUSICBRAINZ_ALBUMID: 00000000-0000-4000-8000-000000000001 → 00000000-0000-4000-8000-000000000002 (MB)
+  MUSICBRAINZ_RELEASEGROUPID: 10000000-0000-4000-8000-000000000001 → 10000000-0000-4000-8000-000000000002 (MB)
 
 TRACKS
-  1  01 so what.flac                                                  0:00 / 0:00
-     TITLE                       So What  →  So What (Live)  override
-                                                     ++++++
-     MUSICBRAINZ_RELEASETRACKID  rt-1-1   →  rt-2-1          MB
-  2  02 freddie.flac                                                  0:00 / 0:00
-     MUSICBRAINZ_RELEASETRACKID  rt-1-2  →  rt-2-2  MB
-  3  03 blue.flac                                                     0:00 / 0:00
-     COMPOSER                            +  Bill Evans  override
-     MUSICBRAINZ_RELEASETRACKID  rt-1-3  →  rt-2-3      MB
+  01 so what.flac (0:00; MusicBrainz 0:00)
+    TITLE: So What → So What (Live) (override)
+    MUSICBRAINZ_RELEASETRACKID: rt-1-1 → rt-2-1 (MB)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+    MUSICBRAINZ_RELEASETRACKID: rt-1-2 → rt-2-2 (MB)
+  03 blue.flac (0:00; MusicBrainz 0:00)
+    COMPOSER: + Bill Evans (override)
+    MUSICBRAINZ_RELEASETRACKID: rt-1-3 → rt-2-3 (MB)
 
-turnip.toml: will be written as edited
+turnip.toml will be written as edited
 
 3 tracks · 4 album fields · 1 title rewritten
 --- turnip.toml
@@ -190,13 +181,13 @@ title = "So What (Live)"
 composer = "Bill Evans"
 
 === TestScreens/a_local_album_gains_a_track
-Into the AM · OVERWERK · local                              2 files → 2 tracks
+Into the AM · OVERWERK · local
 /music/Miles Davis/Kind of Blue/
-local album  from turnip.toml
+local album (from turnip.toml)
 
 TRACKS
-  -  Daybreak.flac                                                    0:00
-  -  Into the AM.flac                                                 0:00
+  Daybreak.flac (0:00)
+  Into the AM.flac (0:00)
 
 NO TABLE
   Daybreak.flac keeps its own tags; to change them, add [track."c97f35fd17560467421c7921b5bf77fd"]
@@ -204,83 +195,79 @@ NO TABLE
 2 tracks
 
 === TestScreens/a_local_value_clears_a_tag
-X · Y · local                                                 1 file → 1 track
+X · Y · local
 /music/Miles Davis/Kind of Blue/
-local album  from turnip.toml
+local album (from turnip.toml)
 
 TRACKS
-  -  a.flac                                                           0:00
+  a.flac (0:00)
 
 REMOVED (every track)
-  GENRE  Pop  ! removed with no replacement; keep it with e or --keep
+  GENRE: Pop (nothing replaces it; keep it with e or --keep)
 
 1 track · 1 tag removed
 
 === TestScreens/files_that_do_not_fit_the_release
-Kind of Blue · Miles Davis · 1997 US · CK 1                 4 files → 4 tracks
+Kind of Blue · Miles Davis · 1997 US · CK 1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from --release
+release 00000000-0000-4000-8000-000000000001 (from --release)
 
 error: 02 freddie.flac and 03 blue.flac claim the same release track; remove the duplicate or fix its MUSICBRAINZ_RELEASETRACKID
 error: 04 bonus.flac maps to no track on the release; fix the files by hand or tag with --local
 
 ALBUM (every track)
-  DISCTOTAL    +  1  MB
+  DISCTOTAL: + 1 (MB)
 
 TRACKS
-  ?  04 bonus.flac                                                    0:00
-     TITLE        Bonus  ! removed with no replacement; keep it with e or --keep
-     TRACKNUMBER  9      ! removed with no replacement; keep it with e or --keep
-  1  01 so what.flac                                                  0:00 / 0:00
-     ALBUM                       Kind Of Blue  →  Kind of Blue                          MB
-                                      ~~               ~~
-     ALBUMARTISTSORT                           +  Miles Davis                           MB
-     GENRE                       Jazz          ! removed with no replacement; keep it with e or --keep
-     DATE                                      +  1997                                  MB
-     ORIGINALDATE                              +  1959-08-17                            MB
-     MUSICBRAINZ_ALBUMARTISTID                 +  artist-Miles Davis                    MB
-     MUSICBRAINZ_RELEASEGROUPID                +  10000000-0000-4000-8000-000000000001  MB
-     ARTIST                                    +  Miles Davis                           MB
-     DISCNUMBER                                +  1                                     MB
-     TRACKTOTAL                                +  3                                     MB
-     MUSICBRAINZ_TRACKID                       +  rec-1                                 MB
-     MUSICBRAINZ_ARTISTID                      +  artist-Miles Davis                    MB
-     COMMENT                     EAC rip       removed
-  2  02 freddie.flac                                                  0:00 / 0:00
-     ALBUM                       Kind Of Blue  →  Kind of Blue                          MB
-                                      ~~               ~~
-     ALBUMARTISTSORT                           +  Miles Davis                           MB
-     GENRE                       Jazz          ! removed with no replacement; keep it with e or --keep
-     DATE                                      +  1997                                  MB
-     ORIGINALDATE                              +  1959-08-17                            MB
-     MUSICBRAINZ_ALBUMARTISTID                 +  artist-Miles Davis                    MB
-     MUSICBRAINZ_RELEASEGROUPID                +  10000000-0000-4000-8000-000000000001  MB
-     ARTIST                                    +  Miles Davis                           MB
-     DISCNUMBER                                +  1                                     MB
-     TRACKTOTAL                                +  3                                     MB
-     MUSICBRAINZ_TRACKID                       +  rec-2                                 MB
-     MUSICBRAINZ_ARTISTID                      +  artist-Miles Davis                    MB
-     COMMENT                     EAC rip       removed
-  3  03 blue.flac                                                     0:00 / 0:00
-     ALBUM                       Kind Of Blue   →  Kind of Blue                          MB
-                                      ~~                ~~
-     ALBUMARTISTSORT                            +  Miles Davis                           MB
-     GENRE                       Jazz           ! removed with no replacement; keep it with e or --keep
-     DATE                                       +  1997                                  MB
-     ORIGINALDATE                               +  1959-08-17                            MB
-     MUSICBRAINZ_ALBUMARTISTID                  +  artist-Miles Davis                    MB
-     MUSICBRAINZ_RELEASEGROUPID                 +  10000000-0000-4000-8000-000000000001  MB
-     TITLE                       Blue In Green  →  Blue in Green                         MB
-                                      ~~                ~~
-     ARTIST                                     +  Miles Davis                           MB
-     DISCNUMBER                                 +  1                                     MB
-     TRACKTOTAL                                 +  3                                     MB
-     MUSICBRAINZ_TRACKID                        +  rec-3                                 MB
-     MUSICBRAINZ_RELEASETRACKID  rt-1-2         →  rt-1-3                                MB
-     MUSICBRAINZ_ARTISTID                       +  artist-Miles Davis                    MB
-     COMMENT                     EAC rip        removed
+  04 bonus.flac (0:00)
+    TITLE: Bonus (nothing replaces it; keep it with e or --keep)
+    TRACKNUMBER: 9 (nothing replaces it; keep it with e or --keep)
+  01 so what.flac (0:00; MusicBrainz 0:00)
+    ALBUM: Kind Of Blue → Kind of Blue (MB)
+    ALBUMARTISTSORT: + Miles Davis (MB)
+    GENRE: Jazz (nothing replaces it; keep it with e or --keep)
+    DATE: + 1997 (MB)
+    ORIGINALDATE: + 1959-08-17 (MB)
+    MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
+    MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+    ARTIST: + Miles Davis (MB)
+    DISCNUMBER: + 1 (MB)
+    TRACKTOTAL: + 3 (MB)
+    MUSICBRAINZ_TRACKID: + rec-1 (MB)
+    MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+    COMMENT: EAC rip (removed)
+  02 freddie.flac (0:00; MusicBrainz 0:00)
+    ALBUM: Kind Of Blue → Kind of Blue (MB)
+    ALBUMARTISTSORT: + Miles Davis (MB)
+    GENRE: Jazz (nothing replaces it; keep it with e or --keep)
+    DATE: + 1997 (MB)
+    ORIGINALDATE: + 1959-08-17 (MB)
+    MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
+    MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+    ARTIST: + Miles Davis (MB)
+    DISCNUMBER: + 1 (MB)
+    TRACKTOTAL: + 3 (MB)
+    MUSICBRAINZ_TRACKID: + rec-2 (MB)
+    MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+    COMMENT: EAC rip (removed)
+  03 blue.flac (0:00; MusicBrainz 0:00)
+    ALBUM: Kind Of Blue → Kind of Blue (MB)
+    ALBUMARTISTSORT: + Miles Davis (MB)
+    GENRE: Jazz (nothing replaces it; keep it with e or --keep)
+    DATE: + 1997 (MB)
+    ORIGINALDATE: + 1959-08-17 (MB)
+    MUSICBRAINZ_ALBUMARTISTID: + artist-Miles Davis (MB)
+    MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+    TITLE: Blue In Green → Blue in Green (MB)
+    ARTIST: + Miles Davis (MB)
+    DISCNUMBER: + 1 (MB)
+    TRACKTOTAL: + 3 (MB)
+    MUSICBRAINZ_TRACKID: + rec-3 (MB)
+    MUSICBRAINZ_RELEASETRACKID: rt-1-2 → rt-1-3 (MB)
+    MUSICBRAINZ_ARTISTID: + artist-Miles Davis (MB)
+    COMMENT: EAC rip (removed)
 
-turnip.toml: will be created
+turnip.toml will be created
 
 4 tracks · 1 album field · 1 title rewritten · 3 artists rewritten · 4 tags removed
 --- turnip.toml
@@ -299,43 +286,40 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
 
 === TestScreens/a_pregap_track_is_track_0
-Album · Artist · 2000 US · CAT-1                            3 files → 3 tracks
+Album · Artist · 2000 US · CAT-1
 /music/Miles Davis/Kind of Blue/
-release  00000000-0000-4000-8000-000000000001  from --release
+release 00000000-0000-4000-8000-000000000001 (from --release)
 
 ALBUM (every track)
-  ALBUM                         +  Album                                 MB
-  ALBUMARTIST                   +  Artist                                MB
-  ALBUMARTISTSORT               +  Artist                                MB
-  DATE                          +  2000                                  MB
-  ORIGINALDATE                  +  1999                                  MB
-  DISCTOTAL                     +  1                                     MB
-  MUSICBRAINZ_ALBUMID           +  00000000-0000-4000-8000-000000000001  MB
-  MUSICBRAINZ_ALBUMARTISTID     +  artist-Artist                         MB
-  MUSICBRAINZ_RELEASEGROUPID    +  10000000-0000-4000-8000-000000000001  MB
-  ARTIST                        +  Artist                                MB
-  DISCNUMBER                    +  1                                     MB
-  TRACKTOTAL                    +  2                                     MB
-  MUSICBRAINZ_ARTISTID          +  artist-Artist                         MB
+  ALBUM: + Album (MB)
+  ALBUMARTIST: + Artist (MB)
+  ALBUMARTISTSORT: + Artist (MB)
+  DATE: + 2000 (MB)
+  ORIGINALDATE: + 1999 (MB)
+  DISCTOTAL: + 1 (MB)
+  MUSICBRAINZ_ALBUMID: + 00000000-0000-4000-8000-000000000001 (MB)
+  MUSICBRAINZ_ALBUMARTISTID: + artist-Artist (MB)
+  MUSICBRAINZ_RELEASEGROUPID: + 10000000-0000-4000-8000-000000000001 (MB)
+  ARTIST: + Artist (MB)
+  DISCNUMBER: + 1 (MB)
+  TRACKTOTAL: + 2 (MB)
+  MUSICBRAINZ_ARTISTID: + artist-Artist (MB)
 
 TRACKS
-  0  00 hidden.flac                                                   0:00 / 0:00
-     TITLE                       hidden  →  Hidden  MB
-                                 ~~~~~~     ~~~~~~
-     MUSICBRAINZ_TRACKID                 +  rec-0   MB
-     MUSICBRAINZ_RELEASETRACKID          +  rt-1-0  MB
-  1  01 song1.flac                                                    0:00 / 0:00
-     TITLE                       Song 1  →  Track 1  MB
-                                 ~~~~       ~~~~~
-     MUSICBRAINZ_TRACKID                 +  rec-1    MB
-     MUSICBRAINZ_RELEASETRACKID          +  rt-1-1   MB
-  2  02 song2.flac                                                    0:00 / 0:00
-     TITLE                       Song 2  →  Track 2  MB
-                                 ~~~~       ~~~~~
-     MUSICBRAINZ_TRACKID                 +  rec-2    MB
-     MUSICBRAINZ_RELEASETRACKID          +  rt-1-2   MB
+  00 hidden.flac (0:00; MusicBrainz 0:00)
+    TITLE: hidden → Hidden (MB)
+    MUSICBRAINZ_TRACKID: + rec-0 (MB)
+    MUSICBRAINZ_RELEASETRACKID: + rt-1-0 (MB)
+  01 song1.flac (0:00; MusicBrainz 0:00)
+    TITLE: Song 1 → Track 1 (MB)
+    MUSICBRAINZ_TRACKID: + rec-1 (MB)
+    MUSICBRAINZ_RELEASETRACKID: + rt-1-1 (MB)
+  02 song2.flac (0:00; MusicBrainz 0:00)
+    TITLE: Song 2 → Track 2 (MB)
+    MUSICBRAINZ_TRACKID: + rec-2 (MB)
+    MUSICBRAINZ_RELEASETRACKID: + rt-1-2 (MB)
 
-turnip.toml: will be created
+turnip.toml will be created
 
 3 tracks · 13 album fields · 3 titles rewritten · 3 artists rewritten
 --- turnip.toml

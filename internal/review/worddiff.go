@@ -107,26 +107,11 @@ func wordDiff(old, new []word) (oldMarks, newMarks []rune, pairs []pair) {
 	return oldMarks, newMarks, pairs
 }
 
-// markLine draws the marks under a value's words, offset by col.
-func markLine(b *strings.Builder, col int, ws []word, marks []rune) {
-	pos := 0
-	for i, w := range ws {
-		if marks[i] == same {
-			continue
-		}
-		at := col + w.start
-		b.WriteString(strings.Repeat(" ", max(0, at-pos)))
-		n := utf8.RuneCountInString(w.text)
-		b.WriteString(strings.Repeat(string(marks[i]), n))
-		pos = at + n
-	}
-}
-
 // codePointNote names the first differing character of a changed word
 // when the difference is hard to see: a non-ASCII, space-like, or
-// invisible character on either side. It returns the rune offset of the
-// difference in the old word, or -1 when no note is needed.
-func codePointNote(old, new string) (int, string) {
+// invisible character on either side. It returns "" when no note is
+// needed.
+func codePointNote(old, new string) string {
 	or, nr := []rune(old), []rune(new)
 	i := 0
 	for i < len(or) && i < len(nr) && or[i] == nr[i] {
@@ -142,15 +127,15 @@ func codePointNote(old, new string) (int, string) {
 	// A long difference is visible as it is; the note is for the small,
 	// easily missed ones.
 	if (!subtle(od) && !subtle(nd)) || len(od) > 3 || len(nd) > 3 {
-		return -1, ""
+		return ""
 	}
 	switch {
 	case len(od) == 0:
-		return i, describe(nd) + " added"
+		return describe(nd) + " added"
 	case len(nd) == 0:
-		return i, describe(od) + " removed"
+		return describe(od) + " removed"
 	default:
-		return i, describe(od) + " becomes " + describe(nd)
+		return describe(od) + " becomes " + describe(nd)
 	}
 }
 

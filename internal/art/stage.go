@@ -63,8 +63,9 @@ type Plan struct {
 	Cover  *Image
 	Remove string
 	Edits  []retag.Edit
-	// Summary is the plan in one line, for fix's screen.
-	Summary  string
+	// Lines describe the plan: the cover file, then the embedding. They
+	// are the ART section of the screen, and of fix's.
+	Lines    []string
 	Errors   []string
 	Warnings []string
 	Screen   review.Album
@@ -104,8 +105,7 @@ func Make(in Input) *Plan {
 		covers = append(covers, candidate{c, info})
 	}
 	if len(p.Errors) > 0 {
-		p.Summary = "art: " + p.Errors[0]
-		screen(in, p, "", nil)
+		screen(in, p, nil)
 		return p
 	}
 
@@ -122,7 +122,7 @@ func Make(in Input) *Plan {
 	switch {
 	case len(covers) == 1 && !in.Refresh:
 		chosen = &covers[0]
-		line = fmt.Sprintf("keep %s, %s", chosen.img.Name, dims(chosen.info))
+		line = fmt.Sprintf("keep %s (%s)", chosen.img.Name, dims(chosen.info))
 	default:
 		cands := slices.Clone(covers)
 		for _, img := range in.Named {
@@ -144,8 +144,8 @@ func Make(in Input) *Plan {
 			}
 		}
 		if len(cands) == 0 {
-			p.Summary = "art: no cover found"
-			screen(in, p, "no cover file, and no image to make one from", nil)
+			p.Lines = []string{"no cover file, and no image to make one from"}
+			screen(in, p, nil)
 			return p
 		}
 		best := slices.MaxFunc(cands, func(x, y candidate) int {
@@ -153,14 +153,15 @@ func Make(in Input) *Plan {
 		})
 		chosen = &best
 		if len(covers) == 1 && bytes.Equal(best.img.Data, covers[0].img.Data) {
-			line = fmt.Sprintf("keep %s, %s (still the largest)", best.img.Name, dims(best.info))
+			line = fmt.Sprintf("keep %s (%s), still the largest", best.img.Name, dims(best.info))
 			break
 		}
 		name := CoverStem + Ext(best.info.Format)
 		p.Cover = &Image{Name: name, From: best.img.From, Data: best.img.Data}
-		line = fmt.Sprintf("%s from %s, %s, will be written", name, best.img.From, dims(best.info))
+		line = fmt.Sprintf("write %s from %s (%s)", name, best.img.From, dims(best.info))
 		if len(covers) == 1 {
-			line = fmt.Sprintf("%s %s → %s from %s, %s", covers[0].img.Name, dims(covers[0].info), name, best.img.From, dims(best.info))
+			line = fmt.Sprintf("replace %s (%s) with %s from %s (%s)",
+				covers[0].img.Name, dims(covers[0].info), name, best.img.From, dims(best.info))
 			if covers[0].img.Name != name {
 				p.Remove = covers[0].img.Name
 			}
@@ -171,7 +172,8 @@ func Make(in Input) *Plan {
 	if err != nil {
 		fail("cover: %v", err)
 		p.Cover, p.Remove = nil, ""
-		screen(in, p, line, nil)
+		p.Lines = []string{line}
+		screen(in, p, nil)
 		return p
 	}
 	front := &tags.Picture{MIME: MIME(JPEG), Data: embed}
@@ -180,15 +182,16 @@ func Make(in Input) *Plan {
 			p.Edits = append(p.Edits, retag.For(f, tags.Change{Pictures: true, Front: front}))
 		}
 	}
-	switch {
-	case len(p.Edits) > 0:
-		p.Summary = fmt.Sprintf("art: %s; embedded in %s", line, plural(len(p.Edits), "file", "files"))
-	case p.Cover != nil:
-		p.Summary = "art: " + line
-	default:
-		p.Summary = "art: up to date (" + line + ")"
+	embedded := "already embedded in every file"
+	if len(p.Edits) > 0 {
+		how := "as is"
+		if info, err := Inspect(embed); err == nil && !bytes.Equal(embed, chosen.img.Data) {
+			how = "as a " + dims(info)
+		}
+		embedded = fmt.Sprintf("embed in %s %s", plural(len(p.Edits), "file", "files"), how)
 	}
-	screen(in, p, line, embed)
+	p.Lines = []string{line, embedded}
+	screen(in, p, embed)
 	return p
 }
 
@@ -212,11 +215,11 @@ func planTrack(in Input, p *Plan, fail func(string, ...any)) {
 			p.Edits = append(p.Edits, retag.For(f, change))
 		}
 	}
-	p.Summary = "art: up to date (each file's own front cover)"
+	p.Lines = []string{"each file keeps its own front cover (art = \"track\")", "every file is up to date"}
 	if len(p.Edits) > 0 {
-		p.Summary = fmt.Sprintf("art: each file keeps its own front cover; %s normalized", plural(len(p.Edits), "file", "files"))
+		p.Lines[1] = plural(len(p.Edits), "file", "files") + " normalized"
 	}
-	screen(in, p, "each file keeps its own front cover (art = \"track\")", nil)
+	screen(in, p, nil)
 	for i := range p.Screen.Tracks {
 		t := &p.Screen.Tracks[i]
 		for _, f := range in.Album.Files {
@@ -274,22 +277,19 @@ func pictureChange(f inspect.File, want []byte) []review.Change {
 	return []review.Change{c}
 }
 
-func screen(in Input, p *Plan, line string, embed []byte) {
+func screen(in Input, p *Plan, embed []byte) {
 	a := in.Album
-	s := review.Album{Files: len(a.Files), From: a.Dir, To: a.Dir, Errors: p.Errors, Warnings: p.Warnings}
+	s := review.Album{From: a.Dir, To: a.Dir, Errors: p.Errors, Warnings: p.Warnings}
 	if len(a.Files) > 0 {
 		v := a.Files[0].Values
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " · ")
 	}
-	if line != "" {
-		s.Lines = append(s.Lines, "cover  "+line)
-	}
-	if p.Remove != "" {
-		s.Notes = append(s.Notes, p.Remove+" will be removed")
+	if len(p.Lines) > 0 {
+		s.Sections = append(s.Sections, review.Section{Title: "ART", Lines: p.Lines})
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		t := review.Track{Pos: f.Values.Pos(), From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
 		if embed != nil {
 			t.Changes = pictureChange(f, embed)
 		}

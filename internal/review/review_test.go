@@ -14,12 +14,9 @@ func vals(s ...string) []string { return s }
 
 func TestWordDiff(t *testing.T) {
 	tests := []struct {
-		old, new       string
-		oldM, newM     string
-		pairs          int
-		noteAt         int
-		note           string
-		noteOld, noteN string
+		old, new   string
+		oldM, newM string
+		pairs      int
 	}{
 		{old: "Blue In Green", new: "Blue in Green", oldM: " ~ ", newM: " ~ ", pairs: 1},
 		{old: "So What", new: "So What (Live)", oldM: "  ", newM: "  +", pairs: 0},
@@ -36,25 +33,15 @@ func TestWordDiff(t *testing.T) {
 }
 
 func TestCodePointNote(t *testing.T) {
-	at, note := codePointNote("Sketches\u2019", "Sketches'")
-	assert.Equal(t, 8, at)
-	assert.Equal(t, "\u2019 U+2019 becomes ' U+0027", note)
-
-	at, note = codePointNote("Cafe\u0301", "Caf\u00e9")
-	assert.Equal(t, 3, at)
-	assert.Equal(t, "e U+0065 U+0301 becomes \u00e9 U+00E9", note)
-
-	at, note = codePointNote("a\u200bb", "ab")
-	assert.Equal(t, 1, at)
-	assert.Equal(t, "U+200B removed", note)
-
-	at, _ = codePointNote("In", "in")
-	assert.Equal(t, -1, at, "a visible change needs no note")
+	assert.Equal(t, "\u2019 U+2019 becomes ' U+0027", codePointNote("Sketches\u2019", "Sketches'"))
+	assert.Equal(t, "e U+0065 U+0301 becomes \u00e9 U+00E9", codePointNote("Cafe\u0301", "Caf\u00e9"))
+	assert.Equal(t, "U+200B removed", codePointNote("a\u200bb", "ab"))
+	assert.Equal(t, "", codePointNote("In", "in"), "a visible change needs no note")
 }
 
 func mockup() *Album {
-	tr := func(pos, from, to string, length, want time.Duration, changes ...Change) Track {
-		return Track{Pos: pos, From: from, To: to, Length: length, Want: want, Changes: changes}
+	tr := func(from, to string, length, want time.Duration, changes ...Change) Track {
+		return Track{From: from, To: to, Length: length, Want: want, Changes: changes}
 	}
 	every := []Change{
 		{Tag: "ALBUMARTIST", Old: vals("Miles Davis Sextet"), New: vals("Miles Davis"), Reason: ReasonMB},
@@ -69,17 +56,16 @@ func mockup() *Album {
 	}
 	return &Album{
 		Header: "Kind of Blue · Miles Davis · 1997 US · Columbia CK 64935",
-		Files:  5,
 		From:   "rips/kind-of-blue",
 		To:     "Miles Davis/Kind of Blue (1997)",
 		Tracks: []Track{
-			tr("1", "01 So What.flac", "01. So What.flac", m(9, 22), m(9, 25), with()...),
-			tr("2", "02. Freddie Freeloader.flac", "02. Freddie Freeloader.flac", m(9, 46), m(9, 46), with()...),
-			tr("3", "03 Blue in Green.flac", "03. Blue in Green.flac", m(5, 37), m(5, 37),
+			tr("01 So What.flac", "01. So What.flac", m(9, 22), m(9, 25), with()...),
+			tr("02. Freddie Freeloader.flac", "02. Freddie Freeloader.flac", m(9, 46), m(9, 46), with()...),
+			tr("03 Blue in Green.flac", "03. Blue in Green.flac", m(5, 37), m(5, 37),
 				with(Change{Tag: "TITLE", Old: vals("Blue In Green"), New: vals("Blue in Green"), Reason: ReasonMB})...),
-			tr("4", "04 All Blues.flac", "04. All Blues.flac", m(11, 33), m(11, 22),
+			tr("04 All Blues.flac", "04. All Blues.flac", m(11, 33), m(11, 22),
 				with(Change{Tag: "ARTIST", Old: vals("Miles Davis Sextet"), New: vals("Miles Davis"), Reason: ReasonOverride})...),
-			tr("5", "05 Flamenco Sketches.flac", "05. Flamenco Sketches.flac", m(9, 26), m(9, 26),
+			tr("05 Flamenco Sketches.flac", "05. Flamenco Sketches.flac", m(9, 26), m(9, 26),
 				with(Change{Tag: "TITLE", Old: vals("Flamenco Sketches\u2019"), New: vals("Flamenco Sketches'"), Reason: ReasonMB})...),
 		},
 		Notes: []string{"ReplayGain: measured for 5 tracks before writing"},
@@ -96,18 +82,18 @@ func TestRenderGolden(t *testing.T) {
 		{"changes", mockup(), Options{}},
 		{"show all", mockup(), Options{All: true}},
 		{"errors, warnings, and sections", &Album{
-			Header: "Gone · Someone · 2001", Files: 2, From: "Someone/Gone (2001)", To: "Someone/Gone (2001)",
+			Header: "Gone · Someone · 2001", From: "Someone/Gone (2001)", To: "Someone/Gone (2001)",
 			Lines:    []string{"release  00000000-0000-4000-8000-000000000001 (refreshed from MusicBrainz)"},
 			Errors:   []string{"02.flac maps to no track on the release"},
 			Warnings: []string{"[album] genre is set on every track, so it applies to none"},
-			Tracks:   []Track{{Pos: "1", From: "01.flac", To: "01.flac"}, {Pos: "?", From: "02.flac", To: "02.flac"}},
+			Tracks:   []Track{{From: "01.flac", To: "01.flac"}, {From: "02.flac", To: "02.flac"}},
 			Sections: []Section{{Title: "OVERRIDES", Lines: []string{"kept     composer = \"Bill Evans\" on 1"}}},
 		}, Options{}},
-		{"multi-disc, no rename", &Album{Header: "Two · Band · 2014", Files: 3, From: "Band/Two (2014)", To: "Band/Two (2014)",
+		{"multi-disc, no rename", &Album{Header: "Two · Band · 2014", From: "Band/Two (2014)", To: "Band/Two (2014)",
 			Tracks: []Track{
-				{Pos: "1-1", From: "1.01. A.flac", To: "1.01. A.flac", Length: 61 * time.Second},
-				{Pos: "1-2", From: "1.02. B.flac", To: "1.02. B.flac", Length: 62 * time.Second},
-				{Pos: "2-1", From: "2.01. C.flac", To: "2.01. C.flac", Length: 63 * time.Second,
+				{From: "1.01. A.flac", To: "1.01. A.flac", Length: 61 * time.Second},
+				{From: "1.02. B.flac", To: "1.02. B.flac", Length: 62 * time.Second},
+				{From: "2.01. C.flac", To: "2.01. C.flac", Length: 63 * time.Second,
 					Changes: []Change{{Tag: "COMPOSER", Old: vals("Jo"), New: vals("Jo Smith"), Reason: ReasonMB}}},
 			}}, Options{}},
 	}
@@ -126,8 +112,7 @@ func TestColor(t *testing.T) {
 	out := b.String()
 	assert.Contains(t, out, "Blue \x1b[33mIn\x1b[0m Green")
 	assert.Contains(t, out, "\x1b[31mJazz\x1b[0m")
-	// Markers stay with color on.
-	assert.Contains(t, out, "~~")
+	assert.Contains(t, out, "\x1b[1mTRACKS\x1b[0m", "section titles are bold")
 	for _, code := range []string{"38;5", "38;2"} {
 		assert.NotContains(t, out, code)
 	}
@@ -137,7 +122,7 @@ func TestColor(t *testing.T) {
 // line, is in view: changed values are shown whole, unchanged ones cut.
 func TestChangedValuesInFull(t *testing.T) {
 	long := strings.Repeat("word ", 15)
-	a := &Album{From: "a", To: "a", Tracks: []Track{{Pos: "1", From: "01.flac", To: "01.flac", Changes: []Change{
+	a := &Album{From: "a", To: "a", Tracks: []Track{{From: "01.flac", To: "01.flac", Changes: []Change{
 		{Tag: "TITLE", Old: vals(long + "old end"), New: vals(long + "new end"), Reason: ReasonMB},
 		{Tag: "LYRICS", Old: vals("one\ntwo"), New: vals("one\nthree"), Reason: ReasonOverride},
 		{Tag: "COMMENT", Old: vals(long + "same"), New: vals(long + "same"), Reason: ReasonMB},

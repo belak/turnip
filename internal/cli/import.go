@@ -83,7 +83,10 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	staged, applied := false, false
 	// The closures read fp, which becomes the copy's planner once staged.
 	loop := &reviewLoop{
-		plan:     func() (*review.Album, bool) { return &fp.plan.Screen, true },
+		plan: func() (*review.Album, bool) {
+			screen := importer.Screen(fp.plan.Screen, src, fp.s.album, copied, left, o.move)
+			return &screen, true
+		},
 		proposed: func() []byte { return fp.tp.plan.Proposed },
 		replan:   func(ctx context.Context, text []byte) error { return fp.replan(ctx, text) },
 	}

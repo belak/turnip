@@ -1,50 +1,50 @@
 === TestMake/nothing_cached_measures_the_album
-B · A                                                       2 files → 2 tracks
+B · A
 /music/A/B/
 
 TRACKS
-  1  01.flac                                                          0:02
-  2  02.flac                                                          0:02
+  01.flac (0:02)
+  02.flac (0:02)
 
-ReplayGain: will measure 2 tracks (album gain)
+ReplayGain will be measured for 2 tracks (album gain)
 
 2 tracks
 
 === TestMake/cached,_album_mode
-B · A                                                       2 files → 2 tracks
+B · A
 /music/A/B/
 
 ALBUM (every track)
-  REPLAYGAIN_ALBUM_GAIN    +  -5.02 dB  gain
-  REPLAYGAIN_ALBUM_PEAK    +  0.244110  gain
-  REPLAYGAIN_TRACK_PEAK    +  0.244110  gain
+  REPLAYGAIN_ALBUM_GAIN: + -5.02 dB (gain)
+  REPLAYGAIN_ALBUM_PEAK: + 0.244110 (gain)
+  REPLAYGAIN_TRACK_PEAK: + 0.244110 (gain)
 
 TRACKS
-  1  01.flac                                                          0:02
-     REPLAYGAIN_TRACK_GAIN    +  -5.01 dB  gain
-  2  02.flac                                                          0:02
-     REPLAYGAIN_REFERENCE_LOUDNESS  89 dB     removed
-     REPLAYGAIN_TRACK_GAIN          -1.00 dB  →  -5.04 dB  gain
+  01.flac (0:02)
+    REPLAYGAIN_TRACK_GAIN: + -5.01 dB (gain)
+  02.flac (0:02)
+    REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
+    REPLAYGAIN_TRACK_GAIN: -1.00 dB → -5.04 dB (gain)
 
-ReplayGain: will write 2 files (album gain, measured before)
+ReplayGain will be written to 2 files (album gain, measured before)
 
 2 tracks · 3 album fields · 1 tag removed
 
 === TestMake/cached,_track_mode
-B · A                                                       2 files → 2 tracks
+B · A
 /music/A/B/
 
 ALBUM (every track)
-  REPLAYGAIN_TRACK_PEAK    +  0.244110  gain
+  REPLAYGAIN_TRACK_PEAK: + 0.244110 (gain)
 
 TRACKS
-  1  01.flac                                                          0:02
-     REPLAYGAIN_TRACK_GAIN    +  -5.01 dB  gain
-  2  02.flac                                                          0:02
-     REPLAYGAIN_REFERENCE_LOUDNESS  89 dB     removed
-     REPLAYGAIN_TRACK_GAIN          -1.00 dB  →  -5.04 dB  gain
+  01.flac (0:02)
+    REPLAYGAIN_TRACK_GAIN: + -5.01 dB (gain)
+  02.flac (0:02)
+    REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
+    REPLAYGAIN_TRACK_GAIN: -1.00 dB → -5.04 dB (gain)
 
-ReplayGain: will write 2 files (track gain, measured before)
+ReplayGain will be written to 2 files (track gain, measured before)
 
 2 tracks · 1 album field · 1 tag removed
 

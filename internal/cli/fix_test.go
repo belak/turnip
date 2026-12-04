@@ -25,13 +25,15 @@ func TestFix(t *testing.T) {
 	code, out, stderr := e.cmd(t, "fix", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
 	for _, want := range []string{
-		dir + "/  →  " + target + "/",
+		"move " + dir + "/ → " + target + "/",
+		"with: rip.log",
 		"01 song1.flac → 01. So What.flac",
-		"TITLE Song 1 → So What MB",
-		"COMMENT rip removed",
-		"turnip.toml: will be created",
-		"art: cover.jpg from the Cover Art Archive, 1200×1200 JPEG, will be written; embedded in 2 files",
-		"ReplayGain: will measure 2 tracks (album gain)",
+		"TITLE: Song 1 → So What (MB)",
+		"COMMENT: rip (removed)",
+		"turnip.toml will be created",
+		"write cover.jpg from the Cover Art Archive (1200×1200 JPEG)",
+		"embed in 2 files as a 1024×1024 JPEG",
+		"ReplayGain will be measured for 2 tracks (album gain)",
 	} {
 		assert.Contains(t, squash(out), squash(want))
 	}
@@ -70,7 +72,7 @@ func TestFixEditGainMode(t *testing.T) {
 	editor(t, replace(`mb_release = ""`, "mb_release = \"\"\ngain = \"track\""))
 	code, out, stderr := e.answer(t, "e\na\n", "fix", "--local", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "ReplayGain: will measure 2 tracks (track gain)")
+	assert.Contains(t, out, "ReplayGain will be measured for 2 tracks (track gain)")
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
 	got := readTags(t, filepath.Join(target, "01. Song 1.flac"))
 	assert.NotZero(t, got["REPLAYGAIN_TRACK_GAIN"])

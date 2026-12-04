@@ -1,60 +1,62 @@
 === TestMake/embed_the_cover_file
-                                                            2 files → 2 tracks
 /a/
-cover  keep cover.jpg, 1200×1200 JPEG
 
 TRACKS
-  -  01.flac                                                          0:00
-     PICTURES  front 500×500; back 300×300  →  front 1024×1024  art
-  -  02.flac                                                          0:00
-     PICTURES    +  front 1024×1024  art
+  01.flac (0:00)
+    PICTURES: front 500×500; back 300×300 → front 1024×1024 (art)
+  02.flac (0:00)
+    PICTURES: + front 1024×1024 (art)
+
+ART
+  keep cover.jpg (1200×1200 JPEG)
+  embed in 2 files as a 1024×1024 JPEG
 
 2 tracks
---- art: keep cover.jpg, 1200×1200 JPEG; embedded in 2 files
 
 === TestMake/no_cover_file_takes_the_largest_candidate
-                                                            2 files → 2 tracks
 /a/
-cover  cover.png from the Cover Art Archive, 1400×1400 PNG, will be written
 
 ALBUM (every track)
-  PICTURES  front 500×500  →  front 1024×1024  art
+  PICTURES: front 500×500 → front 1024×1024 (art)
 
 TRACKS
-  -  01.flac                                                          0:00
-  -  02.flac                                                          0:00
+  01.flac (0:00)
+  02.flac (0:00)
+
+ART
+  write cover.png from the Cover Art Archive (1400×1400 PNG)
+  embed in 2 files as a 1024×1024 JPEG
 
 2 tracks · 1 album field
---- art: cover.png from the Cover Art Archive, 1400×1400 PNG, will be written; embedded in 2 files
 
 === TestMake/refresh_replaces_a_smaller_cover
-                                                              1 file → 1 track
 /a/
-cover  cover.png 300×300 PNG → cover.jpg from the Cover Art Archive, 1200×1200 JPEG
 
 ALBUM (every track)
-  PICTURES  front 500×500  →  front 1024×1024  art
+  PICTURES: front 500×500 → front 1024×1024 (art)
 
 TRACKS
-  -  01.flac                                                          0:00
+  01.flac (0:00)
 
-cover.png will be removed
+ART
+  replace cover.png (300×300 PNG) with cover.jpg from the Cover Art Archive (1200×1200 JPEG)
+  embed in 1 file as a 1024×1024 JPEG
 
 1 track · 1 album field
---- art: cover.png 300×300 PNG → cover.jpg from the Cover Art Archive, 1200×1200 JPEG; embedded in 1 file
 
 === TestMake/track_mode_keeps_each_file's_own_front
-                                                            3 files → 3 tracks
 /a/
-cover  each file keeps its own front cover (art = "track")
 
 TRACKS
-  -  01.flac                                                          0:00
-     PICTURES  front 1200×1200; back 300×300  →  front 1024×1024  art
-  -  02.flac                                                          0:00
-  -  03.flac                                                          0:00
-     PICTURES  back 300×300  removed
+  01.flac (0:00)
+    PICTURES: front 1200×1200; back 300×300 → front 1024×1024 (art)
+  02.flac (0:00)
+  03.flac (0:00)
+    PICTURES: back 300×300 (removed)
+
+ART
+  each file keeps its own front cover (art = "track")
+  2 files normalized
 
 3 tracks · 1 tag removed
---- art: each file keeps its own front cover; 2 files normalized
 
