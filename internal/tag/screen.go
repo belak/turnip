@@ -107,6 +107,18 @@ func (pl *planner) from() string {
 	return pl.in.From
 }
 
+// refreshed reports whether the release was fetched as a refresh: asked
+// for with --refresh, or missing from the cache for an album that already
+// names it.
+func (pl *planner) refreshed() bool {
+	if pl.in.Refresh {
+		return true
+	}
+	id := pl.in.Release.ID
+	named := (pl.in.Disk != nil && pl.in.Disk.Release == id) || TagRelease(pl.a) == id
+	return pl.in.Fetched && named
+}
+
 func (pl *planner) screen() {
 	p := pl.p
 	s := review.Album{Files: len(pl.files), From: pl.a.Dir, To: pl.a.Dir, Errors: p.Errors, Warnings: pl.warnings}
@@ -115,7 +127,7 @@ func (pl *planner) screen() {
 		s.Header = Header(r)
 		line := "release  " + r.ID + "  from " + pl.from()
 		switch {
-		case pl.in.Refresh:
+		case pl.refreshed():
 			line += ", refreshed from MusicBrainz"
 		case pl.in.Fetched:
 			line += ", fetched from MusicBrainz"

@@ -159,11 +159,11 @@ func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
 	in := tp.in
 	in.Target, in.Release, in.Fetched, in.Refresh = target, nil, false, false
 	if !target.Local {
-		r, refreshed, err := tp.s.release(ctx, target.Release, tp.refresh)
+		r, err := tp.s.release(ctx, target.Release, tp.refresh)
 		if err != nil {
 			return err
 		}
-		in.Release, in.Fetched, in.Refresh = r.Release, r.Fetched, refreshed
+		in.Release, in.Fetched, in.Refresh = r.Release, r.Fetched, tp.refresh
 	}
 	p, err := tag.Make(in)
 	if err != nil {

@@ -89,9 +89,7 @@ type Input struct {
 	// is set when it came from MusicBrainz rather than the cache.
 	Release *mb.Release
 	Fetched bool
-	// Refresh is set when the release was fetched as a refresh: asked for
-	// with --refresh, or missing from the cache for an album that names
-	// it.
+	// Refresh is set when --refresh asked for the release again.
 	Refresh bool
 	// Keep lists the fields to seed as overrides from the tags, when
 	// turnip.toml is new.

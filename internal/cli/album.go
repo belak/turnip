@@ -11,7 +11,6 @@ import (
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
-	"github.com/belak/turnip/internal/tag"
 )
 
 // session is the config, caches, and the album one command works on.
@@ -83,15 +82,11 @@ func (s *session) read(ctx context.Context, dir string, withIntent bool) error {
 }
 
 // release gets a release for planning: from the cache, else from
-// MusicBrainz, which counts as a refresh when the album already names it.
-func (s *session) release(ctx context.Context, id string, refresh bool) (*cache.Release, bool, error) {
+// MusicBrainz, which refresh forces.
+func (s *session) release(ctx context.Context, id string, refresh bool) (*cache.Release, error) {
 	r, err := s.releases.Get(ctx, id, refresh)
 	if errors.Is(err, mb.ErrNotFound) {
-		return nil, false, fmt.Errorf("release %s: %w", id, err)
+		return nil, fmt.Errorf("release %s: %w", id, err)
 	}
-	if err != nil {
-		return nil, false, err
-	}
-	named := (s.cur != nil && s.cur.Release == id) || tag.TagRelease(s.album) == id
-	return r, refresh || (r.Fetched && named), nil
+	return r, err
 }

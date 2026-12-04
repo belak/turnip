@@ -104,7 +104,7 @@ func TestScreens(t *testing.T) {
 
 	t.Run("first tag from the tags' release ID", func(t *testing.T) {
 		in := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
-		in.Fetched, in.Refresh = true, true
+		in.Fetched = true
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
@@ -344,4 +344,33 @@ func TestFieldsLimitWhatIsWritten(t *testing.T) {
 		"MUSICBRAINZ_ALBUMID": {testkit.MBID(1)}, "MUSICBRAINZ_RELEASETRACKID": {"rt-1-1"}, "MUSICBRAINZ_TRACKID": {"rec-1"},
 	}, p.Edits[0].Change.Text)
 	assertIdempotent(t, in, p)
+}
+
+// TestReleaseLine checks how the screen says where the release came from:
+// a fetch counts as a refresh when asked for, or when the album already
+// names the release and the cache had lost it.
+func TestReleaseLine(t *testing.T) {
+	other := release(2, "Kind of Blue", "Miles Davis", "So What", "Freddie Freeloader", "Blue in Green")
+	cases := []struct {
+		name             string
+		target           *mb.Release
+		fetched, refresh bool
+		want             string
+	}{
+		{"cached", kindOfBlue(), false, false, "from tags"},
+		{"fetched, named by the tags", kindOfBlue(), true, false, "from tags, refreshed from MusicBrainz"},
+		{"fetched, named by nothing", other, true, false, "from --release, fetched from MusicBrainz"},
+		{"--refresh", kindOfBlue(), true, true, "from tags, refreshed from MusicBrainz"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := input(t, rip(), nil, tag.Target{Release: c.target.ID}, c.target)
+			if c.target.ID != testkit.MBID(1) {
+				in.From = tag.FromFlag
+			}
+			in.Fetched, in.Refresh = c.fetched, c.refresh
+			p := make_(t, in)
+			assert.Equal(t, "release  "+c.target.ID+"  "+c.want, p.Screen.Lines[0])
+		})
+	}
 }
