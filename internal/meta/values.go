@@ -67,8 +67,10 @@ func Equal(a, b []string) bool {
 
 // FromRelease returns the MusicBrainz values of one release track, and
 // false when the release has no track with that ID. Derived fields are
-// left for Derive.
-func FromRelease(r *mb.Release, releaseTrackID string) (Values, bool) {
+// left for Derive. featInTitle moves the track's featured artists from
+// its artist to its title: "Song (feat. B)" by "A", not "Song" by
+// "A feat. B". The artist IDs keep them either way.
+func FromRelease(r *mb.Release, releaseTrackID string, featInTitle bool) (Values, bool) {
 	var ref mb.TrackRef
 	found := false
 	for _, t := range r.Tracks() {
@@ -101,8 +103,14 @@ func FromRelease(r *mb.Release, releaseTrackID string) (Values, bool) {
 		credit = r.ArtistCredit
 	}
 	artist, _, artistIDs := mb.Flatten(credit)
+	title := mt.Title
+	if main, feat := mb.SplitFeatured(credit); featInTitle && len(feat) > 0 {
+		artist, _, _ = mb.Flatten(main)
+		featured, _, _ := mb.Flatten(feat)
+		title += " (feat. " + featured + ")"
+	}
 	composer, composerSort := mt.Recording.Composers()
-	v.Set("title", mt.Title)
+	v.Set("title", title)
 	v.Set("artist", artist)
 	v.Set("mb_artistid", artistIDs...)
 	v.Set("composer", composer)

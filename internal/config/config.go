@@ -56,10 +56,20 @@ func (r Replace) Regexp() (*regexp.Regexp, error) {
 }
 
 // Tags lists the fields tag writes, the keep list: every other tag is
-// removed.
+// removed. FeaturedArtists says where a track's featured artists go:
+// FeaturedInArtist, as MusicBrainz credits them, or FeaturedInTitle.
 type Tags struct {
-	Fields []string `toml:"fields"`
+	Fields          []string `toml:"fields"`
+	FeaturedArtists string   `toml:"featured_artists"`
 }
+
+// Places for featured artists.
+const (
+	// FeaturedInArtist keeps the credit: artist "A feat. B".
+	FeaturedInArtist = "artist"
+	// FeaturedInTitle moves it: artist "A", title "Song (feat. B)".
+	FeaturedInTitle = "title"
+)
 
 // Art holds cover art policy. The cover file keeps its original image;
 // EmbedMax bounds the copy embedded in tracks.
@@ -233,6 +243,9 @@ func (c *Config) validate() error {
 		if f.Required && !slices.Contains(c.Tags.Fields, f.Name) {
 			add("tags.fields: must include %s", f.Name)
 		}
+	}
+	if f := c.Tags.FeaturedArtists; f != FeaturedInArtist && f != FeaturedInTitle {
+		add("tags.featured_artists: must be %q or %q, not %q", FeaturedInArtist, FeaturedInTitle, f)
 	}
 
 	if c.Art.EmbedMax <= 0 {

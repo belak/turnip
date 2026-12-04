@@ -171,7 +171,7 @@ func (pl *planner) released() {
 	pl.mapping = pl.mapTo(r)
 	pl.base = make([]meta.Values, len(pl.files))
 	for i, id := range pl.mapping {
-		pl.base[i], _ = meta.FromRelease(r, id)
+		pl.base[i], _ = meta.FromRelease(r, id, pl.in.FeaturedInTitle)
 		if pl.base[i] == nil {
 			pl.base[i] = meta.Values{}
 		}

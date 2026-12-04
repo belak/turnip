@@ -165,3 +165,31 @@ func TestSearchQuery(t *testing.T) {
 	assert.Equal(t, 1, len(rs))
 	assert.Equal(t, 2, rs[0].TotalTracks())
 }
+
+func TestSplitFeatured(t *testing.T) {
+	credit := func(parts ...string) []Credit {
+		var out []Credit
+		for i := 0; i < len(parts); i += 2 {
+			out = append(out, Credit{Name: parts[i], JoinPhrase: parts[i+1]})
+		}
+		return out
+	}
+	names := func(cs []Credit) string {
+		n, _, _ := Flatten(cs)
+		return n
+	}
+	for _, c := range []struct {
+		credit         []Credit
+		main, featured string
+	}{
+		{credit("Big Giant Circles", " feat. ", "Chris Geehan", ""), "Big Giant Circles", "Chris Geehan"},
+		{credit("A", " & ", "B", " ft. ", "C", " & ", "D", ""), "A & B", "C & D"},
+		{credit("A", " Featuring ", "B", ""), "A", "B"},
+		{credit("A", " & ", "B", ""), "A & B", ""},
+		{credit("A", ""), "A", ""},
+	} {
+		main, featured := SplitFeatured(c.credit)
+		assert.Equal(t, c.main, names(main))
+		assert.Equal(t, c.featured, names(featured))
+	}
+}

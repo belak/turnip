@@ -159,7 +159,7 @@ func TestFromRelease(t *testing.T) {
 	assert.NoError(t, err)
 	refs := r.Tracks()
 
-	v, ok := FromRelease(r, refs[0].Track.ID)
+	v, ok := FromRelease(r, refs[0].Track.ID, false)
 	assert.True(t, ok)
 	assert.Equal(t, r.Title, v.Get("album"))
 	assert.Equal(t, r.ID, v.Get("mb_albumid"))
@@ -167,8 +167,27 @@ func TestFromRelease(t *testing.T) {
 	assert.Equal(t, refs[0].Track.ID, v.Get("mb_releasetrackid"))
 	assert.Equal(t, "1", v.Get("number"))
 
-	_, ok = FromRelease(r, "nope")
+	_, ok = FromRelease(r, "nope", false)
 	assert.False(t, ok)
+}
+
+// TestFromReleaseFeatured moves a featured artist into the title when
+// asked, keeping both artists' IDs.
+func TestFromReleaseFeatured(t *testing.T) {
+	r := &mb.Release{ID: "r", ArtistCredit: []mb.Credit{{Name: "A", Artist: mb.Artist{ID: "a", Name: "A"}}}, Media: []mb.Medium{{
+		Position: 1, Tracks: []mb.Track{{ID: "t", Position: 1, Title: "Flicker", ArtistCredit: []mb.Credit{
+			{Name: "A", JoinPhrase: " feat. ", Artist: mb.Artist{ID: "a", Name: "A"}},
+			{Name: "B", Artist: mb.Artist{ID: "b", Name: "B"}},
+		}}},
+	}}}
+	v, _ := FromRelease(r, "t", false)
+	assert.Equal(t, "Flicker", v.Get("title"))
+	assert.Equal(t, "A feat. B", v.Get("artist"))
+
+	v, _ = FromRelease(r, "t", true)
+	assert.Equal(t, "Flicker (feat. B)", v.Get("title"))
+	assert.Equal(t, "A", v.Get("artist"))
+	assert.Equal(t, []string{"a", "b"}, v["mb_artistid"])
 }
 
 func TestParseInt(t *testing.T) {

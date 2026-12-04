@@ -270,6 +270,24 @@ func TestTagConfigFields(t *testing.T) {
 		readTags(t, filepath.Join(dir, "01 song1.flac")))
 }
 
+// TestTagFeaturedInTitle wires tags.featured_artists through to the tag
+// stage: a featured artist moves into the title.
+func TestTagFeaturedInTitle(t *testing.T) {
+	e := newEnv(t)
+	e.writeConfig(t, "[tags]\nfeatured_artists = \"title\"\n")
+	srv := newMBServer(t)
+	r := testkit.Release(1, testkit.ReleaseOpts{Tracks: 1})
+	r.Media[0].Tracks[0].ArtistCredit = append(testkit.Credit("Artist"), testkit.Credit("Guest")...)
+	r.Media[0].Tracks[0].ArtistCredit[0].JoinPhrase = " feat. "
+	srv.add(r)
+	dir := e.rip(t, "a", 1, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+
+	code, out, stderr := e.cmd(t, "tag", "-n", dir)
+	assert.Equal(t, exitPending, code, stderr)
+	assert.Contains(t, squash(out), "TITLE: Song 1 → Track 1 (feat. Guest) (MB)")
+	assert.NotContains(t, out, "Artist feat. Guest")
+}
+
 // TestTagKeepUsage checks --keep's refusals: a field turnip.toml cannot
 // hold, and a turnip.toml that already exists. What it seeds is the tag
 // stage's.

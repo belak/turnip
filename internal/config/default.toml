@@ -3,6 +3,11 @@
 # sets replaces the whole default list. Regular expressions use Go syntax.
 # tags.fields defaults to every field tag can write, in registry order.
 
+[tags]
+# Where a track's featured artists go: "artist", as MusicBrainz credits
+# them (artist "A feat. B"), or "title" (artist "A", title "Song (feat. B)").
+featured_artists = "artist"
+
 # <album artist>/<album>[ (<year>)]/[[<disc>.]<track>. ]<title>[ (<track artist>)]
 #
 # year and track are zero-padded like beets' PaddedInt fields. has_number

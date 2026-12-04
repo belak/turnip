@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -205,6 +206,23 @@ func (t *Track) LengthMS() (int, bool) {
 	default:
 		return 0, false
 	}
+}
+
+// featJoins are the join phrases that introduce featured artists.
+var featJoins = []string{"feat.", "feat", "ft.", "ft", "featuring"}
+
+// SplitFeatured splits an artist credit at its first featuring join
+// phrase ("A feat. B"): the main artists, without that phrase, and the
+// featured ones. featured is empty when the credit has none.
+func SplitFeatured(credits []Credit) (main, featured []Credit) {
+	for i := 1; i < len(credits); i++ {
+		if slices.Contains(featJoins, strings.ToLower(strings.TrimSpace(credits[i-1].JoinPhrase))) {
+			main = slices.Clone(credits[:i])
+			main[i-1].JoinPhrase = ""
+			return main, credits[i:]
+		}
+	}
+	return credits, nil
 }
 
 // Flatten joins an artist credit the way beets did: each artist's own

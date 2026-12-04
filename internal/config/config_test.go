@@ -27,6 +27,7 @@ func TestDefault(t *testing.T) {
 		`[\\/]`, `^\.`, `[\x00-\x1f]`, `[<>:"\?\*\|]`, `\.$`, `\s+$`, `^\s+`, `^-`,
 	}, patterns)
 	assert.Equal(t, meta.TagFields(), cfg.Tags.Fields)
+	assert.Equal(t, config.FeaturedInArtist, cfg.Tags.FeaturedArtists)
 	assert.Equal(t, config.Art{
 		EmbedMax:    1024,
 		JPEGQuality: 90,
@@ -75,6 +76,7 @@ func TestParseErrors(t *testing.T) {
 		{"year has no tag", "[tags]\nfields = [\"title\", \"album\", \"albumartist\", \"year\"]\n", "tags.fields: year has no tag"},
 		{"required field left out", "[tags]\nfields = [\"title\", \"album\"]\n", "tags.fields: must include albumartist"},
 		{"duplicate", "[tags]\nfields = [\"title\", \"album\", \"albumartist\", \"title\"]\n", "tags.fields: title is listed twice"},
+		{"featured artists", "[tags]\nfeatured_artists = \"album\"\n", `tags.featured_artists: must be "artist" or "title", not "album"`},
 		{"art quality", "[art]\njpeg_quality = 0\n", "art.jpeg_quality: must be between 1 and 100"},
 		{"bad glob", "[sidecars]\ninclude = [\"[\"]\n", "sidecars.include"},
 		{"empty helper", "[helpers]\nflac = \"\"\n", "helpers.flac: must not be empty"},

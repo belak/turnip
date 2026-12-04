@@ -91,6 +91,9 @@ type Input struct {
 	Fetched bool
 	// Refresh is set when --refresh asked for the release again.
 	Refresh bool
+	// FeaturedInTitle puts a track's featured artists in its title
+	// (tags.featured_artists = "title").
+	FeaturedInTitle bool
 	// Keep lists the fields to seed as overrides from the tags, when
 	// turnip.toml is new.
 	Keep []string

@@ -150,6 +150,7 @@ root = "~/music"          # where rename, fix, and import put albums
 
 [tags]
 fields = ["album", "albumartist", "title", "artist", "date"]  # the keep list
+featured_artists = "title"  # "Song (feat. B)" by "A"; default "artist": "A feat. B"
 
 [helpers]
 flac = "flac"             # a name on PATH, or a path
