@@ -298,7 +298,7 @@ func TestTagKeepUsage(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "GENRE", "Rock")
 
 	code, _, stderr := e.cmd(t, "tag", "--keep", "mb_trackid", "-n", dir)
-	assert.Equal(t, exitFailure, code)
+	assert.Equal(t, exitUsage, code)
 	assert.Contains(t, stderr, "--keep mb_trackid")
 
 	code, _, stderr = e.answer(t, "a\n", "tag", "--keep", "genre", dir)

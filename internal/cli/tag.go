@@ -139,8 +139,11 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 		}
 		from = tag.FromPrompt
 	}
-	// Refuse before fetching the release; tag.Make checks it too.
+	// Refuse before fetching the release; tag.Make checks these too.
 	if err := tag.Settled(target, req.Keep, s.cur); err != nil {
+		return nil, usageErr(err)
+	}
+	if err := tag.CheckKeep(req.Keep, s.cfg.Tags.Fields); err != nil {
 		return nil, usageErr(err)
 	}
 	tp := &tagPlanner{s: s, refresh: refresh}

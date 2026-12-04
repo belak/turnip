@@ -23,8 +23,8 @@ import (
 var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 
 // Make plans the tag stage. A request turnip.toml already answers
-// (another release, --local, or --keep, which only seed a new file) is a
-// *RequestError. Problems with
+// (another release, --local, or --keep, which only seed a new file), or
+// a --keep field CheckKeep refuses, is a *RequestError. Problems with
 // the album itself (a file that maps to no track, a required field with
 // no value) are in Plan.Errors, and the plan still has a screen and a
 // proposed turnip.toml to edit.
@@ -33,15 +33,12 @@ var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 // every track. After that the file is the user's: it is written only as
 // the user saved it in the editor.
 func Make(in Input) (*Plan, error) {
+	if err := CheckKeep(in.Keep, in.Fields); err != nil {
+		return nil, err
+	}
 	pl := &planner{in: in, a: in.Album, allowed: map[string]bool{}}
 	for _, name := range in.Fields {
 		pl.allowed[name] = true
-	}
-	for _, name := range in.Keep {
-		f, ok := meta.Lookup(name)
-		if !ok || !f.Editable || !pl.allowed[name] {
-			return nil, fmt.Errorf("--keep %s: not an editable field in tags.fields", name)
-		}
 	}
 	pl.files = intent.Files(pl.a)
 	pl.cur = in.Cur
@@ -84,6 +81,18 @@ func Make(in Input) (*Plan, error) {
 type RequestError struct{ msg string }
 
 func (e *RequestError) Error() string { return e.msg }
+
+// CheckKeep refuses a --keep field that is not an editable field in
+// tags.fields. It returns a *RequestError.
+func CheckKeep(keep, fields []string) error {
+	for _, name := range keep {
+		f, ok := meta.Lookup(name)
+		if !ok || !f.Editable || !slices.Contains(fields, name) {
+			return &RequestError{msg: fmt.Sprintf("--keep %s: not an editable field in tags.fields", name)}
+		}
+	}
+	return nil
+}
 
 // Settled refuses a request that an existing turnip.toml settles: another
 // release, a change between local and released, or --keep, which only
