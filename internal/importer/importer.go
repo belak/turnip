@@ -73,11 +73,18 @@ func Select(a *inspect.Album, s config.Sidecars, artUses []string) (copied, left
 	return copied, left
 }
 
-// Copy copies files (relative to src) into a fresh staging directory dst,
-// replacing any left by an earlier run, and verifies each copy: content
-// hashes for every file, and flac -t with the audio identity for audio.
-// report, when set, is told each file as it starts.
-func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album, h flac.Helper, report func(string)) error {
+// Copier copies a rip into staging.
+type Copier struct {
+	FLAC flac.Helper
+	// Progress, when set, is told each file as it starts.
+	Progress func(msg string)
+}
+
+// Copy copies files of the album a (relative to its directory) into a
+// fresh staging directory dst, replacing any left by an earlier run, and
+// verifies each copy: content hashes for every file, and flac -t with the
+// audio identity for audio.
+func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst string) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return fmt.Errorf("remove leftover staging: %w", err)
 	}
@@ -89,18 +96,18 @@ func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album
 		if ctx.Err() != nil {
 			return retag.ErrInterrupted
 		}
-		if report != nil {
-			report(fmt.Sprintf("copying %d/%d %s", i+1, len(files), rel))
+		if c.Progress != nil {
+			c.Progress(fmt.Sprintf("copying %d/%d %s", i+1, len(files), rel))
 		}
 		to := filepath.Join(dst, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
-		if err := fsafe.Copy(filepath.Join(src, filepath.FromSlash(rel)), to); err != nil {
+		if err := fsafe.Copy(filepath.Join(a.Dir, filepath.FromSlash(rel)), to); err != nil {
 			return err
 		}
 		if id, ok := ids[rel]; ok {
-			if err := h.Verify(ctx, to, id); err != nil {
+			if err := c.FLAC.Verify(ctx, to, id); err != nil {
 				return fmt.Errorf("%s: copy failed verification: %w", rel, err)
 			}
 		}

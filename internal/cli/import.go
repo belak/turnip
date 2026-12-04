@@ -100,7 +100,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			copied, left := sel()
-			if err := importer.Copy(ctx, src, staging, copied, s.album, s.flac, a.progress); err != nil {
+			if err := (importer.Copier{FLAC: s.flac, Progress: a.progress}).Copy(ctx, s.album, copied, staging); err != nil {
 				return err
 			}
 			onCopy, err := a.planCopy(ctx, fp, staging)

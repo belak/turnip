@@ -94,7 +94,7 @@ func TestCopy(t *testing.T) {
 
 	// A leftover from an earlier run is replaced.
 	fixture.WriteFile(t, filepath.Join(dst, "stale"), []byte("x"))
-	assert.NoError(t, importer.Copy(ctx, src, dst, []string{"01.flac", "scans/back.jpg"}, a, flac.Helper{}, nil))
+	assert.NoError(t, importer.Copier{}.Copy(ctx, a, []string{"01.flac", "scans/back.jpg"}, dst))
 	_, err = os.Stat(filepath.Join(dst, "stale"))
 	assert.True(t, os.IsNotExist(err))
 	for _, name := range []string{"01.flac", "scans/back.jpg"} {
@@ -109,7 +109,7 @@ func TestCopy(t *testing.T) {
 	assert.Equal(t, a.Files[0].AudioID, copied.Files[0].AudioID)
 
 	// A source that cannot be read is an error, not a partial copy.
-	assert.Error(t, importer.Copy(ctx, src, dst, []string{"missing.flac"}, a, flac.Helper{}, nil))
+	assert.Error(t, importer.Copier{}.Copy(ctx, a, []string{"missing.flac"}, dst))
 }
 
 func TestRemoveSource(t *testing.T) {
@@ -259,7 +259,7 @@ func TestPlanCopy(t *testing.T) {
 		t.Helper()
 		staging := importer.Staging(root, src)
 		copied, _ := importer.Select(a, config.Default().Sidecars, before.Art.Uses)
-		assert.NoError(t, importer.Copy(ctx, src, staging, copied, a, flac.Helper{}, nil))
+		assert.NoError(t, importer.Copier{}.Copy(ctx, a, copied, staging))
 		c, err := inspect.Read(ctx, staging, inspect.Options{})
 		assert.NoError(t, err)
 		copyEnv := env
