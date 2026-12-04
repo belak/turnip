@@ -119,17 +119,17 @@ func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst 
 	return nil
 }
 
-// Screen returns a fix screen made for an import of the album a at src:
-// its FILES section says what is copied, what stays behind, and what
-// becomes of the rip, whichever directory the plan was made in.
-func Screen(s review.Album, src string, a *inspect.Album, copied, left []string, move bool) review.Album {
+// Screen returns a fix screen made for an import of the album a at src,
+// whichever directory the plan was made in: a copy step first names what
+// goes, a warning names what the sidecar globs leave behind, and with
+// removed (--move) a cleanup step follows the move.
+func Screen(s review.Album, src string, a *inspect.Album, copied, left, removed []string) review.Album {
 	s.From = src
 	audio := map[string]bool{}
 	for _, f := range a.Files {
 		audio[f.Name] = true
 	}
-	// The screen names src at its top.
-	lines := []string{"copy to " + s.To + "/"}
+	st := review.Step{Phase: "copy", Action: retag.Files(len(copied)) + " from the rip"}
 	var with []string
 	for _, rel := range copied {
 		if !audio[rel] {
@@ -137,25 +137,15 @@ func Screen(s review.Album, src string, a *inspect.Album, copied, left []string,
 		}
 	}
 	if len(with) > 0 {
-		lines = append(lines, review.List("also copied", with)...)
+		st.Lines = []string{"with: " + strings.Join(with, ", ")}
 	}
 	if len(left) > 0 {
-		lines = append(lines, review.List("not copied (filtered by import.*_sidecars)", left)...)
+		s.Warnings = append(slices.Clone(s.Warnings), "skipped by import.*_sidecars: "+strings.Join(left, ", "))
 	}
-	if move {
-		lines = append(lines, "then the copied files are deleted from the rip")
-	} else {
-		lines = append(lines, "the rip is left as it is")
+	s.Steps = append([]review.Step{st}, s.Steps...)
+	if len(removed) > 0 {
+		s.Steps = append(s.Steps, review.Step{Phase: "cleanup", Action: retag.Files(len(removed)) + " from the rip"})
 	}
-	files := review.Section{Title: review.FilesSection, Lines: lines}
-	s.Sections = slices.Clone(s.Sections)
-	for i, sec := range s.Sections {
-		if sec.Title == files.Title {
-			s.Sections[i] = files
-			return s
-		}
-	}
-	s.Sections = append(s.Sections, files)
 	return s
 }
 
@@ -271,7 +261,7 @@ func RemoveSource(src string, copied []string) error {
 // each was made in: the plan made on the copy against the one approved on
 // the source. It compares whole values, so anything it does not set aside
 // counts as a difference: the screen the user approved, without the
-// directory, its FILES section, and the release line (which says whether
+// directory, its move step, and the release line (which says whether
 // the release was fetched), and what the screen only summarizes.
 func Same(a, b *fix.Plan) bool {
 	return reflect.DeepEqual(approved(a), approved(b))
@@ -291,12 +281,9 @@ type approval struct {
 func approved(p *fix.Plan) approval {
 	s := p.Screen
 	s.From, s.Lines = "", nil
-	// FILES names the directory the plan was made in; the moves and the
-	// target are compared on their own.
-	s.Sections = slices.DeleteFunc(slices.Clone(s.Sections), func(sec review.Section) bool { return sec.Title == review.FilesSection })
-	if len(s.Sections) == 0 {
-		s.Sections = nil
-	}
+	// The move step names the directory the plan was made in, and what
+	// travels with it; the moves and the target are compared on their own.
+	s.Steps = slices.DeleteFunc(slices.Clone(s.Steps), func(st review.Step) bool { return st.Phase == "move" })
 	edits := slices.Clone(p.Edits)
 	for i := range edits {
 		// The file's stat when read: a copy's differs.

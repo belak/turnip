@@ -8,8 +8,12 @@ TRACKS
     PICTURES: + front 1024x1024
 
 ART
-  keep cover.jpg (1200x1200 JPEG)
-  embed in 2 files as a 1024x1024 JPEG
+  source: cover.jpg, 1200x1200 JPEG
+  target: cover.jpg (kept)
+  embedded: 1024x1024 JPEG, in 2 files
+
+STEPS
+  write    2 files: cover
 
 2 tracks, 2 values changed
 
@@ -24,8 +28,13 @@ TRACKS
   02.flac
 
 ART
-  write cover.png from the Cover Art Archive (1400x1400 PNG)
-  embed in 2 files as a 1024x1024 JPEG
+  source: the Cover Art Archive, 1400x1400 PNG
+  target: cover.png
+  embedded: 1024x1024 JPEG, in 2 files
+
+STEPS
+  write    cover.png
+  write    2 files: cover
 
 2 tracks, 1 value changed
 
@@ -37,8 +46,13 @@ TRACKS
     PICTURES: front 500x500 -> front 1024x1024
 
 ART
-  replace cover.png (300x300 PNG) with cover.jpg from the Cover Art Archive (1200x1200 JPEG)
-  embed in 1 file as a 1024x1024 JPEG
+  source: the Cover Art Archive, 1200x1200 JPEG
+  target: cover.jpg, replacing cover.png (300x300 PNG)
+  embedded: 1024x1024 JPEG, in 1 file
+
+STEPS
+  write    cover.jpg (removing cover.png)
+  write    1 file: cover
 
 1 track, 1 value changed
 
@@ -53,8 +67,11 @@ TRACKS
     PICTURES: back 300x300 (removed)
 
 ART
-  each file keeps its own front cover (art = "track")
-  2 files normalized
+  source: each file's own front (art = "track")
+  embedded: normalized, in 2 files
+
+STEPS
+  write    2 files: cover
 
 3 tracks, 2 values changed
 

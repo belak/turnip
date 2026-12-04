@@ -81,12 +81,26 @@ type Plan struct {
 	// of the copy: the cover files and the chosen image.
 	Chosen *Image
 	Uses   []string
-	// Lines describe the plan: the cover file, then the embedding. They
-	// are the ART section of the screen, and of fix's.
+	// Lines describe the cover: its source, the cover file it becomes,
+	// and what is embedded. They are the ART section of the screen, and
+	// of fix's.
 	Lines    []string
 	Errors   []string
 	Warnings []string
 	Screen   review.Album
+}
+
+// CoverSteps is the step that writes the cover file, if the plan writes
+// one, and removes the old one of the other format.
+func (p *Plan) CoverSteps() []review.Step {
+	if p.Cover == nil {
+		return nil
+	}
+	st := review.Step{Phase: "write", Action: p.Cover.Name}
+	if p.Remove != "" {
+		st.Action += " (removing " + p.Remove + ")"
+	}
+	return []review.Step{st}
 }
 
 // Changes reports whether applying the plan writes anything.
@@ -136,7 +150,7 @@ func Make(in Input) *Plan {
 	}
 
 	var chosen *candidate
-	line := ""
+	var source, target string
 	switch {
 	case in.RipChoice != nil:
 		info, err := Inspect(in.RipChoice.Data)
@@ -148,7 +162,8 @@ func Make(in Input) *Plan {
 		chosen = &candidate{*in.RipChoice, info}
 	case len(covers) == 1 && !in.Refresh && !in.Import:
 		chosen = &covers[0]
-		line = fmt.Sprintf("keep %s (%s)", chosen.img.Name, dims(chosen.info))
+		source = fmt.Sprintf("source: %s, %s", chosen.img.Name, dims(chosen.info))
+		target = "target: " + chosen.img.Name + " (kept)"
 	default:
 		cands := slices.Clone(covers)
 		for _, img := range in.Named {
@@ -170,7 +185,7 @@ func Make(in Input) *Plan {
 			}
 		}
 		if len(cands) == 0 {
-			p.Lines = []string{"no cover file, and no image to make one from"}
+			p.Lines = []string{"source: none (no cover file or image to make one from)"}
 			screen(in, p, nil)
 			return p
 		}
@@ -178,16 +193,16 @@ func Make(in Input) *Plan {
 			return cmp.Compare(x.info.Width*x.info.Height, y.info.Width*y.info.Height)
 		})
 		chosen = &best
+		source = fmt.Sprintf("source: %s, %s", best.img.From, dims(best.info))
 		if len(covers) == 1 && bytes.Equal(best.img.Data, covers[0].img.Data) {
-			line = fmt.Sprintf("keep %s (%s), still the largest", best.img.Name, dims(best.info))
+			target = "target: " + best.img.Name + " (kept, still the largest)"
 			break
 		}
 		name := CoverStem + Ext(best.info.Format)
 		p.Cover = &Image{Name: name, From: best.img.From, Data: best.img.Data}
-		line = fmt.Sprintf("write %s from %s (%s)", name, best.img.From, dims(best.info))
+		target = "target: " + name
 		if len(covers) == 1 {
-			line = fmt.Sprintf("replace %s (%s) with %s from %s (%s)",
-				covers[0].img.Name, dims(covers[0].info), name, best.img.From, dims(best.info))
+			target += fmt.Sprintf(", replacing %s (%s)", covers[0].img.Name, dims(covers[0].info))
 			if covers[0].img.Name != name {
 				p.Remove = covers[0].img.Name
 			}
@@ -201,12 +216,10 @@ func Make(in Input) *Plan {
 		if len(covers) == 1 && chosen.img.Name != covers[0].img.Name {
 			p.Chosen.Over = fmt.Sprintf("the rip's %s (%s)", covers[0].img.Name, dims(covers[0].info))
 		}
-		line = fmt.Sprintf("write %s from %s (%s)", name, chosen.img.From, dims(chosen.info))
-		switch {
-		case chosen.img.Name == name:
-			line = fmt.Sprintf("copy %s (%s)", name, dims(chosen.info))
-		case p.Chosen.Over != "":
-			line += ", larger than " + p.Chosen.Over
+		source = fmt.Sprintf("source: %s, %s", chosen.img.From, dims(chosen.info))
+		target = "target: " + name
+		if p.Chosen.Over != "" {
+			target += ", replacing " + p.Chosen.Over
 		}
 		for _, c := range covers {
 			p.Uses = append(p.Uses, c.img.Name)
@@ -220,7 +233,7 @@ func Make(in Input) *Plan {
 	if err != nil {
 		fail("cover: %v", err)
 		p.Cover, p.Remove = nil, ""
-		p.Lines = []string{line}
+		p.Lines = []string{source, target}
 		screen(in, p, nil)
 		return p
 	}
@@ -230,15 +243,15 @@ func Make(in Input) *Plan {
 			p.Edits = append(p.Edits, retag.For(f, tags.Change{Pictures: true, Front: front}))
 		}
 	}
-	embedded := "already embedded in every file"
+	embedded := "embedded: already in every file"
 	if len(p.Edits) > 0 {
 		how := "as is"
 		if info, err := Inspect(embed); err == nil && !bytes.Equal(embed, chosen.img.Data) {
-			how = "as a " + dims(info)
+			how = dims(info)
 		}
-		embedded = fmt.Sprintf("embed in %s %s", plural(len(p.Edits), "file", "files"), how)
+		embedded = fmt.Sprintf("embedded: %s, in %s", how, plural(len(p.Edits), "file", "files"))
 	}
-	p.Lines = []string{line, embedded}
+	p.Lines = []string{source, target, embedded}
 	screen(in, p, embed)
 	return p
 }
@@ -263,9 +276,9 @@ func planTrack(in Input, p *Plan, fail func(string, ...any)) {
 			p.Edits = append(p.Edits, retag.For(f, change))
 		}
 	}
-	p.Lines = []string{"each file keeps its own front cover (art = \"track\")", "every file is up to date"}
+	p.Lines = []string{"source: each file's own front (art = \"track\")", "embedded: already normalized in every file"}
 	if len(p.Edits) > 0 {
-		p.Lines[1] = plural(len(p.Edits), "file", "files") + " normalized"
+		p.Lines[1] = "embedded: normalized, in " + plural(len(p.Edits), "file", "files")
 	}
 	screen(in, p, nil)
 	for i := range p.Screen.Tracks {
@@ -331,6 +344,10 @@ func screen(in Input, p *Plan, embed []byte) {
 	}
 	if len(p.Lines) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Lines})
+	}
+	s.Steps = p.CoverSteps()
+	if len(p.Edits) > 0 {
+		s.Steps = append(s.Steps, review.Step{Phase: "write", Action: plural(len(p.Edits), "file", "files") + ": cover"})
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]

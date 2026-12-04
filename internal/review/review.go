@@ -36,7 +36,7 @@ type Album struct {
 	// Header names the album: title, artist, year and country, label.
 	Header string
 	// From is the album directory now, To where it goes; equal when it
-	// stays. A move is described in a FILES section.
+	// stays. A move is described in a step.
 	From, To string
 	// Lines follow the header: the release, the source of the plan.
 	Lines []string
@@ -44,11 +44,18 @@ type Album struct {
 	Errors   []string
 	Warnings []string
 	Tracks   []Track
-	// Sections are titled blocks after the tracks, such as the files
-	// that move and the cover.
+	// Sections are titled blocks after the tracks, such as the cover.
 	Sections []Section
-	// Notes are extra lines, such as ReplayGain to measure.
-	Notes []string
+	// Steps are what applying the plan does, in order, named as the
+	// progress display names them.
+	Steps []Step
+}
+
+// Step is one thing applying a plan does: a one-word phase, such as
+// "write", what it acts on, and lines under it.
+type Step struct {
+	Phase, Action string
+	Lines         []string
 }
 
 // Section is a titled block of lines.
@@ -57,13 +64,8 @@ type Section struct {
 	Lines []string
 }
 
-// Section titles more than one stage writes or reads.
-const (
-	// FilesSection is rename's, which import replaces with its copy.
-	FilesSection = "FILES"
-	// ArtSection is art's, in its screen and fix's.
-	ArtSection = "ART"
-)
+// ArtSection is art's section title, in its screen and fix's.
+const ArtSection = "ART"
 
 // Track is one track's changes.
 type Track struct {
@@ -210,14 +212,14 @@ func Render(b *strings.Builder, a *Album, o Options) {
 		}
 		b.WriteString("\n")
 	}
-	notes := a.Notes
-	if l := bookkeeping(a); l != "" && !o.All {
-		notes = append([]string{l}, notes...)
-	}
-	for _, n := range notes {
-		b.WriteString(n + "\n")
-	}
-	if len(notes) > 0 {
+	if len(a.Steps) > 0 {
+		b.WriteString(o.paint(bold, "STEPS") + "\n")
+		for _, st := range a.Steps {
+			fmt.Fprintf(b, "  %-7s  %s\n", st.Phase, st.Action)
+			for _, l := range st.Lines {
+				fmt.Fprintf(b, "  %7s  %s\n", "", l)
+			}
+		}
 		b.WriteString("\n")
 	}
 	b.WriteString(summary(a, wide) + "\n")
@@ -297,13 +299,13 @@ func fit(a *Album, o Options) string {
 	if known == 0 {
 		return ""
 	}
-	s := "durations fit MusicBrainz"
+	s := "durations: fit the release"
 	if off > 0 {
-		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds from MusicBrainz (largest gap %s, %s in total)",
+		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds (largest gap %s, %s in total)",
 			plural(off, "track", "tracks"), int(DurationGap/time.Second), gap(largest), gap(total)))
 	}
 	if unknown > 0 {
-		s += fmt.Sprintf("; MusicBrainz has no length for %s", plural(unknown, "track", "tracks"))
+		s += fmt.Sprintf("; no length on the release for %s", plural(unknown, "track", "tracks"))
 	}
 	return s
 }
@@ -357,9 +359,9 @@ func dropped(a *Album, o Options) []string {
 	switch len(out) {
 	case 0:
 	case 1:
-		out = append(out, "  "+LostFlag)
+		out = append(out, "  (nothing replaces it; keep with e or --keep)")
 	default:
-		out = append(out, "  nothing replaces these; keep them with e or --keep")
+		out = append(out, "  (nothing replaces them; keep with e or --keep)")
 	}
 	if len(names) > 0 {
 		out = append(out, "also removed: "+strings.Join(names, ", "))
@@ -367,32 +369,30 @@ func dropped(a *Album, o Options) []string {
 	return out
 }
 
-// bookkeeping is a line naming the bookkeeping tags written or changed,
-// with the MusicBrainz IDs as one.
-func bookkeeping(a *Album) string {
-	var names []string
-	ids := false
-	for _, t := range a.Tracks {
+// TextParts names what the text tags written to the files hold, for a
+// write step: "tags" when a value the screen shows changes or goes, "ids"
+// when bookkeeping tags (IDs, sort names, totals) change.
+func TextParts(tracks []Track) []string {
+	var parts []string
+	tags, ids := false, false
+	for _, t := range tracks {
 		for _, c := range t.Changes {
-			if !c.Detail || c.Same() || c.Removed() {
-				continue
-			}
-			if strings.HasPrefix(c.Tag, "MUSICBRAINZ_") {
+			switch {
+			case c.Same():
+			case c.Detail && !c.Removed():
 				ids = true
-				continue
-			}
-			if !slices.Contains(names, c.Tag) {
-				names = append(names, c.Tag)
+			default:
+				tags = true
 			}
 		}
 	}
+	if tags {
+		parts = append(parts, "tags")
+	}
 	if ids {
-		names = append([]string{"MusicBrainz IDs"}, names...)
+		parts = append(parts, "ids")
 	}
-	if len(names) == 0 {
-		return ""
-	}
-	return "also written: " + strings.Join(names, ", ")
+	return parts
 }
 
 // lengths is a track's duration, and its release track's when known, in

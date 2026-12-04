@@ -8,6 +8,7 @@ import (
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/gain"
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/tag"
@@ -27,6 +28,9 @@ type Executor struct {
 func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Errors) > 0 {
 		return 0, errors.New(strings.Join(p.Errors, "; "))
+	}
+	if p.Tag.Intent != nil {
+		e.Writer.Step("write", intent.FileName, 0)
 	}
 	if err := tag.WriteIntent(p.Tag); err != nil {
 		return 0, err
@@ -58,7 +62,13 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	case r.From != r.To:
 		e.Writer.Step("move", "album", 0)
 	case r.Changes():
-		e.Writer.Step("rename", "files", 0)
+		n := 0
+		for _, m := range r.Moves {
+			if !strings.HasPrefix(m.To, rename.AsidePrefix) {
+				n++
+			}
+		}
+		e.Writer.Step("rename", retag.Files(n), 0)
 	}
 	return n, rename.Apply(ctx, p.Rename)
 }

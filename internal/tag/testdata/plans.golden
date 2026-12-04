@@ -1,8 +1,8 @@
 === TestScreens/first_tag_from_the_tags'_release_ID
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from tags, refreshed from MusicBrainz)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from tags, refreshed)
+durations: fit the release
 
 ALBUM (every track)
   ALBUM: Kind Of Blue -> Kind of Blue
@@ -19,11 +19,12 @@ TRACKS
 
 DROPPED
   GENRE: Jazz
-    nothing replaces it; keep it with e or --keep
+    (nothing replaces it; keep with e or --keep)
   also removed: COMMENT
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
-turnip.toml will be created
+STEPS
+  write    turnip.toml (new)
+  write    3 files: tags, ids
 
 3 tracks, 6 values changed, 1 value dropped, 1 tag removed
 --- turnip.toml
@@ -42,8 +43,8 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 === TestScreens/--keep_seeds_genre
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from tags)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from tags)
+durations: fit the release
 
 ALBUM (every track)
   ALBUM: Kind Of Blue -> Kind of Blue
@@ -61,8 +62,9 @@ TRACKS
 DROPPED
   also removed: COMMENT
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
-turnip.toml will be created
+STEPS
+  write    turnip.toml (new)
+  write    3 files: tags, ids
 
 3 tracks, 6 values changed, 1 tag removed
 --- turnip.toml
@@ -82,8 +84,8 @@ genre = "Jazz"
 === TestScreens/a_sparse_hand-written_turnip.toml
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from turnip.toml)
+durations: fit the release
 
 TRACKS
   01 so what.flac (unchanged)
@@ -91,13 +93,16 @@ TRACKS
   03 blue.flac
     COMPOSER: + Bill Evans (override)
 
+STEPS
+  write    1 file: tags
+
 3 tracks, 1 value changed
 
 === TestScreens/an_override_equal_to_MusicBrainz_warns
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from turnip.toml)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from turnip.toml)
+durations: fit the release
 
 warning: title on 01 so what.flac = "So What" equals MusicBrainz; delete the line
 
@@ -111,8 +116,8 @@ TRACKS
 === TestScreens/--refresh_with_a_changed_title
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed)
+durations: fit the release
 
 TRACKS
   01 so what.flac (unchanged)
@@ -120,13 +125,16 @@ TRACKS
     TITLE: Freddie Freeloader -> Freddie Freeloader (take 2)
   03 blue.flac (unchanged)
 
+STEPS
+  write    1 file: tags
+
 3 tracks, 1 value changed
 
 === TestScreens/a_refresh_leaves_turnip.toml_alone
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed from MusicBrainz)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from turnip.toml, refreshed)
+durations: fit the release
 
 TRACKS
   01 so what.flac
@@ -134,13 +142,16 @@ TRACKS
   02 freddie.flac (unchanged)
   03 blue.flac (unchanged)
 
+STEPS
+  write    1 file: tags
+
 3 tracks, 1 value changed
 
 === TestScreens/an_edited_mb_release_is_a_rematch
 Kind of Blue (Legacy Edition) | Miles Davis | 1997 US | CK 2
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000002 (from turnip.toml; was 00000000-0000-4000-8000-000000000001)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000002 (from turnip.toml; was 00000000-0000-4000-8000-000000000001)
+durations: fit the release
 
 warning: title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line
 
@@ -155,8 +166,9 @@ TRACKS
   03 blue.flac
     COMPOSER: + Bill Evans (override)
 
-also written: MusicBrainz IDs
-turnip.toml will be written as edited
+STEPS
+  write    turnip.toml (as edited)
+  write    3 files: tags, ids
 
 3 tracks, 4 values changed
 --- turnip.toml
@@ -171,36 +183,39 @@ composer = "Bill Evans"
 === TestScreens/a_local_album_gains_a_track
 Into the AM | OVERWERK | local
 /music/Miles Davis/Kind of Blue/
-local album (from turnip.toml)
+release: local (from turnip.toml)
 
 TRACKS
   Daybreak.flac
   Into the AM.flac
 
 NO TABLE
-  Daybreak.flac keeps its own tags; to change them, add [track."c97f35fd17560467421c7921b5bf77fd"]
+  Daybreak.flac: keeps its own tags (add [track."c97f35fd17560467421c7921b5bf77fd"] to change them)
 
 2 tracks
 
 === TestScreens/a_local_value_clears_a_tag
 X | Y | local
 /music/Miles Davis/Kind of Blue/
-local album (from turnip.toml)
+release: local (from turnip.toml)
 
 TRACKS
   a.flac
 
 DROPPED
   GENRE: Pop
-    nothing replaces it; keep it with e or --keep
+    (nothing replaces it; keep with e or --keep)
+
+STEPS
+  write    1 file: tags
 
 1 track, 1 value dropped
 
 === TestScreens/files_that_do_not_fit_the_release
 Kind of Blue | Miles Davis | 1997 US | CK 1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from --release)
-durations fit MusicBrainz; MusicBrainz has no length for 1 track
+release: 00000000-0000-4000-8000-000000000001 (from --release)
+durations: fit the release; no length on the release for 1 track
 
 error: 02 freddie.flac and 03 blue.flac claim the same release track; remove the duplicate or fix its MUSICBRAINZ_RELEASETRACKID
 error: 04 bonus.flac maps to no track on the release; fix the files by hand or tag with --local
@@ -231,11 +246,12 @@ DROPPED
   TITLE: on 1 track
   TRACKNUMBER: on 1 track
   GENRE: on 3 tracks
-    nothing replaces these; keep them with e or --keep
+    (nothing replaces them; keep with e or --keep)
   also removed: COMMENT
 
-also written: MusicBrainz IDs, DISCTOTAL, ALBUMARTISTSORT, TRACKTOTAL
-turnip.toml will be created
+STEPS
+  write    turnip.toml (new)
+  write    4 files: tags, ids
 
 4 tracks, 16 values changed, 3 values dropped, 1 tag removed
 --- turnip.toml
@@ -256,13 +272,14 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 === TestScreens/other_spellings_of_written_fields
 FEZ | Disasterpeace | local
 /music/Miles Davis/Kind of Blue/
-local album (from tags)
+release: local (from tags)
 
 TRACKS
   01 adventure.flac
 
-also written: TRACKTOTAL
-turnip.toml will be created
+STEPS
+  write    turnip.toml (new)
+  write    1 file: tags, ids
 
 1 track
 --- turnip.toml
@@ -282,8 +299,8 @@ number = 1
 === TestScreens/a_pregap_track_is_track_0
 Album | Artist | 2000 US | CAT-1
 /music/Miles Davis/Kind of Blue/
-release 00000000-0000-4000-8000-000000000001 (from --release)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from --release)
+durations: fit the release
 
 ALBUM (every track)
   ALBUM: + Album
@@ -301,8 +318,9 @@ TRACKS
   02 song2.flac
     TITLE: Song 2 -> Track 2
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
-turnip.toml will be created
+STEPS
+  write    turnip.toml (new)
+  write    3 files: tags, ids
 
 3 tracks, 9 values changed
 --- turnip.toml

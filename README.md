@@ -37,16 +37,18 @@ file it is on, then ends as `[  OK  ]`, or `[FAILED]` where it stopped. `-v`
 (`--verbose`) also prints every file copied or written on a line of its
 own, as a log.
 
-The change screen shows what the approval rests on: whether the durations
-fit the release (when a track is off by more than 3s, how many are, with
-the largest and total gaps), the fields that change, every track with its
-rename (`(unchanged)` when others change), and in DROPPED the values
-nothing replaces and the other tags removed. Bookkeeping (MusicBrainz
-IDs, sort names, totals) is counted in one line. Another spelling of a
-field written under its main tag is left out, or shown as the field's old
-value (`DATE: 1959 (YEAR) -> 1997`), and so is a false flag such as
-`COMPILATION=0`, which means what no tag does. `v` shows every tag and
-every duration.
+The change screen shows what the approval rests on: the release and
+whether the durations fit it (when a track is off by more than 3s, how
+many are, with the largest and total gaps), the fields that change,
+every track with its rename (`(unchanged)` when others change), in
+DROPPED the values nothing replaces and the other tags removed, in ART
+the cover's source and target, and in STEPS what applying does, in
+order, as the progress lines will name it (`write  2 files: tags, ids,
+cover, replaygain`). Bookkeeping (MusicBrainz IDs, sort names, totals)
+shows only as `ids` there. Another spelling of a field written under its
+main tag is left out, or shown as the field's old value (`DATE: 1959
+(YEAR) -> 1997`), and so is a false flag such as `COMPILATION=0`, which
+means what no tag does. `v` shows every tag and every duration.
 
 - `tag [--release ID] [--local] [--refresh] [--keep FIELDS] [-n] DIR`
   makes the album's text tags match its effective fields. The release is

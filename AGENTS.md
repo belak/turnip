@@ -74,8 +74,9 @@ planning again changes nothing.
   by audio identity, rendering a new file (turnip never rewrites one);
   golden output in `testdata/render.golden`
 - `internal/review` - the change screen: what the default screen shows
-  and what only `v` (`Options.All`) does, grouping, DROPPED, word diff,
-  code-point notes, colors; golden output in `testdata/screen.golden`
+  and what only `v` (`Options.All`) does, grouping, DROPPED, the STEPS
+  each stage previews, word diff, code-point notes, colors; golden output
+  in `testdata/screen.golden`
 - `internal/helper` - helper versions, for doctor
 - `internal/mb` - MusicBrainz client (lookup, search), Cover Art Archive
   listings and images, rate limiter, release JSON, release ID parsing

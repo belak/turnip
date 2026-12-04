@@ -381,6 +381,7 @@ func (pl *planner) finish() {
 	case pl.in.Disk == nil || !bytes.Equal(pl.in.Cur.Text, pl.in.Disk.Text):
 		p.Intent = pl.in.Cur.Text
 	}
+	p.Created = p.Intent != nil && pl.in.Disk == nil
 	p.Proposed = p.Intent
 	if p.Intent == nil {
 		p.Proposed = pl.in.Cur.Text

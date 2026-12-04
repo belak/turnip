@@ -8,6 +8,7 @@ package fix
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/cache"
@@ -112,8 +113,9 @@ func (p *Plan) Changes() bool {
 	return p.Tag.Changes() || p.Rename.Changes() || p.Gain.Changes() || p.Art.Changes()
 }
 
-// screen is tag's screen with rename's names, rename's FILES and art's
-// ART sections, and a line for ReplayGain.
+// screen is tag's screen with rename's names and art's ART section, and
+// the steps in the order Executor takes them: turnip.toml, ReplayGain
+// measured, the cover file, one write per file, then rename's.
 func (p *Plan) screen() {
 	s := p.Tag.Screen
 	s.Tracks = slices.Clone(s.Tracks)
@@ -129,10 +131,44 @@ func (p *Plan) screen() {
 			s.Tracks[i].To = to
 		}
 	}
-	s.Sections = slices.Concat(s.Sections, p.Rename.Screen.Sections)
+	s.Sections = slices.Clone(s.Sections)
 	if len(p.Art.Lines) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Art.Lines})
 	}
-	s.Notes = slices.Concat(s.Notes, []string{p.Gain.Summary}, p.Rename.Screen.Notes)
+	s.Steps = slices.Concat(p.Tag.IntentSteps(), p.Gain.MeasureSteps(), p.Art.CoverSteps(), p.writeSteps(), p.Rename.Screen.Steps)
 	p.Screen = s
+}
+
+// writeSteps is the one write per file, naming what the files get.
+func (p *Plan) writeSteps() []review.Step {
+	n := 0
+	var text, pictures, gain bool
+	for _, e := range p.Edits {
+		if e.Change.Empty() {
+			continue
+		}
+		n++
+		text = text || e.Change.Text != nil
+		pictures = pictures || e.Change.Pictures
+		gain = gain || e.Change.Gain != nil
+	}
+	if n == 0 && len(p.Gain.Measure) == 0 {
+		return nil
+	}
+	var parts []string
+	if text {
+		parts = review.TextParts(p.Tag.Screen.Tracks)
+	}
+	if pictures {
+		parts = append(parts, "cover")
+	}
+	if gain || len(p.Gain.Measure) > 0 {
+		parts = append(parts, "replaygain")
+	}
+	files := retag.Files(n)
+	if len(p.Gain.Measure) > 0 {
+		// Every file gets the ReplayGain still to be measured.
+		files = retag.Files(len(p.Tag.Screen.Tracks))
+	}
+	return []review.Step{{Phase: "write", Action: files + ": " + strings.Join(parts, ", ")}}
 }

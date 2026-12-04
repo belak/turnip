@@ -6,7 +6,8 @@ TRACKS
   01.flac
   02.flac
 
-ReplayGain will be measured for 2 tracks (album gain)
+STEPS
+  measure  replaygain for 2 tracks (album)
 
 2 tracks
 
@@ -26,7 +27,8 @@ TRACKS
     REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
     REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
-ReplayGain will be written to 2 files (album gain, measured before)
+STEPS
+  write    2 files: replaygain
 
 2 tracks, 6 values changed
 
@@ -44,7 +46,8 @@ TRACKS
     REPLAYGAIN_REFERENCE_LOUDNESS: 89 dB (removed)
     REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
-ReplayGain will be written to 2 files (track gain, measured before)
+STEPS
+  write    2 files: replaygain
 
 2 tracks, 4 values changed
 

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -81,15 +81,15 @@ func (pl *planner) screen() {
 	p := pl.p
 	s := review.Album{From: pl.in.Album.Dir, To: pl.in.Album.Dir, Errors: p.Errors, Warnings: pl.warnings}
 	r := pl.in.Release
-	line, source := "local album", "from "+string(pl.from())
+	line, source := "release: local", "from "+string(pl.from())
 	if r != nil {
 		s.Header = Header(r)
-		line = "release " + r.ID
+		line = "release: " + r.ID
 		switch {
 		case pl.refreshed():
-			source += ", refreshed from MusicBrainz"
+			source += ", refreshed"
 		case pl.in.Fetched:
-			source += ", fetched from MusicBrainz"
+			source += ", fetched"
 		}
 	} else {
 		v := meta.Values{}
@@ -124,19 +124,17 @@ func (pl *planner) screen() {
 	var untabled []string
 	for i, seeded := range pl.seeded {
 		if seeded {
-			untabled = append(untabled, fmt.Sprintf("%s keeps its own tags; to change them, add [track.%q]",
+			untabled = append(untabled, fmt.Sprintf("%s: keeps its own tags (add [track.%q] to change them)",
 				pl.files[i].Name, pl.files[i].AudioID))
 		}
 	}
 	if len(untabled) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: "NO TABLE", Lines: untabled})
 	}
-	switch {
-	case p.Intent == nil:
-	case pl.in.Disk == nil:
-		s.Notes = append(s.Notes, intent.FileName+" will be created")
-	default:
-		s.Notes = append(s.Notes, intent.FileName+" will be written as edited")
+	s.Steps = p.IntentSteps()
+	if len(p.Edits) > 0 {
+		s.Steps = append(s.Steps, review.Step{Phase: "write",
+			Action: retag.Files(len(p.Edits)) + ": " + strings.Join(review.TextParts(s.Tracks), ", ")})
 	}
 	p.Screen = s
 }

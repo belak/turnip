@@ -48,6 +48,9 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Errors) > 0 {
 		return 0, errors.New(strings.Join(p.Errors, "; "))
 	}
+	if p.Intent != nil {
+		e.Writer.Step("write", intent.FileName, 0)
+	}
 	if err := WriteIntent(p); err != nil {
 		return 0, err
 	}

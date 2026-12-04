@@ -147,7 +147,8 @@ func samePlan() *fix.Plan {
 		Edits:  []retag.Edit{edit},
 		Screen: review.Album{
 			Header: "One", Lines: []string{"release  x  from tags, fetched from MusicBrainz"},
-			From: "/src", To: "/music/A", Notes: []string{"art: cover", "ReplayGain: measure"},
+			From: "/src", To: "/music/A",
+			Steps:  []review.Step{{Phase: "measure", Action: "replaygain for 1 track (album)"}, {Phase: "move", Action: "album to /music/A/"}},
 			Tracks: []review.Track{{From: "01.flac", To: "01. One.flac"}},
 		},
 	}
@@ -161,8 +162,8 @@ func TestSame(t *testing.T) {
 	copied.Screen.From = "/music/.turnip-staging/src"
 	copied.Screen.Lines = []string{"release  x  from tags"}
 	copied.Edits[0].Size, copied.Edits[0].ModTime = 11, 2
-	copied.Screen.Sections = []review.Section{{Title: "FILES", Lines: []string{"move /music/.turnip-staging/src/ -> /music/A/"}}}
-	assert.True(t, importer.Same(samePlan(), copied), "the directory, FILES, release line, and stat do not count")
+	copied.Screen.Steps[1] = review.Step{Phase: "move", Action: "album to /music/A/", Lines: []string{"prune: /music/.turnip-staging/ (if empty)"}}
+	assert.True(t, importer.Same(samePlan(), copied), "the directory, the move step, the release line, and stat do not count")
 
 	for name, change := range map[string]func(p *fix.Plan){
 		"turnip.toml":  func(p *fix.Plan) { p.Tag.Intent = []byte("mb_release = \"x\"\n") },
@@ -170,7 +171,7 @@ func TestSame(t *testing.T) {
 		"file name":    func(p *fix.Plan) { p.Screen.Tracks[0].To = "1.flac" },
 		"moves":        func(p *fix.Plan) { p.Rename.Moves = nil },
 		"measure":      func(p *fix.Plan) { p.Gain.Measure = nil },
-		"note":         func(p *fix.Plan) { p.Screen.Notes[0] = "art: keep" },
+		"step":         func(p *fix.Plan) { p.Screen.Steps[0].Action = "replaygain for 2 tracks (album)" },
 		"warning":      func(p *fix.Plan) { p.Screen.Warnings = []string{"careful"} },
 		"cover data":   func(p *fix.Plan) { p.Art.Cover.Data = []byte("png") },
 		"no cover":     func(p *fix.Plan) { p.Art.Cover = nil },
@@ -276,7 +277,7 @@ func TestPlanCopy(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, c, got.Album)
 		assert.Equal(t, c.Dir, after.Rename.From)
-		assert.Equal(t, "write cover.jpg from folder.jpg (300x300 JPEG)", after.Art.Lines[0])
+		assert.Equal(t, []string{"source: folder.jpg, 300x300 JPEG", "target: cover.jpg"}, after.Art.Lines[:2])
 		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
 	})
 
@@ -297,27 +298,26 @@ func TestPlanCopy(t *testing.T) {
 	})
 }
 
-// TestScreen checks the FILES section an import shows: the copy, what
-// goes with it, what stays, and what becomes of the rip.
+// TestScreen checks the screen an import shows: the copy step with what
+// goes along, a warning for what the sidecar globs skip, and the cleanup
+// step for --move.
 func TestScreen(t *testing.T) {
 	a := testkit.Album("/rips/a", testkit.File("01.flac"))
-	planned := review.Album{From: "/music/.turnip-staging/a-1", To: "/music/A/B", Sections: []review.Section{
-		{Title: "FILES", Lines: []string{"move /music/.turnip-staging/a-1/ -> /music/A/B/"}},
-		{Title: "ART", Lines: []string{"keep cover.jpg"}},
+	planned := review.Album{From: "/music/.turnip-staging/a-1", To: "/music/A/B", Steps: []review.Step{
+		{Phase: "write", Action: "1 file: tags"},
+		{Phase: "move", Action: "album to /music/A/B/"},
 	}}
-	got := importer.Screen(planned, "/rips/a", a, []string{"01.flac", "rip.log"}, []string{"list.m3u"}, false)
+	got := importer.Screen(planned, "/rips/a", a, []string{"01.flac", "rip.log"}, []string{"list.m3u"}, nil)
 	assert.Equal(t, "/rips/a", got.From)
-	assert.Equal(t, []review.Section{
-		{Title: "FILES", Lines: []string{
-			"copy to /music/A/B/",
-			"also copied:", "  rip.log",
-			"not copied (filtered by import.*_sidecars):", "  list.m3u",
-			"the rip is left as it is",
-		}},
-		{Title: "ART", Lines: []string{"keep cover.jpg"}},
-	}, got.Sections)
-	assert.Equal(t, "move /music/.turnip-staging/a-1/ -> /music/A/B/", planned.Sections[0].Lines[0], "the plan's screen is left alone")
+	assert.Equal(t, []string{"skipped by import.*_sidecars: list.m3u"}, got.Warnings)
+	assert.Equal(t, []review.Step{
+		{Phase: "copy", Action: "2 files from the rip", Lines: []string{"with: rip.log"}},
+		{Phase: "write", Action: "1 file: tags"},
+		{Phase: "move", Action: "album to /music/A/B/"},
+	}, got.Steps)
+	assert.Equal(t, 2, len(planned.Steps), "the plan's screen is left alone")
 
-	got = importer.Screen(planned, "/rips/a", a, []string{"01.flac"}, nil, true)
-	assert.Equal(t, []string{"copy to /music/A/B/", "then the copied files are deleted from the rip"}, got.Sections[0].Lines)
+	got = importer.Screen(planned, "/rips/a", a, []string{"01.flac"}, nil, []string{"01.flac"})
+	assert.Equal(t, review.Step{Phase: "cleanup", Action: "1 file from the rip"}, got.Steps[len(got.Steps)-1])
+	assert.Zero(t, got.Warnings)
 }

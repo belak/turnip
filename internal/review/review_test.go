@@ -68,7 +68,11 @@ func mockup() *Album {
 			tr("05 Flamenco Sketches.flac", "05. Flamenco Sketches.flac", m(9, 26), m(9, 26),
 				with(Change{Tag: "TITLE", Old: vals("Flamenco Sketches\u2019"), New: vals("Flamenco Sketches'"), Reason: ReasonMB})...),
 		},
-		Notes: []string{"ReplayGain: measured for 5 tracks before writing"},
+		Steps: []Step{
+			{Phase: "measure", Action: "replaygain for 5 tracks (album)"},
+			{Phase: "write", Action: "5 files: tags, replaygain"},
+			{Phase: "move", Action: "album to Miles Davis/Kind of Blue (1997)/", Lines: []string{"with: rip.log"}},
+		},
 	}
 }
 

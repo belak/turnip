@@ -1,7 +1,7 @@
 Kind of Blue | Miles Davis | 1959 US | CAT-1
 /tmp/music/incoming/kob/
-release 00000000-0000-4000-8000-000000000001 (from tags)
-durations fit MusicBrainz
+release: 00000000-0000-4000-8000-000000000001 (from tags)
+durations: fit the release
 
 ALBUM (every track)
   ALBUM: kind of blue -> Kind of Blue
@@ -19,16 +19,18 @@ TRACKS
 DROPPED
   also removed: COMMENT
 
-FILES
-  move to /tmp/music/Miles Davis/Kind of Blue (1959)/
-  remove /tmp/music/incoming/ if it is left empty
-
 ART
-  write cover.jpg from the front cover in 01 x.flac (200x200 JPEG)
-  already embedded in every file
+  source: the front cover in 01 x.flac, 200x200 JPEG
+  target: cover.jpg
+  embedded: already in every file
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
-turnip.toml will be created
-ReplayGain will be measured for 2 tracks (album gain)
+STEPS
+  write    turnip.toml (new)
+  measure  replaygain for 2 tracks (album)
+  write    cover.jpg
+  write    2 files: tags, ids, replaygain
+  move     album to /tmp/music/Miles Davis/Kind of Blue (1959)/
+           rename: 2 files
+           prune: /tmp/music/incoming/ (if empty)
 
 2 tracks, album moved, 2 renamed, 7 values changed, 1 tag removed

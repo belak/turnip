@@ -10,6 +10,7 @@ import (
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 	"github.com/belak/turnip/internal/testkit"
 )
@@ -206,7 +207,7 @@ func TestScreens(t *testing.T) {
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent, "turnip.toml is left alone")
 		assert.False(t, p.Changes(), "the new file keeps its tags")
-		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac keeps its own tags; to change them, add [track."`)
+		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac: keeps its own tags (add [track."`)
 	})
 	t.Run("a local value clears a tag", func(t *testing.T) {
 		a := album(testkit.File("a.flac", "TITLE", "A", "ALBUM", "X", "ALBUMARTIST", "Y", "GENRE", "Pop"))
@@ -251,7 +252,7 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		assert.Equal(t, string(edited), string(p.Intent))
 		assert.Equal(t, 1, len(p.Edits))
-		assert.Contains(t, p.Screen.Notes[0], "as edited")
+		assert.Equal(t, []review.Step{{Phase: "write", Action: "turnip.toml (as edited)"}}, p.IntentSteps())
 	})
 
 	t.Run("other spellings of written fields", func(t *testing.T) {
@@ -400,9 +401,9 @@ func TestReleaseLine(t *testing.T) {
 		want             string
 	}{
 		{"cached", kindOfBlue(), false, false, "from tags"},
-		{"fetched, named by the tags", kindOfBlue(), true, false, "from tags, refreshed from MusicBrainz"},
-		{"fetched, named by nothing", other, true, false, "from --release, fetched from MusicBrainz"},
-		{"--refresh", kindOfBlue(), true, true, "from tags, refreshed from MusicBrainz"},
+		{"fetched, named by the tags", kindOfBlue(), true, false, "from tags, refreshed"},
+		{"fetched, named by nothing", other, true, false, "from --release, fetched"},
+		{"--refresh", kindOfBlue(), true, true, "from tags, refreshed"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -412,7 +413,7 @@ func TestReleaseLine(t *testing.T) {
 			}
 			in.Fetched, in.Refresh = c.fetched, c.refresh
 			p := make_(t, in)
-			assert.Equal(t, "release "+c.target.ID+" ("+c.want+")", p.Screen.Lines[0])
+			assert.Equal(t, "release: "+c.target.ID+" ("+c.want+")", p.Screen.Lines[0])
 		})
 	}
 }

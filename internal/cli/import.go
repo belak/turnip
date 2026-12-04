@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/peterbourgon/ff/v4"
@@ -99,7 +100,11 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) {
 			copied, left := sel()
-			screen := importer.Screen(fp.plan.Screen, src, s.album, copied, left, o.move)
+			var removed []string
+			if o.move {
+				removed = append(slices.Clone(copied), fp.plan.Art.Uses...)
+			}
+			screen := importer.Screen(fp.plan.Screen, src, s.album, copied, left, removed)
 			return &screen, true
 		},
 		proposed:  func() []byte { return fp.tp.plan.Proposed },
@@ -137,7 +142,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(a.stdout, "imported to %s/\n", target)
+			fmt.Fprintf(a.stdout, "imported: %s/\n", target)
 			if o.move {
 				a.leftInRip(left)
 			}
@@ -203,6 +208,6 @@ func removeSource(p *progress, src string, files []string) error {
 // take.
 func (a *app) leftInRip(left []string) {
 	if len(left) > 0 {
-		fmt.Fprintf(a.stdout, "left in the rip, not imported: %s\n", strings.Join(left, ", "))
+		fmt.Fprintf(a.stdout, "left in the rip: %s\n", strings.Join(left, ", "))
 	}
 }

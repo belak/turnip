@@ -23,10 +23,10 @@ func TestTagFirstRunFromTags(t *testing.T) {
 	code, out, stderr := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "Album | Artist | 2000 US | CAT-1")
-	assert.Contains(t, out, "from tags, refreshed from MusicBrainz")
+	assert.Contains(t, out, "from tags, refreshed)")
 	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1\n")
-	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n nothing replaces it")
-	assert.Contains(t, out, "turnip.toml will be created")
+	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n (nothing replaces it")
+	assert.Contains(t, out, "write    turnip.toml (new)")
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
 	_, err := os.Stat(filepath.Join(e.dir, "cache", "turnip", "releases", testkit.MBID(1)+".json"))
 	assert.NoError(t, err, "a fetched release is cached even by -n")
@@ -162,7 +162,7 @@ func TestTagChooseAgain(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, searches)
-	assert.Contains(t, out, "release "+testkit.MBID(2)+" (from chosen")
+	assert.Contains(t, out, "release: "+testkit.MBID(2)+" (from chosen")
 	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
 
 	// Once turnip.toml is edited, its mb_release names the release.
@@ -210,7 +210,7 @@ func TestTagEditRelease(t *testing.T) {
 	editor(t, replace(`mb_release = "`+testkit.MBID(1)+`"`, `mb_release = "`+testkit.MBID(2)+`"`))
 	code, out, stderr := e.answer(t, "e\na\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "release "+testkit.MBID(2)+" (from turnip.toml")
+	assert.Contains(t, out, "release: "+testkit.MBID(2)+" (from turnip.toml")
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["ALBUM"])
 	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `mb_release = "`+testkit.MBID(2)+`"`)
 }
@@ -233,7 +233,7 @@ func TestTagRefresh(t *testing.T) {
 
 	code, out, _ = e.cmd(t, "tag", "--refresh", "-n", dir)
 	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "refreshed from MusicBrainz")
+	assert.Contains(t, out, "refreshed)")
 	assert.Contains(t, squash(out), "Track 2 -> Track 2 (remastered)")
 	assert.False(t, strings.Contains(out, "turnip.toml:"), "a refresh leaves turnip.toml alone")
 
@@ -258,7 +258,7 @@ func TestTagLostCacheIsARefresh(t *testing.T) {
 	srv.update(testkit.MBID(1), func(r *mb.Release) { r.Title = "Renamed" })
 	code, out, _ := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "from turnip.toml, refreshed from MusicBrainz")
+	assert.Contains(t, out, "from turnip.toml, refreshed)")
 	assert.Contains(t, squash(out), "Album -> Renamed")
 }
 

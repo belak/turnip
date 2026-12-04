@@ -304,26 +304,38 @@ func screen(in Input, p *Plan) {
 		t := review.Track{From: f.Name, To: p.Names[i], Length: f.Audio.Length}
 		s.Tracks = append(s.Tracks, t)
 	}
-	for _, m := range p.Moves {
-		if strings.HasPrefix(m.To, AsidePrefix) {
-			s.Notes = append(s.Notes, m.From+" moves aside to "+m.To+" first, to free its name")
-		}
-	}
-	if p.From != p.To {
-		s.Sections = append(s.Sections, review.Section{Title: review.FilesSection, Lines: files(in, p)})
-	}
+	s.Steps = steps(in, p)
 	p.Screen = s
 }
 
-// files describes the album directory's move: where it goes, the other
-// files that go with it, and the directories it may leave empty.
-func files(in Input, p *Plan) []string {
-	verb, also := "move", "also moved"
-	if in.Copy {
-		verb, also = "copy", "also copied"
+// steps is the move of the album directory, with the renames inside it,
+// the other files that go along, and the directories it may leave empty;
+// or, when the album stays, the renames alone. Import plans the rip with
+// Copy and names the files that go itself.
+func steps(in Input, p *Plan) []review.Step {
+	renamed, swapped := 0, []string{}
+	for _, m := range p.Moves {
+		if strings.HasPrefix(m.To, AsidePrefix) {
+			swapped = append(swapped, m.From)
+		} else {
+			renamed++
+		}
 	}
-	// The screen names p.From at its top.
-	lines := []string{verb + " to " + p.To + "/"}
+	var lines []string
+	if len(swapped) > 0 {
+		lines = append(lines, "through a temporary name: "+strings.Join(swapped, ", "))
+	}
+	if p.From == p.To {
+		if renamed == 0 {
+			return nil
+		}
+		return []review.Step{{Phase: "rename", Action: plural(renamed, "file", "files"), Lines: lines}}
+	}
+	st := review.Step{Phase: "move", Action: "album to " + p.To + "/"}
+	if renamed > 0 {
+		st.Lines = append(st.Lines, "rename: "+plural(renamed, "file", "files"))
+	}
+	st.Lines = append(st.Lines, lines...)
 	var with []string
 	for _, rel := range in.Album.Other {
 		top, _, nested := strings.Cut(rel, "/")
@@ -334,11 +346,18 @@ func files(in Input, p *Plan) []string {
 			with = append(with, top)
 		}
 	}
-	if len(with) > 0 {
-		lines = append(lines, review.List(also, with)...)
+	if len(with) > 0 && !in.Copy {
+		st.Lines = append(st.Lines, "with: "+strings.Join(with, ", "))
 	}
 	for _, d := range p.Prune {
-		lines = append(lines, "remove "+d+"/ if it is left empty")
+		st.Lines = append(st.Lines, "prune: "+d+"/ (if empty)")
 	}
-	return lines
+	return []review.Step{st}
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

@@ -31,9 +31,9 @@ func TestImport(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "import", "-n", src)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "copy to "+target+"/\n")
-	assert.Contains(t, out, "also copied:\n    rip.log\n")
-	assert.Contains(t, out, "not copied (filtered by import.*_sidecars):\n    list.m3u\n")
+	assert.Contains(t, out, "warning: skipped by import.*_sidecars: list.m3u\n")
+	assert.Contains(t, out, "STEPS\n  copy     3 files from the rip\n           with: rip.log\n")
+	assert.Contains(t, out, "  move     album to "+target+"/\n")
 	entries, err := os.ReadDir(e.root)
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(entries), "-n writes nothing under the root")
@@ -45,7 +45,7 @@ func TestImport(t *testing.T) {
 	assert.Contains(t, stderr, "  write 2/2 02 song2.flac\n")
 	assert.Contains(t, squash(stderr), "[ OK ] copy 3 files\n")
 	assert.NotContains(t, stderr, "\r")
-	assert.Contains(t, out, "imported to "+target+"/\n")
+	assert.Contains(t, out, "imported: "+target+"/\n")
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
 	assert.Equal(t, []string{"So What"}, readTags(t, filepath.Join(target, "01. So What.flac"))["TITLE"])
 	assert.Equal(t, "log", readFile(t, filepath.Join(target, "rip.log")))
@@ -64,7 +64,7 @@ func TestImportMove(t *testing.T) {
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, squash(stderr), "[ OK ] cleanup 3 files from the rip\n")
-	assert.Contains(t, out, "left in the rip, not imported: list.m3u\n")
+	assert.Contains(t, out, "left in the rip: list.m3u\n")
 	entries, err := os.ReadDir(src)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(entries))
@@ -126,7 +126,7 @@ func TestImportChooseAgain(t *testing.T) {
 	srv.add(testkit.Release(2, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"Other", "Blue"}}))
 	code, out, stderr := e.answer(t, "r\n"+testkit.MBID(2)+"\na\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "imported to "+target+"/\n")
+	assert.Contains(t, out, "imported: "+target+"/\n")
 	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), testkit.MBID(2))
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(target, "01. Other.flac"))["TITLE"])
 }
@@ -142,7 +142,7 @@ func TestImportMoveConfig(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "import", "--copy", "-n", src)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "the rip is left as it is")
+	assert.NotContains(t, out, "cleanup", "--copy keeps the rip")
 
 	code, _, stderr = e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
@@ -202,7 +202,7 @@ func TestImportCover(t *testing.T) {
 
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "write cover.jpg from folder.jpg (300x300 JPEG)")
+	assert.Contains(t, out, "source: folder.jpg, 300x300 JPEG\n  target: cover.jpg\n")
 	assert.NotContains(t, out, "folder.jpg (excluded", "art's image is not a sidecar")
 	assert.Equal(t, string(folder), readFile(t, filepath.Join(target, "cover.jpg")))
 	_, err := os.Stat(filepath.Join(target, "folder.jpg"))
@@ -221,7 +221,7 @@ func TestImportLargerCover(t *testing.T) {
 
 	code, out, stderr := e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "write cover.jpg from the Cover Art Archive (1200x1200 JPEG), larger than the rip's cover.jpg (300x300 JPEG)")
+	assert.Contains(t, out, "target: cover.jpg, replacing the rip's cover.jpg (300x300 JPEG)\n")
 	info, err := art.Inspect([]byte(readFile(t, filepath.Join(target, "cover.jpg"))))
 	assert.NoError(t, err)
 	assert.Equal(t, 1200, info.Width)

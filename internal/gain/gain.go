@@ -79,8 +79,6 @@ type Plan struct {
 	// Measure lists measurements to take before the tags can be planned.
 	Measure []Job
 	Edits   []retag.Edit
-	// Summary is the plan in one line, for fix's screen.
-	Summary string
 	Screen  review.Album
 	// in is what the plan was made from, for Executor to plan again once
 	// it has measured.
@@ -159,7 +157,6 @@ func Make(in Input) *Plan {
 			}
 		}
 	}
-	p.Summary = summary(in, p)
 	screen(in, p, want)
 	return p
 }
@@ -174,23 +171,21 @@ func gainTags(all map[string][]string) map[string][]string {
 	return out
 }
 
-func summary(in Input, p *Plan) string {
-	mode := "album gain"
-	if in.mode() == rsgain.Track {
-		mode = "track gain"
+// MeasureSteps is the step that measures ReplayGain, if the plan has
+// measurements to take.
+func (p *Plan) MeasureSteps() []review.Step {
+	n := 0
+	for _, j := range p.Measure {
+		n += len(j.Files)
 	}
-	switch {
-	case len(p.Measure) > 0:
-		n := 0
-		for _, j := range p.Measure {
-			n += len(j.Files)
-		}
-		return fmt.Sprintf("ReplayGain will be measured for %s (%s)", plural(n, "track", "tracks"), mode)
-	case len(p.Edits) > 0:
-		return fmt.Sprintf("ReplayGain will be written to %s (%s, measured before)", plural(len(p.Edits), "file", "files"), mode)
-	default:
-		return "ReplayGain is up to date (" + mode + ")"
+	if n == 0 {
+		return nil
 	}
+	mode := "album"
+	if p.Mode == intent.ModeTrack {
+		mode = "track"
+	}
+	return []review.Step{{Phase: "measure", Action: fmt.Sprintf("replaygain for %s (%s)", plural(n, "track", "tracks"), mode)}}
 }
 
 func plural(n int, one, many string) string {
@@ -202,7 +197,10 @@ func plural(n int, one, many string) string {
 
 func screen(in Input, p *Plan, want []map[string][]string) {
 	a := in.Album
-	s := review.Album{From: a.Dir, To: a.Dir, Notes: []string{p.Summary}}
+	s := review.Album{From: a.Dir, To: a.Dir, Steps: p.MeasureSteps()}
+	if len(p.Edits) > 0 {
+		s.Steps = append(s.Steps, review.Step{Phase: "write", Action: plural(len(p.Edits), "file", "files") + ": replaygain"})
+	}
 	if len(a.Files) > 0 {
 		v := a.Files[0].Values
 		s.Header = strings.Join(slices.DeleteFunc([]string{v.Get("album"), v.Get("albumartist")}, func(x string) bool { return x == "" }), " | ")

@@ -111,9 +111,10 @@ type Plan struct {
 	From Source
 	// Release is the target release, nil for a local album.
 	Release *mb.Release
-	// Intent is the turnip.toml to write: a new one, or the text the
-	// user saved in the editor. Nil leaves the file alone.
-	Intent []byte
+	// Intent is the turnip.toml to write: a new one (Created), or the
+	// text the user saved in the editor. Nil leaves the file alone.
+	Intent  []byte
+	Created bool
 	// Proposed is the turnip.toml the editor opens: what the plan would
 	// leave, written or not.
 	Proposed []byte
@@ -127,6 +128,18 @@ type Plan struct {
 	// Errors stop the apply; they are on the screen too.
 	Errors []string
 	Screen review.Album
+}
+
+// IntentSteps is the step that writes turnip.toml, if the plan writes it.
+func (p *Plan) IntentSteps() []review.Step {
+	switch {
+	case p.Intent == nil:
+		return nil
+	case p.Created:
+		return []review.Step{{Phase: "write", Action: intent.FileName + " (new)"}}
+	default:
+		return []review.Step{{Phase: "write", Action: intent.FileName + " (as edited)"}}
+	}
 }
 
 // Changes reports whether applying the plan writes anything to the album.
