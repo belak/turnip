@@ -51,8 +51,11 @@ file or the new one.
   matching uses. `--keep genre,lyrics` seeds overrides from the current
   tags into a new `turnip.toml`. Once the file exists, `--release`,
   `--local`, and `--keep` are refused with what to edit instead. The change screen waits for `[a] apply`, `[e] edit` (the
-  proposed `turnip.toml`, re-planned when saved), `[q] quit`, or `[v] show
-  all`.
+  proposed `turnip.toml`, re-planned when saved), `[r] release`, `[q]
+  quit`, or `[v] show all`. `r`, offered while the album has no
+  `turnip.toml` (saved or edited), reopens the release prompt with the
+  last search's results (searching first if there were none), and `s`
+  there goes back to the screen. `fix` and `import` have it too.
 - `rename [--root R] [-n] DIR` renames the audio files to the track
   template and moves the album directory to its template path under the
   root (`--root`, else `paths.root`), from the tags as they are. Other

@@ -91,8 +91,10 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			screen := importer.Screen(fp.plan.Screen, src, s.album, copied, left, o.move)
 			return &screen, true
 		},
-		proposed: func() []byte { return fp.tp.plan.Proposed },
-		replan:   fp.replan,
+		proposed:  func() []byte { return fp.tp.plan.Proposed },
+		replan:    fp.replan,
+		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },
+		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			copied, left := sel()
 			if err := importer.Copy(ctx, src, staging, copied, s.album, s.flac, a.progress); err != nil {

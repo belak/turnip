@@ -68,7 +68,8 @@ func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 			"[album] value, else MusicBrainz's. Tags outside tags.fields are\n" +
 			"removed; ReplayGain tags and pictures are left alone.\n\n" +
 			"The change screen waits for approval: [a] apply, [e] edit the\n" +
-			"proposed turnip.toml, [q] quit, [v] show all.",
+			"proposed turnip.toml, [r] choose the release again (while there is\n" +
+			"no turnip.toml), [q] quit, [v] show all.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
@@ -93,9 +94,11 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 		return err
 	}
 	return a.runReview(ctx, &reviewLoop{
-		plan:     func() (*review.Album, bool) { return &tp.plan.Screen, tp.plan.Changes() },
-		proposed: func() []byte { return tp.plan.Proposed },
-		replan:   tp.replan,
+		plan:      func() (*review.Album, bool) { return &tp.plan.Screen, tp.plan.Changes() },
+		proposed:  func() []byte { return tp.plan.Proposed },
+		replan:    tp.replan,
+		choose:    func(ctx context.Context) error { return a.chooseAgain(ctx, tp) },
+		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			ex := &tag.Executor{Writer: a.writer(s)}
 			if err := ex.Apply(ctx, tp.plan); err != nil {
@@ -116,24 +119,29 @@ func (a *app) applied(dir string, intentWritten bool, files int) {
 	fmt.Fprintf(a.stdout, "%s: %s\n", dir, strings.Join(parts, ", "))
 }
 
-// tagPlanner plans one album's tags and plans again after an edit.
+// tagPlanner plans one album's tags and plans again after an edit or
+// another release choice.
 type tagPlanner struct {
 	s       *session
 	refresh bool
 	in      tag.Input
 	plan    *tag.Plan
+	// search is the release prompt's, kept to show its results again.
+	search releaseSearch
 }
 
 // newTagPlanner chooses the target, asking on a terminal when nothing
 // names it, and makes the first plan. It returns errSkipped when the user
 // skipped the album.
 func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, refresh bool) (*tagPlanner, error) {
+	tp := &tagPlanner{s: s, refresh: refresh}
 	target, from, ok := tag.Choose(req, s.cur, s.album)
 	if !ok {
 		if !a.tty {
 			return nil, usageErr(fmt.Errorf("%s: no release; pass --release ID or --local, or run on a terminal to search", s.album.Dir))
 		}
-		if target, ok = a.chooseRelease(ctx, s); !ok {
+		fmt.Fprintf(a.stderr, "%s: %s, no release\n", s.album.Dir, plural(len(s.album.Files), "file", "files"))
+		if target, ok = a.chooseRelease(ctx, s, &tp.search, "skip"); !ok {
 			fmt.Fprintf(a.stdout, "%s: skipped\n", s.album.Dir)
 			return nil, errSkipped
 		}
@@ -146,10 +154,9 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 	if err := tag.CheckKeep(req.Keep, s.cfg.Tags.Fields); err != nil {
 		return nil, usageErr(err)
 	}
-	tp := &tagPlanner{s: s, refresh: refresh}
-	tp.in = tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, From: from, Fields: s.cfg.Tags.Fields, Keep: req.Keep,
-		FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle}
-	if err := tp.make(ctx, target); err != nil {
+	in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
+		Keep: req.Keep, FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle}
+	if err := tp.make(ctx, in); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {
 			return nil, usageErr(err)
 		}
@@ -158,12 +165,12 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 	return tp, nil
 }
 
-// make plans against target, fetching the releases it needs.
-func (tp *tagPlanner) make(ctx context.Context, target tag.Target) error {
-	in := tp.in
-	in.Target, in.Release, in.Fetched, in.Refresh = target, nil, false, false
-	if !target.Local {
-		r, err := tp.s.release(ctx, target.Release, tp.refresh)
+// make plans from in, fetching the release its target names. On an error
+// the planner keeps its last plan.
+func (tp *tagPlanner) make(ctx context.Context, in tag.Input) error {
+	in.Release, in.Fetched, in.Refresh = nil, false, false
+	if !in.Target.Local {
+		r, err := tp.s.release(ctx, in.Target.Release, tp.refresh)
 		if err != nil {
 			return err
 		}
@@ -184,9 +191,10 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	if err != nil {
 		return err
 	}
-	target, from, _ := tag.Choose(tag.Request{}, cur, tp.s.album)
-	tp.in.Cur, tp.in.From, tp.in.Keep = cur, from, nil
-	if err := tp.make(ctx, target); err != nil {
+	in := tp.in
+	in.Cur, in.Keep = cur, nil
+	in.Target, in.From, _ = tag.Choose(tag.Request{}, cur, tp.s.album)
+	if err := tp.make(ctx, in); err != nil {
 		if _, ok := errors.AsType[*intent.Error](err); ok {
 			return err
 		}
@@ -197,19 +205,51 @@ func (tp *tagPlanner) replan(ctx context.Context, text []byte) error {
 	return nil
 }
 
+// canChoose reports whether the release can be chosen again: only while
+// the album has no turnip.toml, on disk or edited. After that its
+// mb_release names the release.
+func (tp *tagPlanner) canChoose() bool { return tp.in.Cur == nil }
+
+// chooseAgain reopens the release prompt from the change screen, with the
+// results of the last search, and plans against what is picked. Backing
+// out keeps the plan; a release that cannot be planned reopens the
+// prompt.
+func (a *app) chooseAgain(ctx context.Context, tp *tagPlanner) error {
+	for {
+		target, ok := a.chooseRelease(ctx, tp.s, &tp.search, "back")
+		if !ok {
+			return ctx.Err()
+		}
+		in := tp.in
+		in.Target, in.From = target, tag.FromPrompt
+		err := tp.make(ctx, in)
+		if err == nil || ctx.Err() != nil {
+			return err
+		}
+		a.warn("%v", err)
+	}
+}
+
+// releaseSearch is the release prompt's query and the candidates it last
+// found.
+type releaseSearch struct {
+	title, artist string
+	cands         []tag.Candidate
+	// done is set once the query has been run.
+	done bool
+}
+
 // chooseRelease is the release prompt: search candidates, a pasted ID,
-// local, or skip. It reports false to skip.
-func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) {
-	title, artist := tag.Query(s.album)
-	fmt.Fprintf(a.stderr, "%s: %s, no release\n", s.album.Dir, plural(len(s.album.Files), "file", "files"))
-	var cands []tag.Candidate
+// local, or s, labelled back. It shows the search's last results, and
+// searches first when it has none. It reports false for s.
+func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, back string) (tag.Target, bool) {
 	search := func() {
-		cands = nil
-		if title == "" && artist == "" {
+		rs.cands, rs.done = nil, true
+		if rs.title == "" && rs.artist == "" {
 			fmt.Fprintln(a.stderr, "no album or artist in the tags to search for; use / to search")
 			return
 		}
-		results, err := s.mb.SearchReleases(ctx, title, artist)
+		results, err := s.mb.SearchReleases(ctx, rs.title, rs.artist)
 		if err != nil {
 			a.warn("search: %v", err)
 			return
@@ -220,19 +260,25 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 				full[id] = r.Release
 			}
 		}
-		cands = tag.Candidates(s.album, results, full)
-		if len(cands) == 0 {
-			fmt.Fprintf(a.stderr, "no releases found for %q by %q\n", title, artist)
+		rs.cands = tag.Candidates(s.album, results, full)
+		if len(rs.cands) == 0 {
+			fmt.Fprintf(a.stderr, "no releases found for %q by %q\n", rs.title, rs.artist)
 		}
-		for i, c := range cands {
+	}
+	show := func() {
+		for i, c := range rs.cands {
 			fmt.Fprintf(a.stderr, "  [%d] %s\n", i+1, c.Line)
 		}
 	}
-	search()
+	if !rs.done {
+		rs.title, rs.artist = tag.Query(s.album)
+		search()
+	}
+	show()
 	for {
-		keys := "[/] search  paste a release ID  [l] local  [s] skip:"
-		if len(cands) > 0 {
-			keys = fmt.Sprintf("[1-%d] pick  ", len(cands)) + keys
+		keys := "[/] search  paste a release ID  [l] local  [s] " + back + ":"
+		if len(rs.cands) > 0 {
+			keys = fmt.Sprintf("[1-%d] pick  ", len(rs.cands)) + keys
 		}
 		answer, ok := a.prompt(keys)
 		if !ok {
@@ -246,17 +292,18 @@ func (a *app) chooseRelease(ctx context.Context, s *session) (tag.Target, bool) 
 		case "l":
 			return tag.Target{Local: true}, true
 		case "/":
-			if t, ok := a.prompt(fmt.Sprintf("album [%s]:", title)); ok && t != "" {
-				title = t
+			if t, ok := a.prompt(fmt.Sprintf("album [%s]:", rs.title)); ok && t != "" {
+				rs.title = t
 			}
-			if t, ok := a.prompt(fmt.Sprintf("artist [%s]:", artist)); ok && t != "" {
-				artist = t
+			if t, ok := a.prompt(fmt.Sprintf("artist [%s]:", rs.artist)); ok && t != "" {
+				rs.artist = t
 			}
 			search()
+			show()
 			continue
 		}
-		if n := pick(answer, len(cands)); n > 0 {
-			return tag.Target{Release: cands[n-1].Release.ID}, true
+		if n := pick(answer, len(rs.cands)); n > 0 {
+			return tag.Target{Release: rs.cands[n-1].Release.ID}, true
 		}
 		if !mb.IsMBID(answer) {
 			a.warn("%q is not a MusicBrainz release ID", answer)

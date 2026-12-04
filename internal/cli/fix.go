@@ -88,6 +88,14 @@ func (fp *fixPlanner) replan(ctx context.Context, text []byte) error {
 	return fp.compose(ctx)
 }
 
+// chooseAgainFix reopens the release prompt, then plans the rest.
+func (a *app) chooseAgainFix(ctx context.Context, fp *fixPlanner) error {
+	if err := a.chooseAgain(ctx, fp.tp); err != nil {
+		return err
+	}
+	return fp.compose(ctx)
+}
+
 func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	req, err := o.request()
 	if err != nil {
@@ -110,9 +118,11 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 		return err
 	}
 	return a.runReview(ctx, &reviewLoop{
-		plan:     func() (*review.Album, bool) { return &fp.plan.Screen, fp.plan.Changes() },
-		proposed: func() []byte { return fp.tp.plan.Proposed },
-		replan:   fp.replan,
+		plan:      func() (*review.Album, bool) { return &fp.plan.Screen, fp.plan.Changes() },
+		proposed:  func() []byte { return fp.tp.plan.Proposed },
+		replan:    fp.replan,
+		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },
+		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			ex := a.fixExecutor(s)
 			if err := ex.Apply(ctx, fp.plan); err != nil {

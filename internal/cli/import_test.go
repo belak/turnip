@@ -114,6 +114,18 @@ func TestImportCrashAfterMove(t *testing.T) {
 	assert.Contains(t, out, src+": copied files removed")
 }
 
+// TestImportChooseAgain picks another release than the tags' from the
+// change screen; the copy is planned and tagged against it.
+func TestImportChooseAgain(t *testing.T) {
+	e, srv, src, target := importEnv(t)
+	srv.add(testkit.Release(2, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"Other", "Blue"}}))
+	code, out, stderr := e.answer(t, "r\n"+testkit.MBID(2)+"\na\n", "import", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, src+": imported to "+target+"/")
+	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), testkit.MBID(2))
+	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(target, "01. Other.flac"))["TITLE"])
+}
+
 // TestImportAlreadyImportedQuit quits fix's screen on an album already
 // imported: --move must leave the source alone.
 func TestImportAlreadyImportedQuit(t *testing.T) {

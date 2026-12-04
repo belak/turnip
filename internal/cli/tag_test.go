@@ -140,6 +140,39 @@ func TestTagPrompt(t *testing.T) {
 	assert.Contains(t, stderr, `"https://musicbrainz.org/release/`+testkit.MBID(2)+`" is not a MusicBrainz release ID`)
 }
 
+// TestTagChooseAgain picks another release from the change screen: r
+// searches when the tags named the release, s goes back, and r again
+// shows the same results without searching.
+func TestTagChooseAgain(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Title: "Album"}))
+	srv.add(testkit.Release(2, testkit.ReleaseOpts{Tracks: 2, Title: "Album"}))
+	dir := e.rip(t, "a", 2, "ALBUM", "Album", "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+
+	code, out, stderr := e.answer(t, "r\ns\nr\n"+testkit.MBID(2)+"\na\n", "tag", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, stderr, "[r] release")
+	assert.Equal(t, 2, strings.Count(stderr, "[s] back:"))
+	assert.Equal(t, 2, strings.Count(stderr, "[1] Album"), "results shown again")
+	searches := 0
+	for _, h := range srv.requests() {
+		if strings.HasPrefix(h, "search ") {
+			searches++
+		}
+	}
+	assert.Equal(t, 1, searches)
+	assert.Contains(t, out, "release "+testkit.MBID(2)+" (from chosen")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), testkit.MBID(2))
+
+	// Once turnip.toml is edited, its mb_release names the release.
+	other := e.rip(t, "b", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+	editor(t, replace("\n[album]\n", "\n[album]\ngenre = \"Jazz\"\n"))
+	code, _, stderr = e.answer(t, "e\nq\n", "tag", other)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, 1, strings.Count(stderr, "[r] release"))
+}
+
 func TestTagEdit(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)

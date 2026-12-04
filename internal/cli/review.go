@@ -17,12 +17,16 @@ import (
 // plan returns the current plan's screen, whose errors stop the apply,
 // and whether applying it changes anything. replan takes the text saved
 // in the editor; an *intent.Error from it reopens the editor with the
-// problems on top. A loop without proposed has no editor.
+// problems on top. A loop without proposed has no editor. choose reopens
+// the release prompt and plans again; it is offered while canChoose
+// reports true.
 type reviewLoop struct {
-	plan     func() (screen *review.Album, changes bool)
-	proposed func() []byte
-	replan   func(ctx context.Context, text []byte) error
-	apply    func(ctx context.Context) error
+	plan      func() (screen *review.Album, changes bool)
+	proposed  func() []byte
+	replan    func(ctx context.Context, text []byte) error
+	choose    func(ctx context.Context) error
+	canChoose func() bool
+	apply     func(ctx context.Context) error
 	// editFile is the editor's file, kept when the user quits.
 	editFile string
 }
@@ -36,7 +40,7 @@ func (a *app) show(s *review.Album, all bool) {
 
 // runReview drives the loop: a plan with nothing to do is up to date,
 // -n shows and stops, without a terminal nothing is applied, and on one
-// the user picks apply, edit, quit (errQuit), or show all.
+// the user picks apply, edit, release, quit (errQuit), or show all.
 func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 	if s, changes := l.plan(); !changes && len(s.Errors) == 0 {
 		fmt.Fprintf(a.stdout, "%s: up to date\n", s.From)
@@ -69,8 +73,15 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 		if l.proposed != nil {
 			choices = append(choices, choice{"e", "edit"})
 		}
+		if l.choose != nil && l.canChoose() {
+			choices = append(choices, choice{"r", "release"})
+		}
 		choices = append(choices, choice{"q", "quit"}, choice{"v", "show all"})
 		switch a.ask(choices) {
+		case "r":
+			if err := l.choose(ctx); err != nil {
+				return err
+			}
 		case "a":
 			if err := l.apply(ctx); err != nil {
 				return failureErr(err)
