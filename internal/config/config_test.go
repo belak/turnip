@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/assert/v2"
 
@@ -33,7 +34,10 @@ func TestDefault(t *testing.T) {
 		JPEGQuality: 90,
 		CoverNames:  []string{"cover", "front", "art", "album", "folder"},
 	}, cfg.Art)
-	assert.Equal(t, config.MusicBrainz{Contact: "https://forgejo.elwert.cloud/belak/turnip"}, cfg.MB)
+	assert.Equal(t, config.MusicBrainz{
+		Contact:           "https://forgejo.elwert.cloud/belak/turnip",
+		DurationTolerance: config.Duration(3 * time.Second),
+	}, cfg.MB)
 	assert.Equal(t, config.Helpers{FLAC: "flac", RSGain: "rsgain"}, cfg.Helpers)
 	assert.Equal(t, config.Import{IncludeSidecars: []string{"**"}, ExcludeSidecars: []string{"*.m3u", "*.m3u8"}}, cfg.Import)
 }
@@ -53,12 +57,15 @@ pattern = 'x'
 with = "y"
 [tags]
 fields = ["title", "album", "albumartist", "genre"]
+[musicbrainz]
+duration_tolerance = "1m30s"
 `))
 	assert.NoError(t, err)
 	assert.Equal(t, "/music", cfg.Paths.Root)
 	assert.Equal(t, []config.Replace{{Pattern: "x", With: "y"}}, cfg.Paths.Replace)
 	assert.Equal(t, config.Default().Paths.Album, cfg.Paths.Album)
 	assert.Equal(t, []string{"title", "album", "albumartist", "genre"}, cfg.Tags.Fields)
+	assert.Equal(t, config.Duration(90*time.Second), cfg.MB.DurationTolerance)
 }
 
 func TestParseErrors(t *testing.T) {
@@ -79,6 +86,8 @@ func TestParseErrors(t *testing.T) {
 		{"featured artists", "[tags]\nfeatured_artists = \"album\"\n", `tags.featured_artists: must be "artist" or "title", not "album"`},
 		{"art quality", "[art]\njpeg_quality = 0\n", "art.jpeg_quality: must be between 1 and 100"},
 		{"bad glob", "[import]\ninclude_sidecars = [\"[\"]\n", "import.include_sidecars"},
+		{"bad duration", "[musicbrainz]\nduration_tolerance = \"3\"\n", "missing unit in duration"},
+		{"negative duration", "[musicbrainz]\nduration_tolerance = \"-1s\"\n", "musicbrainz.duration_tolerance: must not be negative"},
 		{"empty helper", "[helpers]\nflac = \"\"\n", "helpers.flac: must not be empty"},
 	}
 	for _, c := range cases {

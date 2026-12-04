@@ -27,10 +27,6 @@ const (
 // LostFlag marks a removed tag whose value nothing replaces.
 const LostFlag = "nothing replaces it; keep it with e or --keep"
 
-// DurationGap is how far a file's duration may be from its release
-// track's before the screen highlights it.
-const DurationGap = 3 * time.Second
-
 // Album is one album's changes.
 type Album struct {
 	// Header names the album: title, artist, year and country, label.
@@ -44,6 +40,9 @@ type Album struct {
 	Errors   []string
 	Warnings []string
 	Tracks   []Track
+	// Tolerance is how far a track's duration may be from its release
+	// track's before the screen flags it.
+	Tolerance time.Duration
 	// Sections are titled blocks after the tracks, such as the cover.
 	Sections []Section
 	// Steps are what applying the plan does, in order, named as the
@@ -266,7 +265,7 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 				own = append(own, c)
 			}
 		}
-		if l := lengths(t, o); l != "" {
+		if l := lengths(t, a.Tolerance, o); l != "" {
 			line += " " + l
 		}
 		if any && !t.changed() {
@@ -278,7 +277,7 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 }
 
 // fit is a line on how the tracks' durations fit their release tracks':
-// that they fit, or how many are off by more than DurationGap with the
+// that they fit, or how many are off by more than a.Tolerance with the
 // largest and total gaps, and how many the release has no length for. It
 // is empty without a release.
 func fit(a *Album, o Options) string {
@@ -292,7 +291,7 @@ func fit(a *Album, o Options) string {
 		known++
 		gap := (t.Length - t.Want).Abs()
 		largest, total = max(largest, gap), total+gap
-		if gap > DurationGap {
+		if gap > a.Tolerance {
 			off++
 		}
 	}
@@ -301,8 +300,8 @@ func fit(a *Album, o Options) string {
 	}
 	s := "durations: fit the release"
 	if off > 0 {
-		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %ds (largest gap %s, %s in total)",
-			plural(off, "track", "tracks"), int(DurationGap/time.Second), gap(largest), gap(total)))
+		s = o.paint(yellow, fmt.Sprintf("durations: %s off by more than %v (largest gap %s, %s in total)",
+			plural(off, "track", "tracks"), a.Tolerance, gap(largest), gap(total)))
 	}
 	if unknown > 0 {
 		s += fmt.Sprintf("; no length on the release for %s", plural(unknown, "track", "tracks"))
@@ -396,13 +395,13 @@ func TextParts(tracks []Track) []string {
 }
 
 // lengths is a track's duration, and its release track's when known, in
-// parentheses, flagged when the gap is over DurationGap. Only a flagged
-// one is shown unless every tag is.
-func lengths(t Track, o Options) string {
+// parentheses, flagged when the gap is over tolerance. Only a flagged one
+// is shown unless every tag is.
+func lengths(t Track, tolerance time.Duration, o Options) string {
 	s := duration(t.Length)
 	if t.Want > 0 {
 		s += "; MusicBrainz " + duration(t.Want)
-		if (t.Length - t.Want).Abs() > DurationGap {
+		if (t.Length - t.Want).Abs() > tolerance {
 			return o.paint(yellow, "("+s+" !)")
 		}
 	}

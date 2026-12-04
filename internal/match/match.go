@@ -15,10 +15,6 @@ import (
 	"github.com/belak/turnip/internal/meta"
 )
 
-// Tolerance is how far a file's duration may be from its release track's
-// for a match by disc and number.
-const Tolerance = 3 * time.Second
-
 // Local is one file of the album being matched.
 type Local struct {
 	// Name is the file name, for display.
@@ -118,8 +114,8 @@ func (l Local) Number() (int, bool) {
 // Map maps files onto release tracks and returns each file's
 // release-track ID, or "" when unmapped: by release-track ID, then by
 // recording ID when exactly one free track has it, then by disc and
-// track number with durations within Tolerance. Each release track takes
-// at most one file.
+// track number, whatever the durations. Each release track takes at most
+// one file.
 func Map(r *mb.Release, locals []Local) []string {
 	ids := make([]string, len(locals))
 	refs := r.Tracks()
@@ -159,28 +155,23 @@ func Map(r *mb.Release, locals []Local) []string {
 			continue
 		}
 		for _, t := range refs {
-			if t.Disc != l.Disc() || t.Track.Position != n || taken[t.Track.ID] {
-				continue
-			}
-			if ms, ok := t.Track.LengthMS(); ok && l.Length > 0 && within(l.Length, ms) {
+			if t.Disc == l.Disc() && t.Track.Position == n && !taken[t.Track.ID] {
 				assign(i, t.Track.ID)
+				break
 			}
-			break
 		}
 	}
 	return ids
 }
 
-func within(d time.Duration, ms int) bool {
-	diff := d - time.Duration(ms)*time.Millisecond
-	return diff.Abs() <= Tolerance
-}
-
 // Prefs are the configured media and country preferences, earliest
-// first. An entry may list alternatives separated by "|".
+// first, and how far a file's duration may be from its release track's
+// for a candidate's durations to fit. An entry may list alternatives
+// separated by "|".
 type Prefs struct {
 	Media     []string
 	Countries []string
+	Tolerance time.Duration
 }
 
 // rank returns the index of the first preference any value matches,
@@ -208,7 +199,7 @@ type Candidate struct {
 	CountDiff int
 	// Checked is set when the durations were compared: the full release
 	// is known, has the files' track count, and every length is known.
-	// Fits is then set when each is within Tolerance; Distance is their
+	// Fits is then set when each is within Prefs.Tolerance; Distance is their
 	// total difference.
 	Checked  bool
 	Fits     bool
@@ -254,7 +245,7 @@ func (c *Candidate) Score(locals []Local, prefs Prefs) {
 		}
 		diff := (l - time.Duration(ms)*time.Millisecond).Abs()
 		dist += diff
-		if diff > Tolerance {
+		if diff > prefs.Tolerance {
 			fits = false
 		}
 	}

@@ -55,9 +55,10 @@ func mockup() *Album {
 		return time.Duration(min)*time.Minute + time.Duration(sec)*time.Second
 	}
 	return &Album{
-		Header: "Kind of Blue | Miles Davis | 1997 US | Columbia CK 64935",
-		From:   "rips/kind-of-blue",
-		To:     "Miles Davis/Kind of Blue (1997)",
+		Header:    "Kind of Blue | Miles Davis | 1997 US | Columbia CK 64935",
+		From:      "rips/kind-of-blue",
+		To:        "Miles Davis/Kind of Blue (1997)",
+		Tolerance: 3 * time.Second,
 		Tracks: []Track{
 			tr("01 So What.flac", "01. So What.flac", m(9, 22), m(9, 25), with()...),
 			tr("02. Freddie Freeloader.flac", "02. Freddie Freeloader.flac", m(9, 46), m(9, 46), with()...),

@@ -38,8 +38,9 @@ file it is on, then ends as `[  OK  ]`, or `[FAILED]` where it stopped. `-v`
 own, as a log.
 
 The change screen shows what the approval rests on: the release and
-whether the durations fit it (when a track is off by more than 3s, how
-many are, with the largest and total gaps), the fields that change,
+whether the durations fit it (when a track is off by more than
+`musicbrainz.duration_tolerance`, 3s by default, how many are, with the
+largest and total gaps), the fields that change,
 every track with its rename (`(unchanged)` when others change), in
 DROPPED the values nothing replaces and the other tags removed, in ART
 the cover's source and target, and in STEPS what applying does, in
@@ -56,7 +57,9 @@ means what no tag does. `v` shows every tag and every duration.
   `MUSICBRAINZ_ALBUMID` every file has, else a prompt that searches
   MusicBrainz (pick `1-9`, `/` to search again, paste a release ID, `l`
   local, `s` skip). Files map to release tracks by their
-  `MUSICBRAINZ_RELEASETRACKID`, else by recording, number, and duration.
+  `MUSICBRAINZ_RELEASETRACKID`, else by recording, else by disc and
+  track number whatever the durations; the screen flags a duration off by
+  more than the tolerance.
   A medium's hidden pregap track is track 0 (`00. Title.flac`), whether or
   not the rip includes it.
   Each field is the file's own `[track]` value in `turnip.toml`, else the
@@ -182,6 +185,9 @@ featured_artists = "title"  # "Song (feat. B)" by "A"; default "artist": "A feat
 [import]
 move = true               # remove what import copied from the rip; --copy keeps it
 exclude_sidecars = ["*.m3u", "*.m3u8", "*.cue"]  # non-audio files import leaves
+
+[musicbrainz]
+duration_tolerance = "10s"  # flag and rank lower beyond this; default "3s"
 
 [helpers]
 flac = "flac"             # a name on PATH, or a path

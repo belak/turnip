@@ -5,6 +5,8 @@
 package tag
 
 import (
+	"time"
+
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
@@ -97,6 +99,9 @@ type Input struct {
 	// FeaturedInTitle puts a track's featured artists in its title
 	// (tags.featured_artists = "title").
 	FeaturedInTitle bool
+	// Tolerance is how far a file's duration may be from its release
+	// track's before the screen flags it.
+	Tolerance time.Duration
 	// Keep lists the fields to seed as overrides from the tags, when
 	// turnip.toml is new.
 	Keep []string

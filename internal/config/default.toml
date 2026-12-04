@@ -116,6 +116,10 @@ cover_names = ["cover", "front", "art", "album", "folder"]
 [musicbrainz]
 # Named in the User-Agent, as MusicBrainz asks.
 contact = "https://forgejo.elwert.cloud/belak/turnip"
+# How far a file's duration may be from its release track's before the
+# change screen flags it and search ranks the release lower. Files map by
+# number whatever their durations.
+duration_tolerance = "3s"
 
 # Looked up on PATH unless a path is given.
 [helpers]

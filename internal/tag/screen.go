@@ -79,7 +79,8 @@ func (pl *planner) refreshed() bool {
 
 func (pl *planner) screen() {
 	p := pl.p
-	s := review.Album{From: pl.in.Album.Dir, To: pl.in.Album.Dir, Errors: p.Errors, Warnings: pl.warnings}
+	s := review.Album{From: pl.in.Album.Dir, To: pl.in.Album.Dir, Errors: p.Errors, Warnings: pl.warnings,
+		Tolerance: pl.in.Tolerance}
 	r := pl.in.Release
 	line, source := "release: local", "from "+string(pl.from())
 	if r != nil {

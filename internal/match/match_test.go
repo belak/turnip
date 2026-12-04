@@ -40,16 +40,17 @@ func local(number, disc string, length time.Duration, kv ...string) Local {
 }
 
 func TestMap(t *testing.T) {
-	r := release([]int{100000, 200000}, []int{300000})
+	r := release([]int{100000, 200000, 300000}, []int{300000})
 	locals := []Local{
 		local("2", "1", 201*time.Second),
 		local("9", "9", time.Second, "MUSICBRAINZ_RELEASETRACKID", "rtb1"),
-		local("1", "1", 110*time.Second), // too far from 100 s
+		local("3", "1", 310*time.Second), // far from 300 s, but the number decides
 		local("", "", 0, "MUSICBRAINZ_TRACKID", "rec-rta1"),
 		local("2", "1", 200*time.Second), // its track is taken
+		local("4", "1", 400*time.Second), // no such track
 	}
 	m := Map(r, locals)
-	assert.Equal(t, []string{"rta2", "rtb1", "", "rta1", ""}, m)
+	assert.Equal(t, []string{"rta2", "rtb1", "rta3", "rta1", "", ""}, m)
 
 	// A release track ID the release lacks is no match.
 	m = Map(r, []Local{local("", "", 0, "MUSICBRAINZ_RELEASETRACKID", "gone")})
@@ -59,8 +60,8 @@ func TestMap(t *testing.T) {
 func TestMapUnknownLength(t *testing.T) {
 	r := release([]int{100000})
 	r.Media[0].Tracks[0].Length = nil
-	m := Map(r, []Local{local("1", "", 100*time.Second)})
-	assert.Equal(t, []string{""}, m)
+	m := Map(r, []Local{local("1", "", 100*time.Second), local("1", "", 0)})
+	assert.Equal(t, []string{"rta1", ""}, m, "lengths do not matter; the second file finds its track taken")
 }
 
 func TestParseHint(t *testing.T) {
@@ -100,7 +101,7 @@ func TestParseHint(t *testing.T) {
 
 func TestRank(t *testing.T) {
 	locals := []Local{local("1", "", 100*time.Second), local("2", "", 200*time.Second)}
-	prefs := Prefs{Media: []string{"CD", "Digital Media|File"}, Countries: []string{"US", "GB|UK", "Europe"}}
+	prefs := Prefs{Media: []string{"CD", "Digital Media|File"}, Countries: []string{"US", "GB|UK", "Europe"}, Tolerance: 3 * time.Second}
 
 	mk := func(id string, score int, format, country string, full *mb.Release, count int) *Candidate {
 		r := &mb.Release{ID: id, Score: score, Country: country, TrackCount: count, Media: []mb.Medium{{Format: format, TrackCount: count}}}
@@ -131,6 +132,10 @@ func TestRank(t *testing.T) {
 	}
 	assert.Equal(t, []string{"cd-fits", "cd-us", "file-gb", "vinyl", "cd-durations-off", "three-tracks"}, got)
 	assert.Equal(t, 2, cands[0].Country, "Europe matches the area name")
+
+	c := &Candidate{Release: off, Full: off}
+	c.Score(locals, Prefs{Tolerance: time.Minute})
+	assert.True(t, c.Checked && c.Fits, "a wider tolerance fits")
 }
 
 func TestPregap(t *testing.T) {
@@ -147,7 +152,7 @@ func TestPregap(t *testing.T) {
 
 	for _, locals := range [][]Local{with, with[1:]} {
 		c := &Candidate{Release: r, Full: r}
-		c.Score(locals, Prefs{})
+		c.Score(locals, Prefs{Tolerance: 3 * time.Second})
 		assert.Equal(t, 0, c.CountDiff, "%d files", len(locals))
 		assert.True(t, c.Checked && c.Fits, "%d files", len(locals))
 	}

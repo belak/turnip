@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -79,10 +80,29 @@ type Art struct {
 	CoverNames  []string `toml:"cover_names"`
 }
 
-// MusicBrainz configures the web service client.
+// MusicBrainz configures the web service client and comparing an album
+// with its releases.
 type MusicBrainz struct {
 	// Contact is named in the User-Agent, as MusicBrainz asks.
 	Contact string `toml:"contact"`
+	// DurationTolerance is how far a file's duration may be from its
+	// release track's before the screen flags it and search ranks the
+	// release lower.
+	DurationTolerance Duration `toml:"duration_tolerance"`
+}
+
+// Duration is a duration written as a string time.ParseDuration reads,
+// such as "3s".
+type Duration time.Duration
+
+// UnmarshalText parses the duration.
+func (d *Duration) UnmarshalText(b []byte) error {
+	v, err := time.ParseDuration(string(b))
+	if err != nil {
+		return err
+	}
+	*d = Duration(v)
+	return nil
 }
 
 // Helpers names the helper programs: a name looked up on PATH, or a path.
@@ -255,6 +275,9 @@ func (c *Config) validate() error {
 	}
 	if c.Art.JPEGQuality < 1 || c.Art.JPEGQuality > 100 {
 		add("art.jpeg_quality: must be between 1 and 100")
+	}
+	if c.MB.DurationTolerance < 0 {
+		add("musicbrainz.duration_tolerance: must not be negative")
 	}
 	if c.Helpers.FLAC == "" {
 		add("helpers.flac: must not be empty")

@@ -269,6 +269,48 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
 
+=== TestScreens/a_file_far_from_its_track's_duration_maps_by_number
+Kind of Blue | Miles Davis | 1997 US | CK 1
+/music/Miles Davis/Kind of Blue/
+release: 00000000-0000-4000-8000-000000000001 (from tags)
+durations: 1 track off by more than 3s (largest gap 10s, 10s in total)
+
+ALBUM (every track)
+  ALBUM: Kind Of Blue -> Kind of Blue
+  DATE: + 1997
+  ORIGINALDATE: + 1959-08-17
+  ARTIST: + Miles Davis
+  DISCNUMBER: + 1
+
+TRACKS
+  01 so what.flac
+  02 freddie.flac (0:10; MusicBrainz 0:00 !)
+  03 blue.flac
+    TITLE: Blue In Green -> Blue in Green
+
+DROPPED
+  GENRE: Jazz
+    (nothing replaces it; keep with e or --keep)
+  also removed: COMMENT
+
+STEPS
+  write    turnip.toml (new)
+  write    3 files: tags, ids
+
+3 tracks, 6 values changed, 1 value dropped, 1 tag removed
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."53d8a1f983012650e14f977db9149e23"]   # 1. So What
+
+[track."58d7b5d825e8111b1026a9209fc879df"]   # 2. Freddie Freeloader
+
+[track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
+
 === TestScreens/other_spellings_of_written_fields
 FEZ | Disasterpeace | local
 /music/Miles Davis/Kind of Blue/

@@ -3,6 +3,7 @@ package tag_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/assert/v2"
 
@@ -234,6 +235,21 @@ func TestScreens(t *testing.T) {
 			"04 bonus.flac maps to no track on the release; fix the files by hand or tag with --local",
 		}, p.Errors)
 		assert.NotZero(t, p.Proposed, "the editor still opens")
+	})
+
+	t.Run("a file far from its track's duration maps by number", func(t *testing.T) {
+		a := rip()
+		for i := range a.Files {
+			delete(a.Files[i].Tags, "MUSICBRAINZ_RELEASETRACKID")
+			a.Files[i].Values = meta.FromTags(a.Files[i].Tags)
+		}
+		a.Files[1].Audio.Length = 10 * time.Second
+		in := input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in.Tolerance = 3 * time.Second
+		p := make_(t, in)
+		record(t.Name(), p)
+		assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
+		assert.Equal(t, []string{"rt-1-2"}, p.Edits[1].Change.Text["MUSICBRAINZ_RELEASETRACKID"])
 	})
 
 	t.Run("a local album without a title", func(t *testing.T) {

@@ -57,7 +57,7 @@ func Locals(a *inspect.Album) []match.Local {
 // most MaxCandidates.
 func NeedFull(a *inspect.Album, results []mb.Release) []string {
 	var out []string
-	for _, c := range rank(a, results, nil) {
+	for _, c := range rank(a, results, nil, 0) {
 		if len(out) == MaxCandidates {
 			break
 		}
@@ -69,10 +69,11 @@ func NeedFull(a *inspect.Album, results []mb.Release) []string {
 }
 
 // Candidates ranks search results against the album, with full holding
-// the looked-up releases by ID, and describes the best MaxCandidates.
-func Candidates(a *inspect.Album, results []mb.Release, full map[string]*mb.Release) []Candidate {
+// the looked-up releases by ID and tolerance how far a duration may be
+// from its release track's to fit, and describes the best MaxCandidates.
+func Candidates(a *inspect.Album, results []mb.Release, full map[string]*mb.Release, tolerance time.Duration) []Candidate {
 	var out []Candidate
-	for _, c := range rank(a, results, full) {
+	for _, c := range rank(a, results, full, tolerance) {
 		if len(out) == MaxCandidates {
 			break
 		}
@@ -99,12 +100,12 @@ func Candidates(a *inspect.Album, results []mb.Release, full map[string]*mb.Rele
 	return out
 }
 
-func rank(a *inspect.Album, results []mb.Release, full map[string]*mb.Release) []*match.Candidate {
+func rank(a *inspect.Album, results []mb.Release, full map[string]*mb.Release, tolerance time.Duration) []*match.Candidate {
 	locals := Locals(a)
 	cands := make([]*match.Candidate, len(results))
 	for i := range results {
 		c := &match.Candidate{Release: &results[i], Full: full[results[i].ID]}
-		c.Score(locals, match.Prefs{})
+		c.Score(locals, match.Prefs{Tolerance: tolerance})
 		cands[i] = c
 	}
 	match.Rank(cands)

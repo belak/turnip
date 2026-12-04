@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/peterbourgon/ff/v4"
 
@@ -162,7 +163,8 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 		return nil, usageErr(err)
 	}
 	in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
-		Keep: req.Keep, FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle}
+		Keep: req.Keep, FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle,
+		Tolerance: time.Duration(s.cfg.MB.DurationTolerance)}
 	if err := tp.make(ctx, in); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {
 			return nil, usageErr(err)
@@ -267,7 +269,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 				full[id] = r.Release
 			}
 		}
-		rs.cands = tag.Candidates(s.album, results, full)
+		rs.cands = tag.Candidates(s.album, results, full, time.Duration(s.cfg.MB.DurationTolerance))
 		if len(rs.cands) == 0 {
 			fmt.Fprintf(a.stderr, "no releases found for %q by %q\n", rs.title, rs.artist)
 		}
