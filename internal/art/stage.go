@@ -49,18 +49,18 @@ type Input struct {
 	// Import plans for an import: the target gets a cover file written
 	// from the chosen image, and the rip's cover files and chosen image
 	// are not copied. A rip's cover file is only a candidate, as with
-	// Refresh: the largest image wins. Chosen, set when planning the
-	// import's copy, is the image the plan on the rip chose; the copy has
-	// neither.
+	// Refresh: the largest image wins.
 	Import bool
-	Chosen *Image
+	// RipChoice, set when planning the import's copy, is the image the
+	// plan on the rip chose (its Plan.Chosen); the copy has neither.
+	RipChoice *Image
 }
 
 // NeedsRemote reports whether the plan needs the Cover Art Archive's
 // front: an album-mode album with a release and no cover file, a
 // refresh, or an import's rip.
 func NeedsRemote(in Input) bool {
-	return in.Mode != intent.ModeTrack && in.Chosen == nil && in.Release != "" &&
+	return in.Mode != intent.ModeTrack && in.RipChoice == nil && in.Release != "" &&
 		(len(in.Covers) == 0 || in.Refresh || in.Import)
 }
 
@@ -134,14 +134,14 @@ func Make(in Input) *Plan {
 	var chosen *candidate
 	line := ""
 	switch {
-	case in.Chosen != nil:
-		info, err := Inspect(in.Chosen.Data)
+	case in.RipChoice != nil:
+		info, err := Inspect(in.RipChoice.Data)
 		if err != nil {
 			fail("cover: %v", err)
 			screen(in, p, nil)
 			return p
 		}
-		chosen = &candidate{*in.Chosen, info}
+		chosen = &candidate{*in.RipChoice, info}
 	case len(covers) == 1 && !in.Refresh && !in.Import:
 		chosen = &covers[0]
 		line = fmt.Sprintf("keep %s (%s)", chosen.img.Name, dims(chosen.info))
@@ -198,7 +198,7 @@ func Make(in Input) *Plan {
 		switch {
 		case chosen.img.Name == name:
 			line = fmt.Sprintf("copy %s (%s)", name, dims(chosen.info))
-		case len(covers) == 1 && in.Chosen == nil:
+		case len(covers) == 1 && in.RipChoice == nil:
 			line += fmt.Sprintf(", larger than the rip's %s (%s)", covers[0].img.Name, dims(covers[0].info))
 		}
 		for _, c := range covers {
@@ -277,7 +277,7 @@ func holds(f inspect.File, data []byte) bool {
 }
 
 func dims(i Info) string {
-	return fmt.Sprintf("%d×%d %s", i.Width, i.Height, strings.ToUpper(i.Format))
+	return fmt.Sprintf("%d×%d %s", i.Width, i.Height, strings.ToUpper(string(i.Format)))
 }
 
 func plural(n int, one, many string) string {

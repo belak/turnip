@@ -41,9 +41,9 @@ type Env struct {
 	// Root is the absolute, symlink-free root the album moves under.
 	Root  string
 	Phase Phase
-	// Cover, for ImportCopy, is the image the rip's plan chose (see
+	// RipChoice, for ImportCopy, is the image the rip's plan chose (see
 	// art.Input).
-	Cover *art.Image
+	RipChoice *art.Image
 }
 
 // Phase is which plan of an album fix makes.
@@ -78,7 +78,7 @@ func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, 
 	if in.Gain, err = gain.Load(env.Cache, gain.Input{Album: a, Mode: t.Gain}); err != nil {
 		return in, err
 	}
-	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy, Import: env.Phase != Standalone, Chosen: env.Cover}
+	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy, Import: env.Phase != Standalone, RipChoice: env.RipChoice}
 	if !t.Target.Local {
 		ai.Release = t.Target.Release
 	}

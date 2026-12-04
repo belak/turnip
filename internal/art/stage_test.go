@@ -248,10 +248,10 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, "write cover.jpg from folder.jpg (1200×1200 JPEG)", onRip.Lines[0])
 	assert.Equal(t, []string{"folder.jpg"}, onRip.Uses)
 
-	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Chosen: onRip.Chosen})
+	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, RipChoice: onRip.Chosen})
 	assert.Equal(t, onRip.Lines, onCopy.Lines, "the copy has no folder.jpg; the choice carries over")
 	assert.Equal(t, onRip.Cover, onCopy.Cover)
-	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Chosen: onRip.Chosen}))
+	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", RipChoice: onRip.Chosen}))
 
 	// The rip's cover file is a candidate, not the cover: a larger Cover
 	// Art Archive front wins, and the rip's file is still left out.

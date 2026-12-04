@@ -7,7 +7,6 @@ package art
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -20,10 +19,13 @@ import (
 	"github.com/belak/turnip/internal/config"
 )
 
+// Format is an image format, as image.DecodeConfig names it.
+type Format string
+
 // Formats Turnip handles.
 const (
-	JPEG = "jpeg"
-	PNG  = "png"
+	JPEG Format = "jpeg"
+	PNG  Format = "png"
 )
 
 // CoverStem is the file name of the cover, before its extension.
@@ -43,7 +45,7 @@ func FromConfig(c config.Art) Policy {
 
 // Info describes an image.
 type Info struct {
-	Format      string
+	Format      Format
 	Width       int
 	Height      int
 	Progressive bool
@@ -52,10 +54,11 @@ type Info struct {
 // Inspect reads an image's format, size, and, for JPEG, whether it is
 // progressive.
 func Inspect(data []byte) (Info, error) {
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, name, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return Info{}, fmt.Errorf("decode image: %w", err)
 	}
+	format := Format(name)
 	if format != JPEG && format != PNG {
 		return Info{}, fmt.Errorf("unsupported image format %s", format)
 	}
@@ -67,7 +70,7 @@ func Inspect(data []byte) (Info, error) {
 }
 
 // Ext returns the file extension for a format.
-func Ext(format string) string {
+func Ext(format Format) string {
 	if format == PNG {
 		return ".png"
 	}
@@ -75,7 +78,7 @@ func Ext(format string) string {
 }
 
 // MIME returns the MIME type for a format.
-func MIME(format string) string {
+func MIME(format Format) string {
 	if format == PNG {
 		return "image/png"
 	}
@@ -135,7 +138,7 @@ func fit(img image.Image, maxSide int) image.Image {
 	return dst
 }
 
-func encode(img image.Image, format string, quality int) ([]byte, error) {
+func encode(img image.Image, format Format, quality int) ([]byte, error) {
 	var buf bytes.Buffer
 	var err error
 	switch format {
@@ -145,7 +148,7 @@ func encode(img image.Image, format string, quality int) ([]byte, error) {
 	case PNG:
 		err = png.Encode(&buf, img)
 	default:
-		err = errors.New("unsupported format " + format)
+		err = fmt.Errorf("unsupported format %s", format)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("encode image: %w", err)

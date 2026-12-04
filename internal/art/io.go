@@ -19,11 +19,8 @@ import (
 // IsCoverFile reports whether a file in the album directory is the cover
 // file: cover.jpg or cover.png, in any case.
 func IsCoverFile(name string) bool {
-	switch strings.ToLower(name) {
-	case "cover.jpg", "cover.png":
-		return true
-	}
-	return false
+	name = strings.ToLower(name)
+	return name == CoverStem+Ext(JPEG) || name == CoverStem+Ext(PNG)
 }
 
 // ReadLocal reads the album directory's cover files and the other images

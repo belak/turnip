@@ -137,7 +137,7 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 		return nil, err
 	}
 	env := fp.env
-	env.Phase, env.Cover = fix.ImportCopy, fp.plan.Art.Chosen
+	env.Phase, env.RipChoice = fix.ImportCopy, fp.plan.Art.Chosen
 	in, plan, err := importer.PlanCopy(ctx, env, s.album, s.cur, fp.tp.in)
 	if err != nil {
 		return nil, failureErr(err)

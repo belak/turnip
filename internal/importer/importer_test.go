@@ -263,7 +263,7 @@ func TestPlanCopy(t *testing.T) {
 		c, err := inspect.Read(ctx, staging, inspect.Options{})
 		assert.NoError(t, err)
 		copyEnv := env
-		copyEnv.Cover = before.Art.Chosen
+		copyEnv.RipChoice = before.Art.Chosen
 		return c, copyEnv
 	}
 
