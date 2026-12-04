@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/config"
@@ -95,6 +96,19 @@ func Copy(ctx context.Context, src, dst string, files []string, a *inspect.Album
 		}
 	}
 	crash.Point(crash.ImportStaged)
+	return nil
+}
+
+// RemoveStaging removes a staged copy, and the staging directory under
+// root when that leaves it empty.
+func RemoveStaging(root, staging string) error {
+	if err := os.RemoveAll(staging); err != nil {
+		return fmt.Errorf("remove staging: %w", err)
+	}
+	err := os.Remove(filepath.Join(root, StagingDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) {
+		return fmt.Errorf("remove staging: %w", err)
+	}
 	return nil
 }
 

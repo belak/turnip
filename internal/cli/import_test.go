@@ -110,8 +110,8 @@ func TestImportCrashAfterMove(t *testing.T) {
 	assert.Contains(t, out, src+": copied files removed")
 }
 
-// TestImportCrashInStaging kills import after the copy is staged. The next
-// run removes the leftover staging and imports again.
+// TestImportCrashInStaging kills import after the copy is staged. -n
+// leaves the leftover alone; the next run replaces it and imports again.
 func TestImportCrashInStaging(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	e.crashAt(t, crash.ImportStaged, "a\n", "import", src)
@@ -119,7 +119,13 @@ func TestImportCrashInStaging(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(staging))
 
-	code, _, stderr := e.answer(t, "a\n", "import", src)
+	code, _, stderr := e.cmd(t, "import", "-n", src)
+	assert.Equal(t, exitPending, code, stderr)
+	staging, err = os.ReadDir(filepath.Join(e.root, ".turnip-staging"))
+	assert.NoError(t, err)
+	assert.Equal(t, 1, len(staging), "-n writes nothing under the root")
+
+	code, _, stderr = e.answer(t, "a\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
 	_, err = os.Stat(filepath.Join(target, "01. So What.flac"))
 	assert.NoError(t, err)
@@ -135,12 +141,19 @@ func TestImportCopyPlansDifferently(t *testing.T) {
 	e.writeConfig(t, "[sidecars]\nexclude = [\"folder.jpg\"]\n")
 	fixture.WriteJPEG(t, filepath.Join(src, "folder.jpg"), 300, 300)
 
+	code, _, stderr := e.answer(t, "a\nq\n", "import", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, stderr, "nothing written")
+	entries, err := os.ReadDir(e.root)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, len(entries), "quitting removes the staged copy")
+
 	code, out, stderr := e.answer(t, "a\na\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, stderr, "the copy plans differently from the source")
 	assert.Contains(t, out, "cover.jpg from folder.jpg")
 	assert.Contains(t, out, "art: no cover found")
-	_, err := os.Stat(filepath.Join(target, "cover.jpg"))
+	_, err = os.Stat(filepath.Join(target, "cover.jpg"))
 	assert.True(t, os.IsNotExist(err))
 	_, err = os.Stat(filepath.Join(target, "01. So What.flac"))
 	assert.NoError(t, err)

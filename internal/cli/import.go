@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/peterbourgon/ff/v4"
@@ -65,9 +64,6 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 		return usageErr(fmt.Errorf("%s is already under the root %s; run turnip fix", src, root))
 	}
 	staging := importer.Staging(root, src)
-	if err := os.RemoveAll(staging); err != nil {
-		return failureErr(err)
-	}
 
 	tp, ok, err := a.newTagPlanner(ctx, s, req, o.refresh)
 	if err != nil || !ok {
@@ -86,7 +82,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	}
 
 	copied, left := importer.Select(s.album, s.cfg.Sidecars)
-	staged := false
+	staged, applied := false, false
 	loop := &reviewLoop{
 		screen:    func() *review.Album { return &fp.plan.Screen },
 		changes:   func() bool { return true },
@@ -121,10 +117,19 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 		if err != nil {
 			return err
 		}
+		applied = true
 		fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, p.Rename.To)
 		return a.moveSource(src, copied, left, o.move)
 	}
-	return a.runReview(ctx, loop, o.dryRun)
+	err = a.runReview(ctx, loop, o.dryRun)
+	// Quit after the copy was staged: nothing was applied, so the copy
+	// goes too.
+	if err == nil && staged && !applied {
+		if rmErr := importer.RemoveStaging(root, staging); rmErr != nil {
+			return failureErr(rmErr)
+		}
+	}
+	return err
 }
 
 // planCopy plans fix again on the staged copy, as the source's plan was
