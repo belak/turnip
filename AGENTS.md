@@ -40,11 +40,12 @@ planning again changes nothing.
   end-to-end tests, including SIGKILL crash tests that re-run the test
   binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,
-  effective fields, the turnip.toml to create, and the change screen; goldens in `testdata/plans.golden`; `Load` reads the
-  release through the cache; `Executor` applies a plan
+  effective fields, the turnip.toml to create, and the change screen;
+  `Load` reads the release through the cache; `Executor` applies a plan;
+  goldens in `testdata/plans.golden`
 - `internal/rename` - the rename stage: template paths, conflicts, swaps
-  and chains; `Load` reads the
-  filesystem facts it plans from; goldens in `testdata/plans.golden`
+  and chains; `Load` reads the filesystem facts it plans from; goldens in
+  `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
 - `internal/fix` - composes the four stages into one plan and screen
@@ -55,21 +56,25 @@ planning again changes nothing.
   standalone stages'
 - `internal/importer` - import's copy flow around fix: staging under the
   root, sidecar selection, verified copies, "already imported", comparing
-  the copy's plan with the source's, `--move`
+  the copy's plan with the source's, `--move`. `Same` compares whole
+  screens, so a stage's screen must read the same planned on the copy,
+  which lacks the rip's cover files and art's image (see `art.Image.Over`)
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases, gain
   measurements, Cover Art Archive listings and images
 - `internal/config` - TOML loading, validation, embedded `default.toml`
 - `internal/glob` - `**` path globs for the sidecar filter
 - `internal/meta` - field registry and per-track field values: from
-  MusicBrainz, from tags, derived, and as file tags
+  MusicBrainz, from tags, derived, and as file tags; `Detail` marks the
+  bookkeeping fields the change screen only counts
 - `internal/paths` - Expr path rendering and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
   by audio identity, rendering a new file (turnip never rewrites one);
   golden output in `testdata/render.golden`
-- `internal/review` - the change screen: grouping, word diff, code-point
-  notes, colors; golden output in `testdata/screen.golden`
+- `internal/review` - the change screen: what the default screen shows
+  and what only `v` (`Options.All`) does, grouping, DROPPED, word diff,
+  code-point notes, colors; golden output in `testdata/screen.golden`
 - `internal/helper` - helper versions, for doctor
 - `internal/mb` - MusicBrainz client (lookup, search), Cover Art Archive
   listings and images, rate limiter, release JSON, release ID parsing
