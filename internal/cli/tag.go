@@ -9,7 +9,6 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/review"
@@ -204,7 +203,7 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 		return nil, usageErr(err)
 	}
 	in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
-		Keep: req.Keep, FeaturedInTitle: s.cfg.Tags.FeaturedArtists == config.FeaturedInTitle,
+		Keep: req.Keep, FeaturedArtists: s.cfg.Tags.FeaturedArtists,
 		Tolerance: time.Duration(s.cfg.MB.DurationTolerance)}
 	if err := tp.make(ctx, in); err != nil {
 		if _, ok := errors.AsType[*tag.RequestError](err); ok {

@@ -83,7 +83,7 @@ func TestParseErrors(t *testing.T) {
 		{"year has no tag", "[tags]\nfields = [\"title\", \"album\", \"albumartist\", \"year\"]\n", "tags.fields: year has no tag"},
 		{"required field left out", "[tags]\nfields = [\"title\", \"album\"]\n", "tags.fields: must include albumartist"},
 		{"duplicate", "[tags]\nfields = [\"title\", \"album\", \"albumartist\", \"title\"]\n", "tags.fields: title is listed twice"},
-		{"featured artists", "[tags]\nfeatured_artists = \"album\"\n", `tags.featured_artists: must be "artist" or "title", not "album"`},
+		{"featured artists", "[tags]\nfeatured_artists = \"album\"\n", `tags.featured_artists: must be "artist", "title", or "none", not "album"`},
 		{"art quality", "[art]\njpeg_quality = 0\n", "art.jpeg_quality: must be between 1 and 100"},
 		{"bad glob", "[import]\ninclude_sidecars = [\"[\"]\n", "import.include_sidecars"},
 		{"bad duration", "[musicbrainz]\nduration_tolerance = \"3\"\n", "missing unit in duration"},

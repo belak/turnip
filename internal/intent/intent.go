@@ -1,13 +1,15 @@
 // Package intent reads and writes turnip.toml, an album's intent file: the
-// release, the gain and art modes, and the field values set for the album
-// and for each track, keyed by audio identity. Turnip writes the file only
-// when it creates it; after that it is the user's.
+// release, the per-album settings (gain and art modes, featured artists,
+// duration tolerance), and the field values set for the album and for
+// each track, keyed by audio identity. Turnip writes the file only when it
+// creates it; after that it is the user's.
 package intent
 
 import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/meta"
@@ -35,6 +37,12 @@ type Intent struct {
 	// which means ModeAlbum.
 	Gain Mode
 	Art  Mode
+	// FeaturedArtists overrides tags.featured_artists, or is "" when the
+	// key is absent.
+	FeaturedArtists string
+	// Tolerance overrides musicbrainz.duration_tolerance, or is nil when
+	// the key is absent.
+	Tolerance *time.Duration
 	// Album holds the values set under [album].
 	Album meta.Layer
 	// Entries are the [track] tables, sorted by key.

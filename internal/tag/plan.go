@@ -183,7 +183,7 @@ func (pl *planner) released() {
 	pl.base = make([]meta.Values, len(pl.files))
 	for i, id := range pl.mapping {
 		pl.base[i] = meta.Values{}
-		if v, ok := meta.FromRelease(r, id, pl.in.FeaturedInTitle); ok {
+		if v, ok := meta.FromRelease(r, id, pl.in.featured()); ok {
 			pl.base[i] = v
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -21,8 +22,11 @@ const (
 	keyRelease = "mb_release"
 	keyGain    = "gain"
 	keyArt     = "art"
-	keyAlbum   = "album"
-	keyTrack   = "track"
+
+	keyFeatured  = "featured_artists"
+	keyTolerance = "duration_tolerance"
+	keyAlbum     = "album"
+	keyTrack     = "track"
 )
 
 // Parse reads a turnip.toml for an album's files. fields is tags.fields,
@@ -47,7 +51,7 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 
 	for _, k := range slices.Sorted(maps.Keys(raw)) {
 		switch k {
-		case keyRelease, keyGain, keyArt, keyAlbum, keyTrack:
+		case keyRelease, keyGain, keyArt, keyFeatured, keyTolerance, keyAlbum, keyTrack:
 		default:
 			p.fail("unknown key %q", k)
 		}
@@ -69,6 +73,8 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 	}
 	in.Gain = p.mode(raw, keyGain)
 	in.Art = p.mode(raw, keyArt)
+	in.FeaturedArtists = p.featured(raw)
+	in.Tolerance = p.tolerance(raw)
 
 	if v, ok := raw[keyAlbum]; ok {
 		t, isTable := v.(map[string]any)
@@ -137,6 +143,36 @@ func (p *parser) mode(raw map[string]any, key string) Mode {
 	}
 	p.fail("%s must be %q or %q", key, ModeAlbum, ModeTrack)
 	return ""
+}
+
+func (p *parser) featured(raw map[string]any) string {
+	v, ok := raw[keyFeatured]
+	if !ok {
+		return ""
+	}
+	if s, _ := v.(string); meta.ValidFeatured(s) {
+		return s
+	}
+	p.fail("%s must be %q, %q, or %q", keyFeatured, meta.FeaturedInArtist, meta.FeaturedInTitle, meta.FeaturedNone)
+	return ""
+}
+
+func (p *parser) tolerance(raw map[string]any) *time.Duration {
+	v, ok := raw[keyTolerance]
+	if !ok {
+		return nil
+	}
+	s, _ := v.(string)
+	d, err := time.ParseDuration(s)
+	switch {
+	case err != nil:
+		p.fail("%s must be a duration such as \"3s\"", keyTolerance)
+	case d < 0:
+		p.fail("%s must not be negative", keyTolerance)
+	default:
+		return &d
+	}
+	return nil
 }
 
 // layer reads one table's field values.

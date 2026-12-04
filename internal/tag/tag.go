@@ -96,15 +96,34 @@ type Input struct {
 	Fetched bool
 	// Refresh is set when --refresh asked for the release again.
 	Refresh bool
-	// FeaturedInTitle puts a track's featured artists in its title
-	// (tags.featured_artists = "title").
-	FeaturedInTitle bool
+	// FeaturedArtists is tags.featured_artists: where a track's featured
+	// artists go. turnip.toml's featured_artists overrides it.
+	FeaturedArtists string
 	// Tolerance is how far a file's duration may be from its release
-	// track's before the screen flags it.
+	// track's before the screen flags it. turnip.toml's duration_tolerance
+	// overrides it.
 	Tolerance time.Duration
 	// Keep lists the fields to seed as overrides from the tags, when
 	// turnip.toml is new.
 	Keep []string
+}
+
+// featured is where featured artists go for this album: turnip.toml's
+// setting, else the config's.
+func (in Input) featured() string {
+	if in.Cur != nil && in.Cur.FeaturedArtists != "" {
+		return in.Cur.FeaturedArtists
+	}
+	return in.FeaturedArtists
+}
+
+// tolerance is the duration tolerance for this album: turnip.toml's
+// setting, else the config's.
+func (in Input) tolerance() time.Duration {
+	if in.Cur != nil && in.Cur.Tolerance != nil {
+		return *in.Cur.Tolerance
+	}
+	return in.Tolerance
 }
 
 // Plan is the tag stage's work for one album.

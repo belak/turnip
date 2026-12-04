@@ -59,12 +59,27 @@ func (v Values) Clone() Values {
 	return out
 }
 
+// Where a track's featured artists go, for FromRelease.
+const (
+	// FeaturedInArtist keeps the credit: artist "A feat. B".
+	FeaturedInArtist = "artist"
+	// FeaturedInTitle moves it: artist "A", title "Song (feat. B)".
+	FeaturedInTitle = "title"
+	// FeaturedNone drops it: artist "A", title "Song".
+	FeaturedNone = "none"
+)
+
+// ValidFeatured reports whether s names a place for featured artists.
+func ValidFeatured(s string) bool {
+	return s == FeaturedInArtist || s == FeaturedInTitle || s == FeaturedNone
+}
+
 // FromRelease returns the MusicBrainz values of one release track, and
 // false when the release has no track with that ID. Derived fields are
-// left for Derive. featInTitle moves the track's featured artists from
-// its artist to its title: "Song (feat. B)" by "A", not "Song" by
-// "A feat. B". The artist IDs keep them either way.
-func FromRelease(r *mb.Release, releaseTrackID string, featInTitle bool) (Values, bool) {
+// left for Derive. featured says where the track's featured artists go
+// (FeaturedInArtist when empty): in its artist, as credited, in its title,
+// or nowhere. The artist IDs keep them in every case.
+func FromRelease(r *mb.Release, releaseTrackID, featured string) (Values, bool) {
 	var ref mb.TrackRef
 	found := false
 	for _, t := range r.Tracks() {
@@ -98,10 +113,12 @@ func FromRelease(r *mb.Release, releaseTrackID string, featInTitle bool) (Values
 	}
 	artist, _, artistIDs := mb.Flatten(credit)
 	title := mt.Title
-	if main, feat := mb.SplitFeatured(credit); featInTitle && len(feat) > 0 {
+	if main, feat := mb.SplitFeatured(credit); len(feat) > 0 && featured != FeaturedInArtist && featured != "" {
 		artist, _, _ = mb.Flatten(main)
-		featured, _, _ := mb.Flatten(feat)
-		title += " (feat. " + featured + ")"
+		if featured == FeaturedInTitle {
+			names, _, _ := mb.Flatten(feat)
+			title += " (feat. " + names + ")"
+		}
 	}
 	composer, composerSort := mt.Recording.Composers()
 	v.Set("title", title)

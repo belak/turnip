@@ -439,3 +439,42 @@ func TestReleaseLine(t *testing.T) {
 		})
 	}
 }
+
+// TestAlbumSettings checks that turnip.toml's featured_artists and
+// duration_tolerance override the config's for one album.
+func TestAlbumSettings(t *testing.T) {
+	featured := func(t *testing.T, config, toml string) map[string][]string {
+		t.Helper()
+		r := kindOfBlue()
+		r.Media[0].Tracks[0].ArtistCredit = append(testkit.Credit("Miles Davis"), testkit.Credit("Bill Evans")...)
+		r.Media[0].Tracks[0].ArtistCredit[0].JoinPhrase = " feat. "
+		in := input(t, rip(), []byte("mb_release = \""+testkit.MBID(1)+"\"\n"+toml), tag.Target{Release: testkit.MBID(1)}, r)
+		in.FeaturedArtists = config
+		p := make_(t, in)
+		assertIdempotent(t, in, p)
+		return p.Edits[0].Change.Text
+	}
+
+	text := featured(t, meta.FeaturedInTitle, "")
+	assert.Equal(t, []string{"So What (feat. Bill Evans)"}, text["TITLE"])
+	assert.Equal(t, []string{"Miles Davis"}, text["ARTIST"])
+
+	text = featured(t, meta.FeaturedInTitle, "featured_artists = \"none\"\n")
+	assert.Equal(t, []string{"So What"}, text["TITLE"])
+	assert.Equal(t, []string{"Miles Davis"}, text["ARTIST"])
+
+	text = featured(t, meta.FeaturedNone, "featured_artists = \"artist\"\n")
+	assert.Equal(t, []string{"So What"}, text["TITLE"])
+	assert.Equal(t, []string{"Miles Davis feat. Bill Evans"}, text["ARTIST"])
+
+	flagged := func(config time.Duration, toml string) bool {
+		a := rip()
+		a.Files[1].Audio.Length = 10 * time.Second
+		in := input(t, a, []byte("mb_release = \""+testkit.MBID(1)+"\"\n"+toml), tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		in.Tolerance = config
+		return strings.Contains(screen(make_(t, in)), "more than")
+	}
+	assert.True(t, flagged(3*time.Second, ""))
+	assert.False(t, flagged(3*time.Second, "duration_tolerance = \"20s\"\n"))
+	assert.True(t, flagged(20*time.Second, "duration_tolerance = \"1s\"\n"))
+}

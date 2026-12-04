@@ -123,6 +123,16 @@ keeps working through renames and retags. Turnip writes the file only
 when it creates it, or when you save from `e`; after that it is yours.
 To change the release, set `mb_release`.
 
+`featured_artists` and `duration_tolerance` at the top of an album's
+`turnip.toml` override the config's for that album, when MusicBrainz credits
+a guest on every track or a rip's lengths differ from the release's:
+
+```toml
+mb_release = "7e2d1c3a-..."
+featured_artists = "none"    # "artist", "title", or "none"
+duration_tolerance = "10s"
+```
+
 A local album (`mb_release = ""`, from `tag --local`) has no release, and
 its `turnip.toml` holds every value. `gain = "track"` and `art = "track"`
 switch those tools from album to per-track mode.
@@ -140,7 +150,7 @@ root = "~/music"          # where rename, fix, and import put albums
 
 [tags]
 fields = ["album", "albumartist", "title", "artist", "date"]  # the tags to keep
-featured_artists = "title"  # "Song (feat. B)" by "A"; default "artist": "A feat. B"
+featured_artists = "title"  # "Song (feat. B)" by "A"; "none" drops it; default "artist": "A feat. B"
 
 [import]
 move = true               # remove what import copied from the rip; --copy keeps it

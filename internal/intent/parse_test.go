@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/assert/v2"
 
@@ -63,6 +64,23 @@ composer = []
 	assert.Equal(t, idB, e.Key)
 	assert.Equal(t, meta.Layer{"composer": {"Bill Evans"}, "number": {"3"}, "lyrics": {"line one\nline \"two\"\n"}}, e.Fields)
 	assert.Equal(t, meta.Layer{"composer": {}}, in.Track(0))
+}
+
+func TestParseAlbumSettings(t *testing.T) {
+	in, err := parse(t, "mb_release = \"\"\nfeatured_artists = \"none\"\nduration_tolerance = \"10s\"\n", files)
+	assert.NoError(t, err)
+	assert.Equal(t, "none", in.FeaturedArtists)
+	assert.True(t, in.Tolerance != nil && *in.Tolerance == 10*time.Second)
+
+	// "0s" is a setting, not an absent key.
+	in, err = parse(t, "mb_release = \"\"\nduration_tolerance = \"0s\"\n", files)
+	assert.NoError(t, err)
+	assert.True(t, in.Tolerance != nil && *in.Tolerance == 0)
+
+	in, err = parse(t, "mb_release = \"\"\n", files)
+	assert.NoError(t, err)
+	assert.Equal(t, "", in.FeaturedArtists)
+	assert.True(t, in.Tolerance == nil)
 }
 
 func TestParseClearsRequiredIsError(t *testing.T) {
@@ -173,6 +191,19 @@ func TestParseErrors(t *testing.T) {
 			name: "unknown top-level key and bad modes",
 			doc:  "mb_release = \"\"\ngian = \"track\"\ngain = \"tracks\"\nart = 1\n",
 			want: []string{`unknown key "gian"`, `gain must be "album" or "track"`, `art must be "album" or "track"`},
+		},
+		{
+			name: "bad featured_artists and duration_tolerance",
+			doc:  "mb_release = \"\"\nfeatured_artists = \"album\"\nduration_tolerance = \"soon\"\n",
+			want: []string{
+				`duration_tolerance must be a duration such as "3s"`,
+				`featured_artists must be "artist", "title", or "none"`,
+			},
+		},
+		{
+			name: "negative duration_tolerance",
+			doc:  "mb_release = \"\"\nduration_tolerance = \"-1s\"\n",
+			want: []string{"duration_tolerance must not be negative"},
 		},
 		{
 			name: "field problems",
