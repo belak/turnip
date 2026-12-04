@@ -1,7 +1,6 @@
 package intent
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -79,17 +78,20 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 		in.Album = p.layer("[album]", t)
 	}
 
-	headings := scanHeadings(data)
+	names := map[string][]string{}
+	for _, f := range files {
+		names[f.AudioID] = append(names[f.AudioID], f.Name)
+	}
 	if v, ok := raw[keyTrack]; ok {
 		t, isTable := v.(map[string]any)
 		if !isTable {
 			p.fail("track must be a table of [track.\"<audio-id>\"] tables")
 		}
 		for _, key := range slices.Sorted(maps.Keys(t)) {
-			e := Entry{Key: key, Comment: headings[key]}
+			e := Entry{Key: key}
 			where := fmt.Sprintf("[track.%s]", quote(key))
-			if e.Comment != "" {
-				where += " (" + e.Comment + ")"
+			if n := names[key]; len(n) > 0 {
+				where += " (" + strings.Join(n, ", ") + ")"
 			}
 			if !IsAudioID(key) {
 				p.fail("%s: %q is not an audio identity (32 lowercase hex digits)", where, key)
@@ -178,11 +180,7 @@ func (p *parser) match(in *Intent, files []File) {
 		e := &in.Entries[j]
 		e.Files = byID[e.Key]
 		if len(e.Files) == 0 && len(e.Fields) > 0 {
-			desc := e.Key
-			if e.Comment != "" {
-				desc += " (" + e.Comment + ")"
-			}
-			p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", desc)
+			p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", e.Key)
 		}
 	}
 }
@@ -273,39 +271,4 @@ func convert(f meta.Field, v any) ([]string, error) {
 		}
 		return []string{s}, nil
 	}
-}
-
-// headingRe matches a [track.KEY] heading and the comment after it.
-var headingRe = regexp.MustCompile(`^\s*\[\s*track\s*\.\s*("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+)\s*\]\s*(?:#\s*(.*))?$`)
-
-// scanHeadings returns the comment after each [track.KEY] heading, by
-// key. TOML decoding drops comments, so the headings are read as lines.
-func scanHeadings(data []byte) map[string]string {
-	out := map[string]string{}
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	sc.Buffer(nil, len(data)+1)
-	for sc.Scan() {
-		m := headingRe.FindStringSubmatch(sc.Text())
-		if m == nil {
-			continue
-		}
-		key := unquoteKey(m[1])
-		out[key] = strings.TrimSpace(m[2])
-	}
-	return out
-}
-
-// unquoteKey reads a table key as written in a heading: bare, or a basic
-// or literal string.
-func unquoteKey(key string) string {
-	if !strings.HasPrefix(key, `"`) && !strings.HasPrefix(key, `'`) {
-		return key
-	}
-	var kv struct {
-		K string `toml:"k"`
-	}
-	if err := toml.Unmarshal([]byte("k = "+key), &kv); err != nil {
-		return key
-	}
-	return kv.K
 }

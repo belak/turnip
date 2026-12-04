@@ -53,11 +53,8 @@ func (in *Intent) Local() bool { return in.Release == "" }
 // Entry is one [track] table.
 type Entry struct {
 	// Key is the table key: an audio identity.
-	Key string
-	// Comment is the comment after the table heading, which names the
-	// track when turnip wrote it.
-	Comment string
-	Fields  meta.Layer
+	Key    string
+	Fields meta.Layer
 	// Files are the album files with this audio, by index: one, or more
 	// when files share audio. None for a table whose audio matches no
 	// file, which is possible only for an empty table.

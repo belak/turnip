@@ -88,7 +88,6 @@ func TestRenderRoundTrip(t *testing.T) {
 			assert.Equal(t, len(g.doc.Tables), len(in.Entries))
 			for _, tbl := range g.doc.Tables {
 				i := indexOf(t, in, tbl.Key)
-				assert.Equal(t, tbl.Comment, in.Entries[i].Comment)
 				assert.Equal(t, written(tbl.Set, g.doc.Fields), in.Entries[i].Fields)
 			}
 		})

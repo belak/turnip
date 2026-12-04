@@ -61,7 +61,6 @@ composer = []
 	e, ok := in.Entry(1)
 	assert.True(t, ok)
 	assert.Equal(t, idB, e.Key)
-	assert.Equal(t, "03. Blue in Green.flac", e.Comment)
 	assert.Equal(t, meta.Layer{"composer": {"Bill Evans"}, "number": {"3"}, "lyrics": {"line one\nline \"two\"\n"}}, e.Fields)
 	assert.Equal(t, meta.Layer{"composer": {}}, in.Track(0))
 }
@@ -71,7 +70,7 @@ func TestParseClearsRequiredIsError(t *testing.T) {
 [track."`+idA+`"]
 title = []
 `, files)
-	assertProblems(t, err, `[track."`+idA+`"]: title cannot be empty`)
+	assertProblems(t, err, `[track."`+idA+`"] (01. So What.flac): title cannot be empty`)
 }
 
 func TestEffective(t *testing.T) {
@@ -126,7 +125,7 @@ func TestParseOrphans(t *testing.T) {
 [track."`+idC+`"]   # 05. Gone.flac
 title = "Gone"
 `, files)
-	assertProblems(t, err, "entry for audio "+idC+" (05. Gone.flac) matches no file; was it re-ripped? Delete the entry or change its key")
+	assertProblems(t, err, "entry for audio "+idC+" matches no file; was it re-ripped? Delete the entry or change its key")
 }
 
 func TestParseWarnings(t *testing.T) {
@@ -275,8 +274,8 @@ func TestParseOnlyEmptyListsClear(t *testing.T) {
 	assertProblems(t, err,
 		`[album]: compilation: want true, or [] to clear`,
 		`[album]: date: want a date as "YYYY", "YYYY-MM", or "YYYY-MM-DD", or [] to clear`,
-		`[track."`+idA+`"]: number: want a number, or [] to clear`,
-		`[track."`+idA+`"]: genre: want a non-empty string, or [] to clear`,
+		`[track."`+idA+`"] (01. So What.flac): number: want a number, or [] to clear`,
+		`[track."`+idA+`"] (01. So What.flac): genre: want a non-empty string, or [] to clear`,
 	)
 }
 
