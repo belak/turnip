@@ -41,8 +41,11 @@ type Env struct {
 	// Root is the absolute, symlink-free root the album moves under.
 	Root string
 	// Copy is set when the album is planned before import copies it under
-	// the root.
-	Copy bool
+	// the root. Import is set for both of an import's plans, the rip's and
+	// the copy's, and Cover, for the copy's, is the image the rip's plan
+	// chose (see art.Input).
+	Copy, Import bool
+	Cover        *art.Image
 }
 
 // Inputs are the rename, gain, and art inputs that follow a tag plan.
@@ -65,7 +68,7 @@ func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, 
 	if in.Gain, err = gain.Load(env.Cache, gain.Input{Album: a, Mode: t.Gain}); err != nil {
 		return in, err
 	}
-	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy}
+	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy, Import: env.Import, Chosen: env.Cover}
 	if !t.Target.Local {
 		ai.Release = t.Target.Release
 	}

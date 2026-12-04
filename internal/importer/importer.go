@@ -52,15 +52,17 @@ func Under(root, path string) bool {
 }
 
 // Select splits a source album's files into those import copies (every
-// audio file, turnip.toml, the cover files, and the sidecars the filter
-// takes) and those it leaves behind.
-func Select(a *inspect.Album, s config.Sidecars) (copied, left []string) {
+// audio file, turnip.toml, and the sidecars the filter takes) and those it
+// leaves behind. The files art uses (art.Plan.Uses) are in neither: art
+// writes the target's cover itself.
+func Select(a *inspect.Album, s config.Sidecars, artUses []string) (copied, left []string) {
 	for _, f := range a.Files {
 		copied = append(copied, f.Name)
 	}
 	for _, rel := range a.Other {
 		switch {
-		case rel == intent.FileName, art.IsCoverFile(rel):
+		case slices.Contains(artUses, rel):
+		case rel == intent.FileName:
 			copied = append(copied, rel)
 		case glob.Any(s.Include, rel) && !glob.Any(s.Exclude, rel):
 			copied = append(copied, rel)

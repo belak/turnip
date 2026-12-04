@@ -88,11 +88,14 @@ file or the new one.
   [-n] SRC` plans `fix` on a rip outside the root, which it never changes,
   and shows the screen. On approval it copies the rip into
   `root/.turnip-staging/` through verified copies (filtered by
-  `[sidecars]`; `turnip.toml` and the cover file always travel), plans
-  again from the copy (showing it again if anything differs), fixes the
-  copy, and moves it to its template path. `--move` then removes what was
-  copied. An album already at its target is finished in place, so an
-  interrupted import is finished by running it again.
+  `[sidecars]`; `turnip.toml` always travels), plans again from the copy
+  (stopping, with nothing applied, if the rip changed since the review),
+  fixes the copy, and moves it to its template path. The cover is art's:
+  the image it chooses is written as the target's `cover.jpg` or
+  `cover.png`, and the rip's cover files and that image are not copied.
+  `--move` then removes what was copied, and what art used. An album
+  already at its target is finished in place, so an interrupted import is
+  finished by running it again.
 - `doctor` checks the config and that `flac` and `rsgain` run.
 
 ## turnip.toml

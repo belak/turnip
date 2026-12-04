@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -55,14 +56,15 @@ func TestStaging(t *testing.T) {
 
 func TestSelect(t *testing.T) {
 	a := testkit.Album("/rips/a", testkit.File("01.flac"), testkit.File("02.flac"))
-	a.Other = []string{"turnip.toml", "cover.png", "rip.log", "list.m3u", "scans/back.jpg", "scans/list.m3u8"}
-	copied, left := importer.Select(a, config.Default().Sidecars)
-	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml", "cover.png", "rip.log", "scans/back.jpg"}, copied)
+	a.Other = []string{"turnip.toml", "cover.png", "folder.jpg", "rip.log", "list.m3u", "scans/back.jpg", "scans/list.m3u8"}
+	copied, left := importer.Select(a, config.Default().Sidecars, nil)
+	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml", "cover.png", "folder.jpg", "rip.log", "scans/back.jpg"}, copied)
 	assert.Equal(t, []string{"list.m3u", "scans/list.m3u8"}, left)
 
-	// turnip.toml and the cover file travel whatever the filter says.
-	copied, left = importer.Select(a, config.Sidecars{})
-	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml", "cover.png"}, copied)
+	// turnip.toml travels whatever the filter says; the files art takes
+	// the cover from are neither copied nor left.
+	copied, left = importer.Select(a, config.Sidecars{}, []string{"cover.png", "folder.jpg"})
+	assert.Equal(t, []string{"01.flac", "02.flac", "turnip.toml"}, copied)
 	assert.Equal(t, []string{"rip.log", "list.m3u", "scans/back.jpg", "scans/list.m3u8"}, left)
 }
 
@@ -217,7 +219,8 @@ func TestExisting(t *testing.T) {
 }
 
 // TestPlanCopy plans a staged copy as the source was planned: the same
-// plan, and an edited turnip.toml carried over as typed.
+// plan, the cover from an image the copy leaves out, and an edited
+// turnip.toml carried over as typed.
 func TestPlanCopy(t *testing.T) {
 	ctx := context.Background()
 	base, err := filepath.EvalSymlinks(t.TempDir())
@@ -228,11 +231,12 @@ func TestPlanCopy(t *testing.T) {
 		fixture.FLAC{Tags: fixture.Tags("TITLE", fmt.Sprintf("song %d", i), "TRACKNUMBER", strconv.Itoa(i)), Tone: 300 + 100*i}.
 			Write(t, filepath.Join(src, fmt.Sprintf("0%d.flac", i)))
 	}
+	fixture.WriteJPEG(t, filepath.Join(src, "folder.jpg"), 300, 300)
 	assert.NoError(t, os.MkdirAll(root, 0o755))
 	r, err := paths.New(config.Default().Paths)
 	assert.NoError(t, err)
 	env := fix.Env{Cache: cache.Cache{Dir: filepath.Join(base, "cache")}, CoverArt: testkit.NoCoverArt{},
-		Paths: r, Policy: art.FromConfig(config.Default().Art), Root: root}
+		Paths: r, Policy: art.FromConfig(config.Default().Art), Root: root, Import: true}
 
 	a, err := inspect.Read(ctx, src, inspect.Options{})
 	assert.NoError(t, err)
@@ -248,23 +252,30 @@ func TestPlanCopy(t *testing.T) {
 		assert.NoError(t, err)
 		return fix.Make(tp, inputs)
 	}
-	stage := func() *inspect.Album {
+	// stage copies the rip as import does, and returns the copy and the
+	// env to plan it with.
+	stage := func(before *fix.Plan) (*inspect.Album, fix.Env) {
 		t.Helper()
 		staging := importer.Staging(root, src)
-		copied, _ := importer.Select(a, config.Default().Sidecars)
+		copied, _ := importer.Select(a, config.Default().Sidecars, before.Art.Uses)
 		assert.NoError(t, importer.Copy(ctx, src, staging, copied, a, flac.Helper{}, nil))
 		c, err := inspect.Read(ctx, staging, inspect.Options{})
 		assert.NoError(t, err)
-		return c
+		copyEnv := env
+		copyEnv.Cover = before.Art.Chosen
+		return c, copyEnv
 	}
 
 	t.Run("as planned", func(t *testing.T) {
 		before := plan(in)
-		c := stage()
-		got, after, err := importer.PlanCopy(ctx, env, c, nil, in)
+		assert.Equal(t, []string{"folder.jpg"}, before.Art.Uses)
+		c, copyEnv := stage(before)
+		assert.False(t, slices.Contains(c.Other, "folder.jpg"), "art's image is not copied")
+		got, after, err := importer.PlanCopy(ctx, copyEnv, c, nil, in)
 		assert.NoError(t, err)
 		assert.Equal(t, c, got.Album)
 		assert.Equal(t, c.Dir, after.Rename.From)
+		assert.Equal(t, "write cover.jpg from folder.jpg (300×300 JPEG)", after.Art.Lines[0])
 		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
 	})
 
@@ -277,7 +288,8 @@ func TestPlanCopy(t *testing.T) {
 		before := plan(ein)
 		assert.Equal(t, string(edited), string(before.Tag.Intent))
 
-		_, after, err := importer.PlanCopy(ctx, env, stage(), nil, ein)
+		c, copyEnv := stage(before)
+		_, after, err := importer.PlanCopy(ctx, copyEnv, c, nil, ein)
 		assert.NoError(t, err)
 		assert.Equal(t, string(edited), string(after.Tag.Intent), "written as typed")
 		assert.True(t, importer.Same(before, after))

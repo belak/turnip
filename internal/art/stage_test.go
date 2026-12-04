@@ -228,3 +228,31 @@ func TestApply(t *testing.T) {
 
 	assert.False(t, plan().Changes())
 }
+
+// TestImport checks an import's plan: the cover file is written into the
+// target from the chosen image, the files art takes it from are listed so
+// the copy leaves them out, and the copy's plan reuses the choice.
+func TestImport(t *testing.T) {
+	big, small := fixture.JPEG(t, 1200, 1200), fixture.JPEG(t, 500, 500)
+	a := &inspect.Album{Dir: "/rips/a", Files: []inspect.File{file(t, "01.flac", small)}}
+
+	p := art.Make(art.Input{Album: a, Policy: policy(), Import: true,
+		Covers: []art.Image{{Name: "cover.jpg", From: "cover.jpg", Data: big}}})
+	assert.Equal(t, "copy cover.jpg (1200×1200 JPEG)", p.Lines[0])
+	assert.Equal(t, []string{"cover.jpg"}, p.Uses)
+	assert.Equal(t, big, p.Cover.Data)
+
+	folder := art.Image{Name: "folder.jpg", From: "folder.jpg", Data: big}
+	onRip := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Named: []art.Image{folder}})
+	assert.Equal(t, "write cover.jpg from folder.jpg (1200×1200 JPEG)", onRip.Lines[0])
+	assert.Equal(t, []string{"folder.jpg"}, onRip.Uses)
+
+	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Chosen: onRip.Chosen})
+	assert.Equal(t, onRip.Lines, onCopy.Lines, "the copy has no folder.jpg; the choice carries over")
+	assert.Equal(t, onRip.Cover, onCopy.Cover)
+	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Chosen: onRip.Chosen}))
+
+	embedded := art.Make(art.Input{Album: a, Policy: policy(), Import: true})
+	assert.Equal(t, "write cover.jpg from the front cover in 01.flac (500×500 JPEG)", embedded.Lines[0])
+	assert.Zero(t, embedded.Uses, "no file to leave out")
+}

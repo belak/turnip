@@ -122,17 +122,6 @@ func TestReviewApply(t *testing.T) {
 	assert.Contains(t, stderr, "disk full")
 }
 
-// An apply that wants another look shows the screen again, with whatever
-// plan it now holds.
-func TestReviewShowAgain(t *testing.T) {
-	s := newStage()
-	s.applyErr = []error{errShowAgain}
-	code, out, stderr := s.review(t, "a\na\n", true, false)
-	assert.Equal(t, exitOK, code, stderr)
-	assert.Equal(t, 2, s.applied)
-	assert.Equal(t, 2, strings.Count(out, "HEADER"))
-}
-
 func TestReviewQuit(t *testing.T) {
 	for _, input := range []string{"q\n", ""} {
 		s := newStage()

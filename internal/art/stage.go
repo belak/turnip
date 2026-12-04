@@ -46,13 +46,19 @@ type Input struct {
 	RemoteErr string
 	// Refresh redoes the choice even though a cover file exists.
 	Refresh bool
+	// Import plans for an import: the target gets a cover file written
+	// from the chosen image, and the rip's cover files and chosen image
+	// are not copied. Chosen, set when planning the import's copy, is the
+	// image the plan on the rip chose; the copy has neither.
+	Import bool
+	Chosen *Image
 }
 
 // NeedsRemote reports whether the plan needs the Cover Art Archive's
 // front: an album-mode album with a release and no cover file, or a
 // refresh.
 func NeedsRemote(in Input) bool {
-	return in.Mode != intent.ModeTrack && in.Release != "" && (len(in.Covers) == 0 || in.Refresh)
+	return in.Mode != intent.ModeTrack && in.Chosen == nil && in.Release != "" && (len(in.Covers) == 0 || in.Refresh)
 }
 
 // Plan is the art stage's work for one album.
@@ -63,6 +69,11 @@ type Plan struct {
 	Cover  *Image
 	Remove string
 	Edits  []retag.Edit
+	// Chosen is the image the cover comes from, and Uses, for an import,
+	// the files in the album directory art takes the cover from instead
+	// of the copy: the cover files and the chosen image.
+	Chosen *Image
+	Uses   []string
 	// Lines describe the plan: the cover file, then the embedding. They
 	// are the ART section of the screen, and of fix's.
 	Lines    []string
@@ -120,6 +131,14 @@ func Make(in Input) *Plan {
 	var chosen *candidate
 	line := ""
 	switch {
+	case in.Chosen != nil:
+		info, err := Inspect(in.Chosen.Data)
+		if err != nil {
+			fail("cover: %v", err)
+			screen(in, p, nil)
+			return p
+		}
+		chosen = &candidate{*in.Chosen, info}
 	case len(covers) == 1 && !in.Refresh:
 		chosen = &covers[0]
 		line = fmt.Sprintf("keep %s (%s)", chosen.img.Name, dims(chosen.info))
@@ -165,6 +184,22 @@ func Make(in Input) *Plan {
 			if covers[0].img.Name != name {
 				p.Remove = covers[0].img.Name
 			}
+		}
+	}
+
+	p.Chosen = &chosen.img
+	if in.Import {
+		name := CoverStem + Ext(chosen.info.Format)
+		p.Cover, p.Remove = &Image{Name: name, From: chosen.img.From, Data: chosen.img.Data}, ""
+		line = fmt.Sprintf("write %s from %s (%s)", name, chosen.img.From, dims(chosen.info))
+		if chosen.img.Name == name {
+			line = fmt.Sprintf("copy %s (%s)", name, dims(chosen.info))
+		}
+		for _, c := range covers {
+			p.Uses = append(p.Uses, c.img.Name)
+		}
+		if n := chosen.img.Name; n != "" && !slices.Contains(p.Uses, n) {
+			p.Uses = append(p.Uses, n)
 		}
 	}
 

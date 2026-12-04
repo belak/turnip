@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -136,28 +137,40 @@ func TestImportCrashInStaging(t *testing.T) {
 	assert.True(t, os.IsNotExist(err))
 }
 
-// TestImportCopyPlansDifferently excludes a sidecar the source's plan
-// chose as the cover: the copy's plan differs, so it is shown again
-// before anything is applied.
-func TestImportCopyPlansDifferently(t *testing.T) {
+// TestImportCover takes the cover from an image [sidecars] excludes: art
+// owns it, so it becomes the target's cover.jpg, is not copied as a
+// sidecar, and --move removes it from the rip.
+func TestImportCover(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	e.writeConfig(t, "[sidecars]\nexclude = [\"folder.jpg\"]\n")
-	fixture.WriteJPEG(t, filepath.Join(src, "folder.jpg"), 300, 300)
+	folder := fixture.JPEG(t, 300, 300)
+	fixture.WriteFile(t, filepath.Join(src, "folder.jpg"), folder)
 
-	code, _, stderr := e.answer(t, "a\nq\n", "import", src)
+	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, "nothing written")
+	assert.Contains(t, out, "write cover.jpg from folder.jpg (300×300 JPEG)")
+	assert.NotContains(t, out, "folder.jpg (excluded", "art's image is not a sidecar")
+	assert.Equal(t, string(folder), readFile(t, filepath.Join(target, "cover.jpg")))
+	_, err := os.Stat(filepath.Join(target, "folder.jpg"))
+	assert.True(t, os.IsNotExist(err), "the image itself is not copied")
+	_, err = os.Stat(filepath.Join(src, "folder.jpg"))
+	assert.True(t, os.IsNotExist(err), "--move removes what art used")
+}
+
+// TestImportRipChanged changes a rip file while the screen is open (from
+// $EDITOR, saving nothing): the copy no longer plans as reviewed, so
+// nothing is applied and the staged copy is removed.
+func TestImportRipChanged(t *testing.T) {
+	e, _, src, target := importEnv(t)
+	t.Setenv("EDITOR", fmt.Sprintf("metaflac --remove-tag=TITLE --set-tag=TITLE=Changed '%s'; true",
+		filepath.Join(src, "01 song1.flac")))
+
+	code, _, stderr := e.answer(t, "e\na\n", "import", src)
+	assert.Equal(t, exitFailure, code, stderr)
+	assert.Contains(t, stderr, src+" changed since it was reviewed; nothing was applied")
+	_, err := os.Stat(target)
+	assert.True(t, os.IsNotExist(err))
 	entries, err := os.ReadDir(e.root)
 	assert.NoError(t, err)
-	assert.Equal(t, 0, len(entries), "quitting removes the staged copy")
-
-	code, out, stderr := e.answer(t, "a\na\n", "import", src)
-	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, "the copy plans differently from the source")
-	assert.Contains(t, out, "cover.jpg from folder.jpg")
-	assert.Contains(t, out, "no cover file, and no image to make one from")
-	_, err = os.Stat(filepath.Join(target, "cover.jpg"))
-	assert.True(t, os.IsNotExist(err))
-	_, err = os.Stat(filepath.Join(target, "01. So What.flac"))
-	assert.NoError(t, err)
+	assert.Equal(t, 0, len(entries), "the staged copy is removed")
 }
