@@ -392,7 +392,7 @@ func bookkeeping(a *Album) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return "also written: " + strings.Join(names, ", ") + " (v shows them)"
+	return "also written: " + strings.Join(names, ", ")
 }
 
 // lengths is a track's duration, and its release track's when known, in

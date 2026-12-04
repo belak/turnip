@@ -22,7 +22,7 @@ DROPPED
     nothing replaces it; keep it with e or --keep
   also removed: COMMENT
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
+also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
 turnip.toml will be created
 
 3 tracks, 6 values changed, 1 value dropped, 1 tag removed
@@ -61,7 +61,7 @@ TRACKS
 DROPPED
   also removed: COMMENT
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
+also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
 turnip.toml will be created
 
 3 tracks, 6 values changed, 1 tag removed
@@ -155,7 +155,7 @@ TRACKS
   03 blue.flac
     COMPOSER: + Bill Evans (override)
 
-also written: MusicBrainz IDs (v shows them)
+also written: MusicBrainz IDs
 turnip.toml will be written as edited
 
 3 tracks, 4 values changed
@@ -234,7 +234,7 @@ DROPPED
     nothing replaces these; keep them with e or --keep
   also removed: COMMENT
 
-also written: MusicBrainz IDs, DISCTOTAL, ALBUMARTISTSORT, TRACKTOTAL (v shows them)
+also written: MusicBrainz IDs, DISCTOTAL, ALBUMARTISTSORT, TRACKTOTAL
 turnip.toml will be created
 
 4 tracks, 16 values changed, 3 values dropped, 1 tag removed
@@ -261,7 +261,7 @@ local album (from tags)
 TRACKS
   01 adventure.flac
 
-also written: TRACKTOTAL (v shows them)
+also written: TRACKTOTAL
 turnip.toml will be created
 
 1 track
@@ -301,7 +301,7 @@ TRACKS
   02 song2.flac
     TITLE: Song 2 -> Track 2
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
+also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
 turnip.toml will be created
 
 3 tracks, 9 values changed

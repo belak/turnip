@@ -27,7 +27,7 @@ ART
   write cover.jpg from the front cover in 01 x.flac (200x200 JPEG)
   already embedded in every file
 
-also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL (v shows them)
+also written: MusicBrainz IDs, ALBUMARTISTSORT, DISCTOTAL, TRACKTOTAL
 turnip.toml will be created
 ReplayGain will be measured for 2 tracks (album gain)
 
