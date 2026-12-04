@@ -100,24 +100,31 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			copied, left := sel()
-			if err := (importer.Copier{FLAC: s.flac, Progress: a.progress}).Copy(ctx, s.album, copied, staging); err != nil {
+			var target string
+			err := a.withProgress(func(p *progress) error {
+				if err := (importer.Copier{FLAC: s.flac, Progress: p}).Copy(ctx, s.album, copied, staging); err != nil {
+					return err
+				}
+				p.end(true)
+				onCopy, err := a.planCopy(ctx, fp, staging)
+				if err == nil && !importer.Same(fp.plan, onCopy.plan) {
+					err = fmt.Errorf("%s changed since it was reviewed; nothing was applied, run import again", src)
+				}
+				if err != nil {
+					return errors.Join(err, importer.RemoveStaging(root, staging))
+				}
+				// The staged copy is disposable, so its files are written
+				// in place rather than through another copy.
+				ex := a.fixExecutor(onCopy.s, p)
+				ex.Writer.InPlace = true
+				target = onCopy.plan.Rename.To
+				_, err = ex.Apply(ctx, onCopy.plan)
 				return err
-			}
-			onCopy, err := a.planCopy(ctx, fp, staging)
-			if err == nil && !importer.Same(fp.plan, onCopy.plan) {
-				err = fmt.Errorf("%s changed since it was reviewed; nothing was applied, run import again", src)
-			}
+			})
 			if err != nil {
-				return errors.Join(err, importer.RemoveStaging(root, staging))
-			}
-			// The staged copy is disposable, so its files are written in
-			// place rather than through another copy.
-			ex := a.fixExecutor(onCopy.s)
-			ex.Writer.InPlace = true
-			if _, err := ex.Apply(ctx, onCopy.plan); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, onCopy.plan.Rename.To)
+			fmt.Fprintf(a.stdout, "imported to %s/\n", target)
 			if !o.move {
 				return nil
 			}
@@ -167,9 +174,9 @@ func (a *app) moveSource(src string, copied, left []string) error {
 	if err := importer.RemoveSource(src, copied); err != nil {
 		return fmt.Errorf("remove the source: %w", err)
 	}
-	fmt.Fprintf(a.stdout, "%s: copied files removed\n", src)
+	fmt.Fprintln(a.stdout, "copied files removed from the rip")
 	if len(left) > 0 {
-		fmt.Fprintf(a.stdout, "%s: left in place, not imported: %s\n", src, strings.Join(left, ", "))
+		fmt.Fprintf(a.stdout, "left in the rip, not imported: %s\n", strings.Join(left, ", "))
 	}
 	return nil
 }

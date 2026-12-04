@@ -1,0 +1,40 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/alecthomas/assert/v2"
+)
+
+func TestProgress(t *testing.T) {
+	t.Run("off a terminal, one line a step", func(t *testing.T) {
+		var b strings.Builder
+		p := &progress{w: &b}
+		p.Step("copy", "2 files", 2)
+		p.Item("a.flac")
+		p.Item("b.flac")
+		p.Step("move", "album", 0)
+		p.end(true)
+		assert.Equal(t, "✓ copy       2 files\n✓ move       album\n", b.String())
+	})
+
+	t.Run("a failed step names the item it stopped at", func(t *testing.T) {
+		var b strings.Builder
+		p := &progress{w: &b}
+		p.Step("write", "3 files", 3)
+		p.Item("01.flac")
+		p.Item("02.flac")
+		p.end(false)
+		assert.Equal(t, "✗ write      2/3  02.flac\n", b.String())
+	})
+
+	t.Run("the live line is cut to the terminal", func(t *testing.T) {
+		var b strings.Builder
+		p := &progress{w: &b, live: true, width: 20}
+		p.Step("write", "1 file", 1)
+		p.Item("a very long file name.flac")
+		lines := strings.Split(b.String(), "\r\x1b[K")
+		assert.Equal(t, "… write      1/1  a", lines[len(lines)-1], "19 columns, one short of the width")
+	})
+}

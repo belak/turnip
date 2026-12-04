@@ -38,10 +38,14 @@ func TestImport(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(entries), "-n writes nothing under the root")
 
-	code, out, stderr = e.answer(t, "a\n", "import", src)
+	// -v logs every file on lines of their own, with no live line.
+	code, out, stderr = e.answer(t, "a\n", "-v", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, "copying 1/")
-	assert.Contains(t, out, src+": imported to "+target+"/")
+	assert.Contains(t, stderr, "  copy 1/3 01 song1.flac\n")
+	assert.Contains(t, stderr, "  write 2/2 02 song2.flac\n")
+	assert.Contains(t, squash(stderr), "✓ copy 3 files\n")
+	assert.NotContains(t, stderr, "\r")
+	assert.Contains(t, out, "imported to "+target+"/\n")
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
 	assert.Equal(t, []string{"So What"}, readTags(t, filepath.Join(target, "01. So What.flac"))["TITLE"])
 	assert.Equal(t, "log", readFile(t, filepath.Join(target, "rip.log")))
@@ -59,8 +63,8 @@ func TestImportMove(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, src+": copied files removed")
-	assert.Contains(t, out, src+": left in place, not imported: list.m3u")
+	assert.Contains(t, out, "copied files removed from the rip\n")
+	assert.Contains(t, out, "left in the rip, not imported: list.m3u\n")
 	entries, err := os.ReadDir(src)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(entries))
@@ -112,7 +116,7 @@ func TestImportCrashAfterMove(t *testing.T) {
 	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
-	assert.Contains(t, out, src+": copied files removed")
+	assert.Contains(t, out, "copied files removed from the rip\n")
 }
 
 // TestImportChooseAgain picks another release than the tags' from the
@@ -122,7 +126,7 @@ func TestImportChooseAgain(t *testing.T) {
 	srv.add(testkit.Release(2, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"Other", "Blue"}}))
 	code, out, stderr := e.answer(t, "r\n"+testkit.MBID(2)+"\na\n", "import", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, src+": imported to "+target+"/")
+	assert.Contains(t, out, "imported to "+target+"/\n")
 	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), testkit.MBID(2))
 	assert.Equal(t, []string{"Other"}, readTags(t, filepath.Join(target, "01. Other.flac"))["TITLE"])
 }

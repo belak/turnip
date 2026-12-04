@@ -42,7 +42,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 		}
 	}
 	if p.Art.Cover != nil {
-		e.Writer.Report("writing %s", p.Art.Cover.Name)
+		e.Writer.Step("cover", p.Art.Cover.Name, 0)
 	}
 	if err := art.WriteCover(p.Art); err != nil {
 		return 0, err
@@ -56,9 +56,9 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	}
 	switch r := p.Rename; {
 	case r.From != r.To:
-		e.Writer.Report("moving to %s/", r.To)
+		e.Writer.Step("move", "album", 0)
 	case r.Changes():
-		e.Writer.Report("renaming files")
+		e.Writer.Step("rename", "files", 0)
 	}
 	return n, rename.Apply(ctx, p.Rename)
 }

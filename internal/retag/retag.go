@@ -73,11 +73,19 @@ func Merge(sets ...[]Edit) ([]Edit, error) {
 	return out, nil
 }
 
+// Progress hears what an apply does: each step as it starts, with a short
+// label, a detail such as "13 files", and how many items it has (0 for a
+// step without), then each item as it starts.
+type Progress interface {
+	Step(label, detail string, items int)
+	Item(name string)
+}
+
 // Writer applies edits.
 type Writer struct {
 	FLAC flac.Helper
-	// Progress, when set, is told each step as it starts.
-	Progress func(msg string)
+	// Progress, when set, hears the write step and each file.
+	Progress Progress
 	// InPlace writes each file where it is, verified but without a staged
 	// copy to rename over it. It is for an album that is itself a
 	// disposable copy, such as import's staging: a crash there loses
@@ -85,13 +93,27 @@ type Writer struct {
 	InPlace bool
 }
 
-// Report tells Progress about a step, if it is set. The executors that
+// Step tells Progress a step starts, if it is set. The executors that
 // write through w report their other steps here too; a nil w reports
 // nothing.
-func (w *Writer) Report(format string, args ...any) {
+func (w *Writer) Step(label, detail string, items int) {
 	if w != nil && w.Progress != nil {
-		w.Progress(fmt.Sprintf(format, args...))
+		w.Progress.Step(label, detail, items)
 	}
+}
+
+func (w *Writer) item(name string) {
+	if w != nil && w.Progress != nil {
+		w.Progress.Item(name)
+	}
+}
+
+// Files counts files for a step's detail: "1 file", "13 files".
+func Files(n int) string {
+	if n == 1 {
+		return "1 file"
+	}
+	return fmt.Sprintf("%d files", n)
 }
 
 // Apply writes each edit to its file in dir and returns how many files it
@@ -120,11 +142,12 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) (int, erro
 	}
 
 	work := context.WithoutCancel(ctx)
+	w.Step("write", Files(len(todo)), len(todo))
 	for i, e := range todo {
 		if ctx.Err() != nil {
 			return i, ErrInterrupted
 		}
-		w.Report("writing %d/%d %s", i+1, len(todo), e.Name)
+		w.item(e.Name)
 		if err := w.write(work, dir, stage, e); err != nil {
 			return i, fmt.Errorf("%s: %w", filepath.Join(dir, e.Name), err)
 		}

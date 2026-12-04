@@ -36,7 +36,8 @@ planning again changes nothing.
 ## Layout
 
 - `cmd/turnip` - entrypoint
-- `internal/cli` - ff/v4 commands, prompts, the review loop, exit codes;
+- `internal/cli` - ff/v4 commands, prompts, the review loop, the progress
+  display (`retag.Progress`), exit codes;
   end-to-end tests, including SIGKILL crash tests that re-run the test
   binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,

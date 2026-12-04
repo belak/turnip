@@ -51,8 +51,12 @@ func (a *app) gain(ctx context.Context, arg string, dryRun bool) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			ex := &gain.Executor{Cache: s.cache, RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain}, Writer: a.writer(s)}
-			n, err := ex.Apply(ctx, p)
+			var n int
+			err := a.withProgress(func(pr *progress) (err error) {
+				ex := &gain.Executor{Cache: s.cache, RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain}, Writer: a.writer(s, pr)}
+				n, err = ex.Apply(ctx, p)
+				return err
+			})
 			if err != nil {
 				return err
 			}

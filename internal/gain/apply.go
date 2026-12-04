@@ -55,7 +55,7 @@ func (e *Executor) Measure(ctx context.Context, p *Plan) (*Plan, error) {
 		byName[f.Name] = f
 	}
 	for _, j := range p.Measure {
-		e.Writer.Report("measuring ReplayGain for %s…", plural(len(j.Files), "track", "tracks"))
+		e.Writer.Step("ReplayGain", plural(len(j.Files), "track", "tracks"), 0)
 		paths := make([]string, len(j.Files))
 		for i, name := range j.Files {
 			paths[i] = filepath.Join(in.Album.Dir, name)

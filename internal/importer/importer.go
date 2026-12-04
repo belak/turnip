@@ -76,8 +76,8 @@ func Select(a *inspect.Album, s config.Sidecars, artUses []string) (copied, left
 // Copier copies a rip into staging.
 type Copier struct {
 	FLAC flac.Helper
-	// Progress, when set, is told each file as it starts.
-	Progress func(msg string)
+	// Progress, when set, hears the copy step and each file.
+	Progress retag.Progress
 }
 
 // Copy copies files of the album a (relative to its directory) into a
@@ -92,12 +92,15 @@ func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst 
 	for _, f := range a.Files {
 		ids[f.Name] = f.AudioID
 	}
-	for i, rel := range files {
+	if c.Progress != nil {
+		c.Progress.Step("copy", retag.Files(len(files)), len(files))
+	}
+	for _, rel := range files {
 		if ctx.Err() != nil {
 			return retag.ErrInterrupted
 		}
 		if c.Progress != nil {
-			c.Progress(fmt.Sprintf("copying %d/%d %s", i+1, len(files), rel))
+			c.Progress.Item(rel)
 		}
 		to := filepath.Join(dst, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {

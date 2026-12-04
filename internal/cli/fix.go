@@ -123,8 +123,11 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
-			ex := a.fixExecutor(s)
-			n, err := ex.Apply(ctx, fp.plan)
+			var n int
+			err := a.withProgress(func(p *progress) (err error) {
+				n, err = a.fixExecutor(s, p).Apply(ctx, fp.plan)
+				return err
+			})
 			if err != nil {
 				return err
 			}
@@ -135,9 +138,9 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	}, o.dryRun)
 }
 
-func (a *app) fixExecutor(s *session) *fix.Executor {
+func (a *app) fixExecutor(s *session, p *progress) *fix.Executor {
 	return &fix.Executor{
-		Writer: a.writer(s),
+		Writer: a.writer(s, p),
 		Cache:  s.cache,
 		RSGain: rsgain.Helper{Path: s.cfg.Helpers.RSGain},
 	}

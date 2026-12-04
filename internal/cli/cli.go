@@ -63,11 +63,14 @@ var (
 
 // app holds what every command shares.
 type app struct {
-	stdin      *lineReader
-	stdout     io.Writer
-	stderr     io.Writer
-	tty        bool
-	color      bool
+	stdin  *lineReader
+	stdout io.Writer
+	stderr io.Writer
+	tty    bool
+	color  bool
+	// width is stderr's terminal width, 0 when unknown.
+	width      int
+	verbose    bool
 	configPath string
 	// editorIn and editorOut are the terminal $EDITOR runs on.
 	editorIn  io.Reader
@@ -85,6 +88,9 @@ type IO struct {
 	Stderr io.Writer
 	TTY    bool
 	Color  bool
+	// Width is stderr's terminal width, which progress lines are cut to;
+	// 0 when unknown.
+	Width int
 	// EditorIn and EditorOut are the terminal streams $EDITOR runs on;
 	// nil gives it none.
 	EditorIn  io.Reader
@@ -116,9 +122,19 @@ func Main(ctx context.Context, args []string) int {
 		Stderr:    os.Stderr,
 		TTY:       isTerminal(os.Stdin) && isTerminal(os.Stderr),
 		Color:     isTerminal(os.Stdout) && os.Getenv("NO_COLOR") == "",
+		Width:     termWidth(os.Stderr),
 		EditorIn:  os.Stdin,
 		EditorOut: editorOut,
 	})
+}
+
+// termWidth is f's terminal width, or 0 when f is not a terminal.
+func termWidth(f *os.File) int {
+	ws, err := unix.IoctlGetWinsize(int(f.Fd()), unix.TIOCGWINSZ)
+	if err != nil {
+		return 0
+	}
+	return int(ws.Col)
 }
 
 // isTerminal reports whether f is a terminal, not merely a character
@@ -137,12 +153,13 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 	}
 	stdout, stderr := stdio.Stdout, stdio.Stderr
 	a := &app{
-		stdin: newLineReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color,
+		stdin: newLineReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color, width: stdio.Width,
 		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
 
 	rootFlags := ff.NewFlagSet("turnip")
 	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $XDG_CONFIG_HOME/turnip/config.toml)")
+	rootFlags.BoolVar(&a.verbose, 'v', "verbose", "print every file as it is copied or written, as a log")
 
 	root := &ff.Command{
 		Name:      "turnip",
@@ -230,12 +247,9 @@ func (a *app) musicBrainz(cfg *config.Config) *mb.Client {
 	return c
 }
 
-// progress prints a step of an apply on stderr.
-func (a *app) progress(msg string) { fmt.Fprintln(a.stderr, msg) }
-
-// writer returns a writer for the album's files that reports progress.
-func (a *app) writer(s *session) *retag.Writer {
-	return &retag.Writer{FLAC: s.flac, Progress: a.progress}
+// writer returns a writer for the album's files that reports to p.
+func (a *app) writer(s *session, p *progress) *retag.Writer {
+	return &retag.Writer{FLAC: s.flac, Progress: p}
 }
 
 func (a *app) warn(format string, args ...any) {

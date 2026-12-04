@@ -103,8 +103,11 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 		choose:    func(ctx context.Context) error { return a.chooseAgain(ctx, tp) },
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
-			ex := &tag.Executor{Writer: a.writer(s)}
-			n, err := ex.Apply(ctx, tp.plan)
+			var n int
+			err := a.withProgress(func(p *progress) (err error) {
+				n, err = (&tag.Executor{Writer: a.writer(s, p)}).Apply(ctx, tp.plan)
+				return err
+			})
 			if err != nil {
 				return err
 			}

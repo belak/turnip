@@ -67,8 +67,11 @@ func (a *app) art(ctx context.Context, arg string, o artOpts) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
-			ex := &art.Executor{Writer: a.writer(s)}
-			n, err := ex.Apply(ctx, p)
+			var n int
+			err := a.withProgress(func(pr *progress) (err error) {
+				n, err = (&art.Executor{Writer: a.writer(s, pr)}).Apply(ctx, p)
+				return err
+			})
 			if err != nil {
 				return err
 			}
