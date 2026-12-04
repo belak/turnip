@@ -253,6 +253,17 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, onRip.Cover, onCopy.Cover)
 	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Chosen: onRip.Chosen}))
 
+	// The rip's cover file is a candidate, not the cover: a larger Cover
+	// Art Archive front wins, and the rip's file is still left out.
+	small1 := art.Image{Name: "cover.jpg", From: "cover.jpg", Data: small}
+	remote := &art.Image{From: "the Cover Art Archive", Data: big}
+	assert.True(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Import: true, Covers: []art.Image{small1}}))
+	upgraded := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Covers: []art.Image{small1}, Remote: remote})
+	assert.Equal(t, "write cover.jpg from the Cover Art Archive (1200×1200 JPEG), larger than the rip's cover.jpg (500×500 JPEG)",
+		upgraded.Lines[0])
+	assert.Equal(t, big, upgraded.Cover.Data)
+	assert.Equal(t, []string{"cover.jpg"}, upgraded.Uses)
+
 	embedded := art.Make(art.Input{Album: a, Policy: policy(), Import: true})
 	assert.Equal(t, "write cover.jpg from the front cover in 01.flac (500×500 JPEG)", embedded.Lines[0])
 	assert.Zero(t, embedded.Uses, "no file to leave out")

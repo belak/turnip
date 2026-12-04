@@ -94,7 +94,9 @@ file or the new one.
   `[sidecars]`; `turnip.toml` always travels), plans again from the copy
   (stopping, with nothing applied, if the rip changed since the review),
   fixes the copy, and moves it to its template path. The cover is art's:
-  the image it chooses is written as the target's `cover.jpg` or
+  the rip's cover file is only a candidate, as with `art --refresh`, so
+  the largest of it, the named images, the embedded fronts, and the Cover
+  Art Archive's front is written as the target's `cover.jpg` or
   `cover.png`, and the rip's cover files and that image are not copied.
   `--move` then removes what was copied, and what art used. An album
   already at its target is finished in place, so an interrupted import is

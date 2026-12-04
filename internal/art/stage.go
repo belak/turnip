@@ -48,17 +48,20 @@ type Input struct {
 	Refresh bool
 	// Import plans for an import: the target gets a cover file written
 	// from the chosen image, and the rip's cover files and chosen image
-	// are not copied. Chosen, set when planning the import's copy, is the
-	// image the plan on the rip chose; the copy has neither.
+	// are not copied. A rip's cover file is only a candidate, as with
+	// Refresh: the largest image wins. Chosen, set when planning the
+	// import's copy, is the image the plan on the rip chose; the copy has
+	// neither.
 	Import bool
 	Chosen *Image
 }
 
 // NeedsRemote reports whether the plan needs the Cover Art Archive's
-// front: an album-mode album with a release and no cover file, or a
-// refresh.
+// front: an album-mode album with a release and no cover file, a
+// refresh, or an import's rip.
 func NeedsRemote(in Input) bool {
-	return in.Mode != intent.ModeTrack && in.Chosen == nil && in.Release != "" && (len(in.Covers) == 0 || in.Refresh)
+	return in.Mode != intent.ModeTrack && in.Chosen == nil && in.Release != "" &&
+		(len(in.Covers) == 0 || in.Refresh || in.Import)
 }
 
 // Plan is the art stage's work for one album.
@@ -139,7 +142,7 @@ func Make(in Input) *Plan {
 			return p
 		}
 		chosen = &candidate{*in.Chosen, info}
-	case len(covers) == 1 && !in.Refresh:
+	case len(covers) == 1 && !in.Refresh && !in.Import:
 		chosen = &covers[0]
 		line = fmt.Sprintf("keep %s (%s)", chosen.img.Name, dims(chosen.info))
 	default:
@@ -192,8 +195,11 @@ func Make(in Input) *Plan {
 		name := CoverStem + Ext(chosen.info.Format)
 		p.Cover, p.Remove = &Image{Name: name, From: chosen.img.From, Data: chosen.img.Data}, ""
 		line = fmt.Sprintf("write %s from %s (%s)", name, chosen.img.From, dims(chosen.info))
-		if chosen.img.Name == name {
+		switch {
+		case chosen.img.Name == name:
 			line = fmt.Sprintf("copy %s (%s)", name, dims(chosen.info))
+		case len(covers) == 1 && in.Chosen == nil:
+			line += fmt.Sprintf(", larger than the rip's %s (%s)", covers[0].img.Name, dims(covers[0].info))
 		}
 		for _, c := range covers {
 			p.Uses = append(p.Uses, c.img.Name)

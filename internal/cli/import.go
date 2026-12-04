@@ -34,7 +34,8 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"directory under the root ([sidecars] filters the non-audio files;\n" +
 			"turnip.toml always travels), planned again from the copy, fixed\n" +
 			"there, and moved to its template path. The cover is written from\n" +
-			"the image art chooses; the rip's cover files and that image are not\n" +
+			"the largest image art finds, the rip's cover file included, as with\n" +
+			"art --refresh; the rip's cover files and that image are not\n" +
 			"copied. --move then removes what was copied, and what art used, from\n" +
 			"SRC. An album already at its target is finished in place.",
 		Flags: flags,
