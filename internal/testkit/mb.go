@@ -1,6 +1,7 @@
 package testkit
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 
@@ -76,3 +77,14 @@ func Release(n int, o ReleaseOpts) *mb.Release {
 	r.Media = []mb.Medium{m}
 	return r
 }
+
+// NoCoverArt is a Cover Art Archive with no images for any release.
+type NoCoverArt struct{}
+
+// CoverArtIndex lists no images.
+func (NoCoverArt) CoverArtIndex(context.Context, string) ([]mb.CoverImage, []byte, error) {
+	return nil, []byte(`{"images":[]}`), nil
+}
+
+// CoverArtImage returns nothing.
+func (NoCoverArt) CoverArtImage(context.Context, string) ([]byte, error) { return nil, nil }

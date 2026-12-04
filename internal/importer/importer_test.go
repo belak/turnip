@@ -2,13 +2,17 @@ package importer_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
 
 	"github.com/belak/turnip/internal/art"
+	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/fixture"
@@ -17,6 +21,9 @@ import (
 	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
@@ -175,4 +182,103 @@ func TestSame(t *testing.T) {
 		change(p)
 		assert.False(t, importer.Same(samePlan(), p), name)
 	}
+}
+
+func TestExisting(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	rip := func(dir string, tones ...int) *inspect.Album {
+		for i, tone := range tones {
+			fixture.FLAC{Tone: tone}.Write(t, filepath.Join(dir, fmt.Sprintf("0%d.flac", i+1)))
+		}
+		a, err := inspect.Read(ctx, dir, inspect.Options{})
+		assert.NoError(t, err)
+		return a
+	}
+	src := rip(filepath.Join(base, "src"), 440, 660)
+
+	already, err := importer.Existing(ctx, filepath.Join(base, "missing"), src, flac.Helper{})
+	assert.NoError(t, err)
+	assert.False(t, already, "nothing at the target")
+	already, err = importer.Existing(ctx, src.Dir, src, flac.Helper{})
+	assert.NoError(t, err)
+	assert.False(t, already, "the source is its own target")
+
+	rip(filepath.Join(base, "same"), 440, 660)
+	already, err = importer.Existing(ctx, filepath.Join(base, "same"), src, flac.Helper{})
+	assert.NoError(t, err)
+	assert.True(t, already)
+
+	rip(filepath.Join(base, "other"), 440, 880)
+	_, err = importer.Existing(ctx, filepath.Join(base, "other"), src, flac.Helper{})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "holds other audio")
+}
+
+// TestPlanCopy plans a staged copy as the source was planned: the same
+// plan, and an edited turnip.toml carried over as typed.
+func TestPlanCopy(t *testing.T) {
+	ctx := context.Background()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	assert.NoError(t, err)
+	root := filepath.Join(base, "music")
+	src := filepath.Join(base, "rips", "album")
+	for i := 1; i <= 2; i++ {
+		fixture.FLAC{Tags: fixture.Tags("TITLE", fmt.Sprintf("song %d", i), "TRACKNUMBER", strconv.Itoa(i)), Tone: 300 + 100*i}.
+			Write(t, filepath.Join(src, fmt.Sprintf("0%d.flac", i)))
+	}
+	assert.NoError(t, os.MkdirAll(root, 0o755))
+	r, err := paths.New(config.Default().Paths)
+	assert.NoError(t, err)
+	env := fix.Env{Cache: cache.Cache{Dir: filepath.Join(base, "cache")}, CoverArt: testkit.NoCoverArt{},
+		Paths: r, Policy: art.FromConfig(config.Default().Art), Root: root}
+
+	a, err := inspect.Read(ctx, src, inspect.Options{})
+	assert.NoError(t, err)
+	in := tag.Input{Album: a, Fields: meta.TagFields(), Target: tag.Target{Release: testkit.MBID(1)},
+		From: tag.FromFlag, Release: testkit.Release(1, testkit.ReleaseOpts{})}
+	plan := func(in tag.Input) *fix.Plan {
+		t.Helper()
+		tp, err := tag.Make(in)
+		assert.NoError(t, err)
+		srcEnv := env
+		srcEnv.Copy = true
+		inputs, err := fix.Load(ctx, srcEnv, in.Album, tp)
+		assert.NoError(t, err)
+		return fix.Make(tp, inputs)
+	}
+	stage := func() *inspect.Album {
+		t.Helper()
+		staging := importer.Staging(root, src)
+		copied, _ := importer.Select(a, config.Default().Sidecars)
+		assert.NoError(t, importer.Copy(ctx, src, staging, copied, a, flac.Helper{}))
+		c, err := inspect.Read(ctx, staging, inspect.Options{})
+		assert.NoError(t, err)
+		return c
+	}
+
+	t.Run("as planned", func(t *testing.T) {
+		before := plan(in)
+		c := stage()
+		got, after, err := importer.PlanCopy(ctx, env, c, nil, in)
+		assert.NoError(t, err)
+		assert.Equal(t, c, got.Album)
+		assert.Equal(t, c.Dir, after.Rename.From)
+		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
+	})
+
+	t.Run("an edited turnip.toml", func(t *testing.T) {
+		edited := []byte(strings.Replace(string(plan(in).Tag.Proposed), "\n[album]\n", "\n[album]\ngenre = \"Jazz\"\n", 1))
+		cur, err := intent.Parse(edited, intent.Files(a), in.Fields)
+		assert.NoError(t, err)
+		ein := in
+		ein.Cur = cur
+		before := plan(ein)
+		assert.Equal(t, string(edited), string(before.Tag.Intent))
+
+		_, after, err := importer.PlanCopy(ctx, env, stage(), nil, ein)
+		assert.NoError(t, err)
+		assert.Equal(t, string(edited), string(after.Tag.Intent), "written as typed")
+		assert.True(t, importer.Same(before, after))
+	})
 }

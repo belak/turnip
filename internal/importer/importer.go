@@ -31,6 +31,7 @@ import (
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
+	"github.com/belak/turnip/internal/tag"
 )
 
 // StagingDir is the directory under the root that holds imports being
@@ -113,6 +114,54 @@ func RemoveStaging(root, staging string) error {
 		return fmt.Errorf("remove staging: %w", err)
 	}
 	return nil
+}
+
+// Existing reports whether target already holds the source's album, the
+// "already imported" case: false when target does not exist or is the
+// source itself, and an error when it holds other audio.
+func Existing(ctx context.Context, target string, src *inspect.Album, h flac.Helper) (bool, error) {
+	if target == src.Dir {
+		return false, nil
+	}
+	exists, err := fsafe.Exists(target)
+	if err != nil || !exists {
+		return false, err
+	}
+	t, err := inspect.Read(ctx, target, inspect.Options{FLAC: h})
+	if err != nil {
+		return false, err
+	}
+	if !Imported(t, src) {
+		return false, fmt.Errorf("%s/ already exists and holds other audio than %s/", target, src.Dir)
+	}
+	return true, nil
+}
+
+// PlanCopy plans fix again on the staged copy a, as src was planned on
+// the source: the same target, release, and turnip.toml text, matched to
+// the copy's files. disk is the copy's turnip.toml as copied, nil when
+// there is none. It returns the copy's tag input, for planning again
+// after an edit, and its plan.
+func PlanCopy(ctx context.Context, env fix.Env, a *inspect.Album, disk *intent.Intent, src tag.Input) (tag.Input, *fix.Plan, error) {
+	in := src
+	in.Album, in.Disk, in.Cur = a, disk, disk
+	if src.Cur != src.Disk {
+		// Edited in the editor: the same text, matched to the copy's files.
+		cur, err := intent.Parse(src.Cur.Text, intent.Files(a), src.Fields)
+		if err != nil {
+			return in, nil, err
+		}
+		in.Cur = cur
+	}
+	t, err := tag.Make(in)
+	if err != nil {
+		return in, nil, err
+	}
+	inputs, err := fix.Load(ctx, env, a, t)
+	if err != nil {
+		return in, nil, err
+	}
+	return in, fix.Make(t, inputs), nil
 }
 
 // Imported reports whether target holds the source's album: the same

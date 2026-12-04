@@ -68,20 +68,11 @@ func (w world) plan(t *testing.T, dir string) *fix.Plan {
 	tp, err := tag.Make(in)
 	assert.NoError(t, err)
 
-	env := fix.Env{Cache: w.cache, CoverArt: noArt{}, Paths: renderer(t), Policy: art.FromConfig(config.Default().Art), Root: w.root}
+	env := fix.Env{Cache: w.cache, CoverArt: testkit.NoCoverArt{}, Paths: renderer(t), Policy: art.FromConfig(config.Default().Art), Root: w.root}
 	inputs, err := fix.Load(ctx, env, a, tp)
 	assert.NoError(t, err)
 	return fix.Make(tp, inputs)
 }
-
-// noArt is a Cover Art Archive with no images for any release.
-type noArt struct{}
-
-func (noArt) CoverArtIndex(context.Context, string) ([]mb.CoverImage, []byte, error) {
-	return nil, []byte(`{"images":[]}`), nil
-}
-
-func (noArt) CoverArtImage(context.Context, string) ([]byte, error) { return nil, nil }
 
 // readIntent reads and parses the album's turnip.toml, nil when it has
 // none.
@@ -172,7 +163,7 @@ func TestStandaloneLaw(t *testing.T) {
 	assert.Equal(t, p.Gain.Measure, gain.Make(gin).Measure)
 
 	ain := art.Input{Album: a, Mode: cur.Art, Policy: art.FromConfig(config.Default().Art), Release: cur.Release}
-	ain, err = art.Load(ctx, w.cache, noArt{}, ain)
+	ain, err = art.Load(ctx, w.cache, testkit.NoCoverArt{}, ain)
 	assert.NoError(t, err)
 	artAlone := art.Make(ain)
 	assert.Equal(t, p.Art.Summary, artAlone.Summary)

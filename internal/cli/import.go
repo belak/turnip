@@ -8,10 +8,7 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
-	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/importer"
-	"github.com/belak/turnip/internal/inspect"
-	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -76,9 +73,9 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	}
 
 	target := fp.plan.Rename.Target
-	if exists, err := fsafe.Exists(target); err != nil {
+	if already, err := importer.Existing(ctx, target, s.album, s.flac); err != nil {
 		return failureErr(err)
-	} else if exists && target != src {
+	} else if already {
 		return a.alreadyImported(ctx, s, target, o)
 	}
 
@@ -125,40 +122,25 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	return err
 }
 
-// planCopy plans fix again on the staged copy, as the source's plan was
-// made: the same target, release, and turnip.toml text.
+// planCopy plans fix again on the staged copy, as fp was planned on the
+// source.
 func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fixPlanner, error) {
 	s := *fp.s
 	if err := s.read(ctx, staging, true); err != nil {
 		return nil, err
 	}
-	tp := &tagPlanner{s: &s, in: fp.tp.in}
-	tp.in.Album, tp.in.Disk, tp.in.Cur = s.album, s.cur, s.cur
-	if src := fp.tp.in; src.Cur != src.Disk {
-		// Edited in the editor: plan from the same text, matched to the
-		// copy's files.
-		cur, err := intent.Parse(src.Cur.Text, intent.Files(s.album), s.cfg.Tags.Fields)
-		if err != nil {
-			return nil, failureErr(err)
-		}
-		tp.in.Cur = cur
-	}
-	if err := tp.make(ctx, fp.tp.plan.Target); err != nil {
+	env := fp.env
+	env.Copy = false
+	in, plan, err := importer.PlanCopy(ctx, env, s.album, s.cur, fp.tp.in)
+	if err != nil {
 		return nil, failureErr(err)
 	}
-	return s.newFixPlanner(ctx, tp, fp.env.Root, false)
+	return &fixPlanner{s: &s, tp: &tagPlanner{s: &s, in: in, plan: plan.Tag}, env: env, plan: plan}, nil
 }
 
 // alreadyImported finishes an import whose album is already at its
 // target: fix runs there, then --move.
 func (a *app) alreadyImported(ctx context.Context, s *session, target string, o importOpts) error {
-	t, err := inspect.Read(ctx, target, inspect.Options{FLAC: s.flac})
-	if err != nil {
-		return failureErr(err)
-	}
-	if !importer.Imported(t, s.album) {
-		return failureErr(fmt.Errorf("%s/ already exists and holds other audio than %s/", target, s.album.Dir))
-	}
 	fmt.Fprintf(a.stdout, "%s: already imported to %s/; finishing there\n", s.album.Dir, target)
 	fo := o.fixOpts
 	fo.keep = ""
