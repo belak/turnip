@@ -39,14 +39,24 @@ type Env struct {
 	Paths    *paths.Renderer
 	Policy   art.Policy
 	// Root is the absolute, symlink-free root the album moves under.
-	Root string
-	// Copy is set when the album is planned before import copies it under
-	// the root. Import is set for both of an import's plans, the rip's and
-	// the copy's, and Cover, for the copy's, is the image the rip's plan
-	// chose (see art.Input).
-	Copy, Import bool
-	Cover        *art.Image
+	Root  string
+	Phase Phase
+	// Cover, for ImportCopy, is the image the rip's plan chose (see
+	// art.Input).
+	Cover *art.Image
 }
+
+// Phase is which plan of an album fix makes.
+type Phase int
+
+const (
+	// Standalone fixes the album where it is.
+	Standalone Phase = iota
+	// ImportRip plans a rip before import copies it under the root.
+	ImportRip
+	// ImportCopy plans import's staged copy of the rip.
+	ImportCopy
+)
 
 // Inputs are the rename, gain, and art inputs that follow a tag plan.
 type Inputs struct {
@@ -61,14 +71,14 @@ type Inputs struct {
 func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, error) {
 	var in Inputs
 	var err error
-	r := rename.Input{Album: a, Values: t.Effective, Root: env.Root, Paths: env.Paths, Copy: env.Copy}
+	r := rename.Input{Album: a, Values: t.Effective, Root: env.Root, Paths: env.Paths, Copy: env.Phase == ImportRip}
 	if in.Rename, err = rename.Load(r); err != nil {
 		return in, err
 	}
 	if in.Gain, err = gain.Load(env.Cache, gain.Input{Album: a, Mode: t.Gain}); err != nil {
 		return in, err
 	}
-	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy, Import: env.Import, Chosen: env.Cover}
+	ai := art.Input{Album: a, Mode: t.Art, Policy: env.Policy, Import: env.Phase != Standalone, Chosen: env.Cover}
 	if !t.Target.Local {
 		ai.Release = t.Target.Release
 	}

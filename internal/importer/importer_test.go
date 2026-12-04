@@ -236,7 +236,7 @@ func TestPlanCopy(t *testing.T) {
 	r, err := paths.New(config.Default().Paths)
 	assert.NoError(t, err)
 	env := fix.Env{Cache: cache.Cache{Dir: filepath.Join(base, "cache")}, CoverArt: testkit.NoCoverArt{},
-		Paths: r, Policy: art.FromConfig(config.Default().Art), Root: root, Import: true}
+		Paths: r, Policy: art.FromConfig(config.Default().Art), Root: root, Phase: fix.ImportCopy}
 
 	a, err := inspect.Read(ctx, src, inspect.Options{})
 	assert.NoError(t, err)
@@ -247,7 +247,7 @@ func TestPlanCopy(t *testing.T) {
 		tp, err := tag.Make(in)
 		assert.NoError(t, err)
 		srcEnv := env
-		srcEnv.Copy = true
+		srcEnv.Phase = fix.ImportRip
 		inputs, err := fix.Load(ctx, srcEnv, in.Album, tp)
 		assert.NoError(t, err)
 		return fix.Make(tp, inputs)

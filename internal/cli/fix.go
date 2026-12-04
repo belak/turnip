@@ -50,19 +50,18 @@ type fixPlanner struct {
 	plan *fix.Plan
 }
 
-// fixEnv is what fix reads besides the album. importing is set when
-// import plans the album before copying it under root.
-func (s *session) fixEnv(root string, importing bool) (fix.Env, error) {
+// fixEnv is what fix reads besides the album.
+func (s *session) fixEnv(root string, phase fix.Phase) (fix.Env, error) {
 	r, err := paths.New(s.cfg.Paths)
 	if err != nil {
 		return fix.Env{}, usageErr(err)
 	}
-	return fix.Env{Cache: s.cache, CoverArt: s.mb, Paths: r, Policy: art.FromConfig(s.cfg.Art), Root: root, Copy: importing, Import: importing}, nil
+	return fix.Env{Cache: s.cache, CoverArt: s.mb, Paths: r, Policy: art.FromConfig(s.cfg.Art), Root: root, Phase: phase}, nil
 }
 
 // newFixPlanner plans fix after tp's tag plan.
-func (s *session) newFixPlanner(ctx context.Context, tp *tagPlanner, root string, importing bool) (*fixPlanner, error) {
-	env, err := s.fixEnv(root, importing)
+func (s *session) newFixPlanner(ctx context.Context, tp *tagPlanner, root string, phase fix.Phase) (*fixPlanner, error) {
+	env, err := s.fixEnv(root, phase)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +112,7 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	if err != nil {
 		return err
 	}
-	fp, err := s.newFixPlanner(ctx, tp, root, false)
+	fp, err := s.newFixPlanner(ctx, tp, root, fix.Standalone)
 	if err != nil {
 		return err
 	}

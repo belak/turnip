@@ -8,6 +8,7 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
+	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/review"
 )
@@ -68,7 +69,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if err != nil {
 		return err
 	}
-	fp, err := s.newFixPlanner(ctx, tp, root, true)
+	fp, err := s.newFixPlanner(ctx, tp, root, fix.ImportRip)
 	if err != nil {
 		return err
 	}
@@ -128,7 +129,7 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 		return nil, err
 	}
 	env := fp.env
-	env.Copy, env.Cover = false, fp.plan.Art.Chosen
+	env.Phase, env.Cover = fix.ImportCopy, fp.plan.Art.Chosen
 	in, plan, err := importer.PlanCopy(ctx, env, s.album, s.cur, fp.tp.in)
 	if err != nil {
 		return nil, failureErr(err)
