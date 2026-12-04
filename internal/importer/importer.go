@@ -125,7 +125,8 @@ func Screen(s review.Album, src string, a *inspect.Album, copied, left []string,
 	for _, f := range a.Files {
 		audio[f.Name] = true
 	}
-	lines := []string{"copy " + src + "/ → " + s.To + "/"}
+	// The screen names src at its top.
+	lines := []string{"copy to " + s.To + "/"}
 	var with []string
 	for _, rel := range copied {
 		if !audio[rel] {
@@ -133,10 +134,10 @@ func Screen(s review.Album, src string, a *inspect.Album, copied, left []string,
 		}
 	}
 	if len(with) > 0 {
-		lines = append(lines, "also copied: "+strings.Join(with, ", "))
+		lines = append(lines, review.List("also copied", with)...)
 	}
 	if len(left) > 0 {
-		lines = append(lines, "not copied: "+strings.Join(left, ", ")+" (excluded by [sidecars])")
+		lines = append(lines, review.List("not copied (excluded by [sidecars])", left)...)
 	}
 	if move {
 		lines = append(lines, "then the copied files are deleted from the rip")

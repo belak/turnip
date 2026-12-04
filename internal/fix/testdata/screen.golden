@@ -20,7 +20,7 @@ DROPPED
   also removed: COMMENT
 
 FILES
-  move /tmp/music/incoming/kob/ → /tmp/music/Miles Davis/Kind of Blue (1959)/
+  move to /tmp/music/Miles Davis/Kind of Blue (1959)/
   remove /tmp/music/incoming/ if it is left empty
 
 ART

@@ -25,8 +25,8 @@ func TestFix(t *testing.T) {
 	code, out, stderr := e.cmd(t, "fix", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
 	for _, want := range []string{
-		"move " + dir + "/ → " + target + "/",
-		"also moved: rip.log",
+		"move to " + target + "/",
+		"also moved:\n    rip.log",
 		"01 song1.flac → 01. So What.flac",
 		"TITLE: Song 1 → So What\n",
 		"also removed: COMMENT",

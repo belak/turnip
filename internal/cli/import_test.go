@@ -31,9 +31,9 @@ func TestImport(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "import", "-n", src)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "copy "+src+"/ → "+target+"/")
-	assert.Contains(t, out, "also copied: rip.log\n")
-	assert.Contains(t, out, "not copied: list.m3u (excluded by [sidecars])")
+	assert.Contains(t, out, "copy to "+target+"/\n")
+	assert.Contains(t, out, "also copied:\n    rip.log\n")
+	assert.Contains(t, out, "not copied (excluded by [sidecars]):\n    list.m3u\n")
 	entries, err := os.ReadDir(e.root)
 	assert.NoError(t, err)
 	assert.Equal(t, 0, len(entries), "-n writes nothing under the root")

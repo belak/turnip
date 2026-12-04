@@ -527,6 +527,16 @@ func summary(a *Album, every []Change) string {
 	return strings.Join(parts, " · ")
 }
 
+// List is a section's labelled list, one item to a line under the label,
+// for names too long or many to join on one line.
+func List(label string, items []string) []string {
+	out := []string{label + ":"}
+	for _, it := range items {
+		out = append(out, "  "+it)
+	}
+	return out
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one

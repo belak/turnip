@@ -309,9 +309,9 @@ func TestScreen(t *testing.T) {
 	assert.Equal(t, "/rips/a", got.From)
 	assert.Equal(t, []review.Section{
 		{Title: "FILES", Lines: []string{
-			"copy /rips/a/ → /music/A/B/",
-			"also copied: rip.log",
-			"not copied: list.m3u (excluded by [sidecars])",
+			"copy to /music/A/B/",
+			"also copied:", "  rip.log",
+			"not copied (excluded by [sidecars]):", "  list.m3u",
 			"the rip is left as it is",
 		}},
 		{Title: "ART", Lines: []string{"keep cover.jpg"}},
@@ -319,5 +319,5 @@ func TestScreen(t *testing.T) {
 	assert.Equal(t, "move /music/.turnip-staging/a-1/ → /music/A/B/", planned.Sections[0].Lines[0], "the plan's screen is left alone")
 
 	got = importer.Screen(planned, "/rips/a", a, []string{"01.flac"}, nil, true)
-	assert.Equal(t, []string{"copy /rips/a/ → /music/A/B/", "then the copied files are deleted from the rip"}, got.Sections[0].Lines)
+	assert.Equal(t, []string{"copy to /music/A/B/", "then the copied files are deleted from the rip"}, got.Sections[0].Lines)
 }
