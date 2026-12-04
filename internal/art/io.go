@@ -166,16 +166,17 @@ type Executor struct {
 	Writer *retag.Writer
 }
 
-// Apply writes a plan's cover file, then the pictures.
-func (e *Executor) Apply(ctx context.Context, p *Plan) error {
+// Apply writes a plan's cover file, then the pictures. It returns how
+// many audio files it wrote.
+func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Errors) > 0 {
-		return fmt.Errorf("%s", strings.Join(p.Errors, "; "))
+		return 0, fmt.Errorf("%s", strings.Join(p.Errors, "; "))
 	}
 	if p.Cover != nil {
 		e.Writer.Report("writing %s", p.Cover.Name)
 	}
 	if err := WriteCover(p); err != nil {
-		return err
+		return 0, err
 	}
 	return e.Writer.Apply(ctx, p.Dir, p.Edits)
 }

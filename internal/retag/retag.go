@@ -76,8 +76,6 @@ func Merge(sets ...[]Edit) ([]Edit, error) {
 // Writer applies edits.
 type Writer struct {
 	FLAC flac.Helper
-	// Done counts the files written.
-	Done int
 	// Progress, when set, is told each step as it starts.
 	Progress func(msg string)
 	// InPlace writes each file where it is, verified but without a staged
@@ -96,11 +94,12 @@ func (w *Writer) Report(format string, args ...any) {
 	}
 }
 
-// Apply writes each edit to its file in dir. Cancelling ctx stops before
-// the next file; the one in flight finishes.
-func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
+// Apply writes each edit to its file in dir and returns how many files it
+// wrote. Cancelling ctx stops before the next file; the one in flight
+// finishes.
+func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) (int, error) {
 	if err := ClearStaging(dir); err != nil {
-		return err
+		return 0, err
 	}
 	var todo []Edit
 	for _, e := range edits {
@@ -109,13 +108,13 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
 		}
 	}
 	if len(todo) == 0 {
-		return nil
+		return 0, nil
 	}
 	stage := ""
 	if !w.InPlace {
 		var err error
 		if stage, err = newStage(dir); err != nil {
-			return err
+			return 0, err
 		}
 		defer func() { _ = os.RemoveAll(stage) }()
 	}
@@ -123,15 +122,14 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) error {
 	work := context.WithoutCancel(ctx)
 	for i, e := range todo {
 		if ctx.Err() != nil {
-			return ErrInterrupted
+			return i, ErrInterrupted
 		}
 		w.Report("writing %d/%d %s", i+1, len(todo), e.Name)
 		if err := w.write(work, dir, stage, e); err != nil {
-			return fmt.Errorf("%s: %w", filepath.Join(dir, e.Name), err)
+			return i, fmt.Errorf("%s: %w", filepath.Join(dir, e.Name), err)
 		}
-		w.Done++
 	}
-	return nil
+	return len(todo), nil
 }
 
 // ClearStaging removes staging directories a crash left in dir.

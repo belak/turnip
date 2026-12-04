@@ -213,7 +213,8 @@ func TestApply(t *testing.T) {
 	}
 	p := plan()
 	assert.Equal(t, "cover.jpg", p.Cover.Name)
-	assert.NoError(t, (&art.Executor{Writer: &retag.Writer{}}).Apply(ctx, p))
+	_, err := (&art.Executor{Writer: &retag.Writer{}}).Apply(ctx, p)
+	assert.NoError(t, err)
 
 	got, err := tags.Read(filepath.Join(dir, "01.flac"))
 	assert.NoError(t, err)

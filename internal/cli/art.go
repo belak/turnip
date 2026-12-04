@@ -68,13 +68,14 @@ func (a *app) art(ctx context.Context, arg string, o artOpts) error {
 		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
 			ex := &art.Executor{Writer: a.writer(s)}
-			if err := ex.Apply(ctx, p); err != nil {
+			n, err := ex.Apply(ctx, p)
+			if err != nil {
 				return err
 			}
 			if p.Cover != nil {
 				fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, p.Cover.Name)
 			}
-			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(ex.Writer.Done, "file", "files"))
+			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(n, "file", "files"))
 			return nil
 		},
 	}, o.dryRun)

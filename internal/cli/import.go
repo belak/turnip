@@ -113,7 +113,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			// place rather than through another copy.
 			ex := a.fixExecutor(onCopy.s)
 			ex.Writer.InPlace = true
-			if err := ex.Apply(ctx, onCopy.plan); err != nil {
+			if _, err := ex.Apply(ctx, onCopy.plan); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.stdout, "%s: imported to %s/\n", src, onCopy.plan.Rename.To)

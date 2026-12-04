@@ -124,10 +124,11 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			ex := a.fixExecutor(s)
-			if err := ex.Apply(ctx, fp.plan); err != nil {
+			n, err := ex.Apply(ctx, fp.plan)
+			if err != nil {
 				return err
 			}
-			a.applied(fp.plan.Tag.Dir, fp.plan.Tag.Intent != nil, ex.Writer.Done)
+			a.applied(fp.plan.Tag.Dir, fp.plan.Tag.Intent != nil, n)
 			a.renamed(fp.plan.Rename)
 			return nil
 		},

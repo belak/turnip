@@ -121,8 +121,9 @@ func TestIdempotent(t *testing.T) {
 	testkit.Golden(t, "screen.golden", strings.ReplaceAll(b.String(), filepath.Dir(w.root), "/tmp"))
 
 	ex := w.executor()
-	assert.NoError(t, ex.Apply(context.Background(), p))
-	assert.Equal(t, 2, ex.Writer.Done, "each file written once")
+	n, err := ex.Apply(context.Background(), p)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, n, "each file written once")
 
 	target := filepath.Join(w.root, "Miles Davis", "Kind of Blue (1959)")
 	got, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))
@@ -145,7 +146,8 @@ func TestStandaloneLaw(t *testing.T) {
 	p := w.plan(t, dir)
 
 	te := &tag.Executor{Writer: &retag.Writer{}}
-	assert.NoError(t, te.Apply(ctx, p.Tag))
+	_, err := te.Apply(ctx, p.Tag)
+	assert.NoError(t, err)
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)

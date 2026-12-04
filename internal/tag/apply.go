@@ -14,13 +14,14 @@ type Executor struct {
 	Writer *retag.Writer
 }
 
-// Apply writes a plan in order: turnip.toml, then the tags.
-func (e *Executor) Apply(ctx context.Context, p *Plan) error {
+// Apply writes a plan in order: turnip.toml, then the tags. It returns
+// how many audio files it wrote.
+func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Errors) > 0 {
-		return errors.New(strings.Join(p.Errors, "; "))
+		return 0, errors.New(strings.Join(p.Errors, "; "))
 	}
 	if err := WriteIntent(p); err != nil {
-		return err
+		return 0, err
 	}
 	return e.Writer.Apply(ctx, p.Dir, p.Edits)
 }

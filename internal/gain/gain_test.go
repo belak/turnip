@@ -127,7 +127,8 @@ func TestApply(t *testing.T) {
 		assert.NoError(t, err)
 		p := gain.Make(in)
 		ex := &gain.Executor{Cache: c, RSGain: rsgain.Helper{}, Writer: &retag.Writer{}}
-		assert.NoError(t, ex.Apply(ctx, p))
+		_, err = ex.Apply(ctx, p)
+		assert.NoError(t, err)
 
 		got, err := tags.Read(filepath.Join(dir, "01.flac"))
 		assert.NoError(t, err)

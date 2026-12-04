@@ -93,11 +93,12 @@ func (e *Executor) Measure(ctx context.Context, p *Plan) (*Plan, error) {
 }
 
 // Apply measures what the plan needs, plans again, and writes the tags.
-func (e *Executor) Apply(ctx context.Context, p *Plan) error {
+// It returns how many files it wrote.
+func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Measure) > 0 {
 		var err error
 		if p, err = e.Measure(ctx, p); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	return e.Writer.Apply(ctx, p.Dir, p.Edits)

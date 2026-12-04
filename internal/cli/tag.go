@@ -104,10 +104,11 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 		canChoose: tp.canChoose,
 		apply: func(ctx context.Context) error {
 			ex := &tag.Executor{Writer: a.writer(s)}
-			if err := ex.Apply(ctx, tp.plan); err != nil {
+			n, err := ex.Apply(ctx, tp.plan)
+			if err != nil {
 				return err
 			}
-			a.applied(tp.plan.Dir, tp.plan.Intent != nil, ex.Writer.Done)
+			a.applied(tp.plan.Dir, tp.plan.Intent != nil, n)
 			return nil
 		},
 	}, o.dryRun)

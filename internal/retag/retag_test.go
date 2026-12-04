@@ -38,8 +38,9 @@ func TestApply(t *testing.T) {
 	assert.Equal(t, 2, len(edits))
 
 	w := &retag.Writer{}
-	assert.NoError(t, w.Apply(context.Background(), a.Dir, edits))
-	assert.Equal(t, 1, w.Done, "an empty change writes nothing")
+	n, err := w.Apply(context.Background(), a.Dir, edits)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, n, "an empty change writes nothing")
 
 	f, err := tags.Read(filepath.Join(a.Dir, "01.flac"))
 	assert.NoError(t, err)
@@ -61,7 +62,7 @@ func TestApplyRefusesChangedFile(t *testing.T) {
 	assert.NoError(t, os.Chtimes(a.Path(a.Files[1]), later, later))
 
 	w := &retag.Writer{}
-	err := w.Apply(context.Background(), a.Dir, []retag.Edit{
+	_, err := w.Apply(context.Background(), a.Dir, []retag.Edit{
 		retag.For(a.Files[1], tags.Change{Text: map[string][]string{"TITLE": {"Dos"}}}),
 	})
 	assert.True(t, errors.Is(err, retag.ErrChanged), "%v", err)
@@ -75,7 +76,7 @@ func TestApplyRefusesOtherAudio(t *testing.T) {
 	e := retag.For(a.Files[0], tags.Change{Text: map[string][]string{"TITLE": {"x"}}})
 	e.AudioID = a.Files[1].AudioID
 	w := &retag.Writer{}
-	err := w.Apply(context.Background(), a.Dir, []retag.Edit{e})
+	_, err := w.Apply(context.Background(), a.Dir, []retag.Edit{e})
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "verification")
 }
@@ -93,7 +94,7 @@ func TestApplyInterrupted(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	w := &retag.Writer{}
-	err := w.Apply(ctx, a.Dir, []retag.Edit{retag.For(a.Files[0], tags.Change{Pictures: true})})
+	_, err := w.Apply(ctx, a.Dir, []retag.Edit{retag.For(a.Files[0], tags.Change{Pictures: true})})
 	assert.True(t, errors.Is(err, retag.ErrInterrupted))
 }
 
@@ -108,7 +109,8 @@ func TestApplyInPlace(t *testing.T) {
 
 	w := &retag.Writer{InPlace: true}
 	edit := retag.For(a.Files[0], tags.Change{Text: map[string][]string{"TITLE": {"Uno"}}})
-	assert.NoError(t, w.Apply(context.Background(), a.Dir, []retag.Edit{edit}))
+	_, err = w.Apply(context.Background(), a.Dir, []retag.Edit{edit})
+	assert.NoError(t, err)
 	f, err := tags.Read(path)
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"Uno"}, f.Tags["TITLE"])
@@ -121,5 +123,6 @@ func TestApplyInPlace(t *testing.T) {
 
 	other := retag.For(a.Files[1], tags.Change{Text: map[string][]string{"TITLE": {"Dos"}}})
 	other.AudioID = "0123456789abcdef0123456789abcdef"
-	assert.Error(t, w.Apply(context.Background(), a.Dir, []retag.Edit{other}), "still verified")
+	_, err = w.Apply(context.Background(), a.Dir, []retag.Edit{other})
+	assert.Error(t, err, "still verified")
 }
