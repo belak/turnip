@@ -55,16 +55,28 @@ type Input struct {
 	// are not copied. A rip's cover file is only a candidate, as with
 	// Refresh: the largest image wins.
 	Import bool
-	// RipChoice, set when planning the import's copy, is the image the
-	// plan on the rip chose (its Plan.Chosen); the copy has neither.
-	RipChoice *Image
+	// Rip, set when planning the import's copy, is what the plan on the
+	// rip found (its Plan.Rip).
+	Rip *Rip
+}
+
+// Rip is what the plan on an import's rip found, for planning the copy.
+// The copy has neither the rip's images nor cause to ask the Cover Art
+// Archive again, which could answer differently and make the copy's plan
+// differ from the approved one.
+type Rip struct {
+	// Chosen is the image the rip's plan chose, nil when none.
+	Chosen *Image
+	// RemoteErr is why the rip's plan could not read the Cover Art
+	// Archive front.
+	RemoteErr string
 }
 
 // NeedsRemote reports whether the plan needs the Cover Art Archive's
 // front: an album-mode album with a release and no cover file, a
 // refresh, or an import's rip.
 func NeedsRemote(in Input) bool {
-	return in.Mode != intent.ModeTrack && in.RipChoice == nil && in.Release != "" &&
+	return in.Mode != intent.ModeTrack && in.Rip == nil && in.Release != "" &&
 		(len(in.Covers) == 0 || in.Refresh || in.Import)
 }
 
@@ -81,6 +93,8 @@ type Plan struct {
 	// of the copy: the cover files and the chosen image.
 	Chosen *Image
 	Uses   []string
+	// RemoteErr is why the Cover Art Archive front could not be read.
+	RemoteErr string
 	// Lines describe the cover: its source, the cover file it becomes,
 	// and what is embedded. They are the ART section of the screen, and
 	// of fix's.
@@ -103,6 +117,9 @@ func (p *Plan) CoverSteps() []review.Step {
 	return []review.Step{st}
 }
 
+// Rip is what the plan found, for planning an import's copy.
+func (p *Plan) Rip() *Rip { return &Rip{Chosen: p.Chosen, RemoteErr: p.RemoteErr} }
+
 // Changes reports whether applying the plan writes anything.
 func (p *Plan) Changes() bool { return p.Cover != nil || len(p.Edits) > 0 }
 
@@ -114,10 +131,13 @@ type candidate struct {
 // Make plans the cover file and the embedded pictures.
 func Make(in Input) *Plan {
 	a := in.Album
-	p := &Plan{Dir: a.Dir}
+	p := &Plan{Dir: a.Dir, RemoteErr: in.RemoteErr}
+	if in.Rip != nil {
+		p.RemoteErr = in.Rip.RemoteErr
+	}
 	fail := func(format string, args ...any) { p.Errors = append(p.Errors, fmt.Sprintf(format, args...)) }
-	if in.RemoteErr != "" {
-		p.Warnings = append(p.Warnings, "Cover Art Archive: "+in.RemoteErr+"; choosing from the local images")
+	if p.RemoteErr != "" {
+		p.Warnings = append(p.Warnings, "Cover Art Archive: "+p.RemoteErr+"; choosing from the local images")
 	}
 
 	if len(in.Covers) > 1 {
@@ -152,14 +172,14 @@ func Make(in Input) *Plan {
 	var chosen *candidate
 	var source, target string
 	switch {
-	case in.RipChoice != nil:
-		info, err := Inspect(in.RipChoice.Data)
+	case in.Rip != nil && in.Rip.Chosen != nil:
+		info, err := Inspect(in.Rip.Chosen.Data)
 		if err != nil {
 			fail("cover: %v", err)
 			screen(in, p, nil)
 			return p
 		}
-		chosen = &candidate{*in.RipChoice, info}
+		chosen = &candidate{*in.Rip.Chosen, info}
 	case len(covers) == 1 && !in.Refresh && !in.Import:
 		chosen = &covers[0]
 		source = fmt.Sprintf("source: %s, %s", chosen.img.Name, dims(chosen.info))

@@ -2,6 +2,7 @@ package importer_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 	"github.com/belak/turnip/internal/importer"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
@@ -264,7 +266,7 @@ func TestPlanCopy(t *testing.T) {
 		c, err := inspect.Read(ctx, staging, inspect.Options{})
 		assert.NoError(t, err)
 		copyEnv := env
-		copyEnv.RipChoice = before.Art.Chosen
+		copyEnv.Rip = before.Art.Rip()
 		return c, copyEnv
 	}
 
@@ -278,6 +280,19 @@ func TestPlanCopy(t *testing.T) {
 		assert.Equal(t, c, got.Album)
 		assert.Equal(t, c.Dir, after.Rename.From)
 		assert.Equal(t, []string{"source: folder.jpg, 300x300 JPEG", "target: cover.jpg"}, after.Art.Lines[:2])
+		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
+	})
+
+	t.Run("the Cover Art Archive failed on the rip", func(t *testing.T) {
+		saved := env
+		env.CoverArt, env.Cache = failingCoverArt{}, cache.Cache{Dir: t.TempDir()}
+		defer func() { env = saved }()
+		before := plan(in)
+		assert.Equal(t, []string{"Cover Art Archive: down; choosing from the local images"}, before.Screen.Warnings)
+		c, copyEnv := stage(before)
+		copyEnv.CoverArt = panicCoverArt{t}
+		_, after, err := importer.PlanCopy(ctx, copyEnv, c, nil, in)
+		assert.NoError(t, err)
 		assert.True(t, importer.Same(before, after), "copy:\n%v\nsource:\n%v", after.Screen, before.Screen)
 	})
 
@@ -321,4 +336,28 @@ func TestScreen(t *testing.T) {
 	got = importer.Screen(planned, "/rips/a", a, []string{"01.flac"}, nil, []string{"01.flac"})
 	assert.Equal(t, review.Step{Phase: "cleanup", Action: "1 file from the rip"}, got.Steps[len(got.Steps)-1])
 	assert.Zero(t, got.Warnings)
+}
+
+// failingCoverArt is a Cover Art Archive that cannot be reached.
+type failingCoverArt struct{}
+
+func (failingCoverArt) CoverArtIndex(context.Context, string) ([]mb.CoverImage, []byte, error) {
+	return nil, nil, errors.New("down")
+}
+
+func (failingCoverArt) CoverArtImage(context.Context, string) ([]byte, error) {
+	return nil, errors.New("down")
+}
+
+// panicCoverArt fails the test if the Cover Art Archive is asked at all.
+type panicCoverArt struct{ t *testing.T }
+
+func (c panicCoverArt) CoverArtIndex(context.Context, string) ([]mb.CoverImage, []byte, error) {
+	c.t.Error("the copy's plan asked the Cover Art Archive")
+	return nil, nil, errors.New("asked")
+}
+
+func (c panicCoverArt) CoverArtImage(context.Context, string) ([]byte, error) {
+	c.t.Error("the copy's plan asked the Cover Art Archive")
+	return nil, errors.New("asked")
 }

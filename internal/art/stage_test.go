@@ -248,10 +248,10 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, []string{"source: folder.jpg, 1200x1200 JPEG", "target: cover.jpg"}, onRip.Lines[:2])
 	assert.Equal(t, []string{"folder.jpg"}, onRip.Uses)
 
-	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, RipChoice: onRip.Chosen})
+	onCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Rip: onRip.Rip()})
 	assert.Equal(t, onRip.Lines, onCopy.Lines, "the copy has no folder.jpg; the choice carries over")
 	assert.Equal(t, onRip.Cover, onCopy.Cover)
-	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", RipChoice: onRip.Chosen}))
+	assert.False(t, art.NeedsRemote(art.Input{Album: a, Release: "r", Rip: onRip.Rip()}))
 
 	// The rip's cover file is a candidate, not the cover: a larger Cover
 	// Art Archive front wins, and the rip's file is still left out.
@@ -263,7 +263,7 @@ func TestImport(t *testing.T) {
 		upgraded.Lines[:2])
 	assert.Equal(t, big, upgraded.Cover.Data)
 	assert.Equal(t, []string{"cover.jpg"}, upgraded.Uses)
-	upgradedCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, RipChoice: upgraded.Chosen})
+	upgradedCopy := art.Make(art.Input{Album: a, Policy: policy(), Import: true, Rip: upgraded.Rip()})
 	assert.Equal(t, upgraded.Lines, upgradedCopy.Lines, "the copy, without the rip's cover, says the same")
 
 	embedded := art.Make(art.Input{Album: a, Policy: policy(), Import: true})

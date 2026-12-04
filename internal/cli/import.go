@@ -152,7 +152,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 }
 
 // planCopy plans fix again on the staged copy, as fp was planned on the
-// source, with the cover art chose there.
+// source, with what art found there.
 func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fixPlanner, error) {
 	s := *fp.s
 	if err := s.read(ctx, staging); err != nil {
@@ -162,7 +162,7 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 		return nil, err
 	}
 	env := fp.env
-	env.Phase, env.RipChoice = fix.ImportCopy, fp.plan.Art.Chosen
+	env.Phase, env.Rip = fix.ImportCopy, fp.plan.Art.Rip()
 	in, plan, err := importer.PlanCopy(ctx, env, s.album, s.cur, fp.tp.in)
 	if err != nil {
 		return nil, failureErr(err)
