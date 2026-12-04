@@ -33,6 +33,9 @@ func TestMain(m *testing.M) {
 			crash.SetHook(func(p string) {
 				if p == point {
 					_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+					// Kill can return before the signal lands; go no
+					// further than the crash point.
+					select {}
 				}
 			})
 		}
