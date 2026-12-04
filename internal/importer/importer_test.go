@@ -311,7 +311,8 @@ func TestScreen(t *testing.T) {
 	assert.Equal(t, "/rips/a", got.From)
 	assert.Equal(t, []string{"skipped by import.*_sidecars: list.m3u"}, got.Warnings)
 	assert.Equal(t, []review.Step{
-		{Phase: "copy", Action: "2 files from the rip", Lines: []string{"with: rip.log"}},
+		{Phase: "copy", Action: "1 track from the rip"},
+		{Phase: "copy", Action: "rip.log"},
 		{Phase: "write", Action: "1 file: tags"},
 		{Phase: "move", Action: "album to /music/A/B/"},
 	}, got.Steps)

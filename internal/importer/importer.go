@@ -92,26 +92,28 @@ func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst 
 	for _, f := range a.Files {
 		ids[f.Name] = f.AudioID
 	}
-	if c.Progress != nil {
-		c.Progress.Step("copy", retag.Files(len(files)), len(files))
-	}
-	for _, rel := range files {
-		if ctx.Err() != nil {
-			return retag.ErrInterrupted
-		}
+	for _, g := range copyGroups(a, files) {
 		if c.Progress != nil {
-			c.Progress.Item(rel)
+			c.Progress.Step("copy", g.detail, len(g.files))
 		}
-		to := filepath.Join(dst, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-			return err
-		}
-		if err := fsafe.Copy(filepath.Join(a.Dir, filepath.FromSlash(rel)), to); err != nil {
-			return err
-		}
-		if id, ok := ids[rel]; ok {
-			if err := c.FLAC.Verify(ctx, to, id); err != nil {
-				return fmt.Errorf("%s: copy failed verification: %w", rel, err)
+		for _, rel := range g.files {
+			if ctx.Err() != nil {
+				return retag.ErrInterrupted
+			}
+			if c.Progress != nil {
+				c.Progress.Item(rel)
+			}
+			to := filepath.Join(dst, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+				return err
+			}
+			if err := fsafe.Copy(filepath.Join(a.Dir, filepath.FromSlash(rel)), to); err != nil {
+				return err
+			}
+			if id, ok := ids[rel]; ok {
+				if err := c.FLAC.Verify(ctx, to, id); err != nil {
+					return fmt.Errorf("%s: copy failed verification: %w", rel, err)
+				}
 			}
 		}
 	}
@@ -119,30 +121,54 @@ func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst 
 	return nil
 }
 
+// copyGroup is the files one copy step takes, and how it names them.
+type copyGroup struct {
+	files  []string
+	detail string
+}
+
+// copyGroups divides the files import copies into the album's tracks,
+// named by count, and the other files, named by name: a copy step each.
+func copyGroups(a *inspect.Album, files []string) []copyGroup {
+	var tracks, other []string
+	for _, rel := range files {
+		if slices.ContainsFunc(a.Files, func(f inspect.File) bool { return f.Name == rel }) {
+			tracks = append(tracks, rel)
+		} else {
+			other = append(other, rel)
+		}
+	}
+	var out []copyGroup
+	switch len(tracks) {
+	case 0:
+	case 1:
+		out = append(out, copyGroup{tracks, "1 track"})
+	default:
+		out = append(out, copyGroup{tracks, fmt.Sprintf("%d tracks", len(tracks))})
+	}
+	if len(other) > 0 {
+		out = append(out, copyGroup{other, strings.Join(other, ", ")})
+	}
+	return out
+}
+
 // Screen returns a fix screen made for an import of the album a at src,
-// whichever directory the plan was made in: a copy step first names what
-// goes, a warning names what the sidecar globs leave behind, and with
+// whichever directory the plan was made in: copy steps first name what
+// goes, the tracks and then the other files, a warning names what the sidecar globs leave behind, and with
 // removed (--move) a cleanup step follows the move.
 func Screen(s review.Album, src string, a *inspect.Album, copied, left, removed []string) review.Album {
 	s.From = src
-	audio := map[string]bool{}
-	for _, f := range a.Files {
-		audio[f.Name] = true
+	var copies []review.Step
+	for _, g := range copyGroups(a, copied) {
+		copies = append(copies, review.Step{Phase: "copy", Action: g.detail})
 	}
-	st := review.Step{Phase: "copy", Action: retag.Files(len(copied)) + " from the rip"}
-	var with []string
-	for _, rel := range copied {
-		if !audio[rel] {
-			with = append(with, rel)
-		}
-	}
-	if len(with) > 0 {
-		st.Lines = []string{"with: " + strings.Join(with, ", ")}
+	if len(copies) > 0 {
+		copies[0].Action += " from the rip"
 	}
 	if len(left) > 0 {
 		s.Warnings = append(slices.Clone(s.Warnings), "skipped by import.*_sidecars: "+strings.Join(left, ", "))
 	}
-	s.Steps = append([]review.Step{st}, s.Steps...)
+	s.Steps = slices.Concat(copies, s.Steps)
 	if len(removed) > 0 {
 		s.Steps = append(s.Steps, review.Step{Phase: "cleanup", Action: retag.Files(len(removed)) + " from the rip"})
 	}
