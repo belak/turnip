@@ -254,6 +254,26 @@ func TestScreens(t *testing.T) {
 		assert.Contains(t, p.Screen.Notes[0], "as edited")
 	})
 
+	t.Run("a pregap track is track 0", func(t *testing.T) {
+		a := album(
+			testkit.File("00 hidden.flac", "TITLE", "hidden", "TRACKNUMBER", "0"),
+			testkit.File("01 song1.flac", "TITLE", "Song 1", "TRACKNUMBER", "1"),
+			testkit.File("02 song2.flac", "TITLE", "Song 2", "TRACKNUMBER", "2"),
+		)
+		in := input(t, a, nil, tag.Target{Release: testkit.MBID(1)}, testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Pregap: true}))
+		in.From = tag.FromFlag
+		p := make_(t, in)
+		record(t.Name(), p)
+		assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
+		hidden := p.Edits[0]
+		assert.Equal(t, "00 hidden.flac", hidden.Name)
+		assert.Equal(t, []string{"0"}, hidden.Change.Text["TRACKNUMBER"])
+		assert.Equal(t, []string{"2"}, hidden.Change.Text["TRACKTOTAL"], "MusicBrainz does not count the pregap track")
+		assert.Equal(t, []string{"rt-1-0"}, hidden.Change.Text["MUSICBRAINZ_RELEASETRACKID"])
+		assert.Contains(t, string(p.Intent), "]   # 0. Hidden\n")
+		assertIdempotent(t, in, p)
+	})
+
 	testkit.Golden(t, "plans.golden", out.String())
 }
 

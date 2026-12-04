@@ -298,3 +298,56 @@ mb_release = "00000000-0000-4000-8000-000000000001"
 
 [track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
 
+=== TestScreens/a_pregap_track_is_track_0
+Album · Artist · 2000 US · CAT-1                            3 files → 3 tracks
+/music/Miles Davis/Kind of Blue/
+release  00000000-0000-4000-8000-000000000001  from --release
+
+ALBUM (every track)
+  ALBUM                         +  Album                                 MB
+  ALBUMARTIST                   +  Artist                                MB
+  ALBUMARTISTSORT               +  Artist                                MB
+  DATE                          +  2000                                  MB
+  ORIGINALDATE                  +  1999                                  MB
+  DISCTOTAL                     +  1                                     MB
+  MUSICBRAINZ_ALBUMID           +  00000000-0000-4000-8000-000000000001  MB
+  MUSICBRAINZ_ALBUMARTISTID     +  artist-Artist                         MB
+  MUSICBRAINZ_RELEASEGROUPID    +  10000000-0000-4000-8000-000000000001  MB
+  ARTIST                        +  Artist                                MB
+  DISCNUMBER                    +  1                                     MB
+  TRACKTOTAL                    +  2                                     MB
+  MUSICBRAINZ_ARTISTID          +  artist-Artist                         MB
+
+TRACKS
+  0  00 hidden.flac                                                   0:00 / 0:00
+     TITLE                       hidden  →  Hidden  MB
+                                 ~~~~~~     ~~~~~~
+     MUSICBRAINZ_TRACKID                 +  rec-0   MB
+     MUSICBRAINZ_RELEASETRACKID          +  rt-1-0  MB
+  1  01 song1.flac                                                    0:00 / 0:00
+     TITLE                       Song 1  →  Track 1  MB
+                                 ~~~~       ~~~~~
+     MUSICBRAINZ_TRACKID                 +  rec-1    MB
+     MUSICBRAINZ_RELEASETRACKID          +  rt-1-1   MB
+  2  02 song2.flac                                                    0:00 / 0:00
+     TITLE                       Song 2  →  Track 2  MB
+                                 ~~~~       ~~~~~
+     MUSICBRAINZ_TRACKID                 +  rec-2    MB
+     MUSICBRAINZ_RELEASETRACKID          +  rt-1-2   MB
+
+turnip.toml: will be created
+
+3 tracks · 13 album fields · 3 titles rewritten · 3 artists rewritten
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."1b1d7ef3ede99a7602450a3a8980ae00"]   # 0. Hidden
+
+[track."f7987b4baf3094897da2db4994c2bb5e"]   # 1. Track 1
+
+[track."b8f0089d02939f244d7b241b80938763"]   # 2. Track 2
+
