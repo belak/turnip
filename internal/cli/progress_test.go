@@ -43,12 +43,12 @@ func TestProgress(t *testing.T) {
 		assert.Equal(t, "", b.String())
 	})
 
-	t.Run("with color, the status word, a grey phase, and a bold action", func(t *testing.T) {
+	t.Run("with color, the status word, a light grey phase, and a bold action", func(t *testing.T) {
 		var b strings.Builder
 		p := &progress{w: &b, color: true}
 		p.Step("copy", "2 files", 0)
 		p.end(true)
-		assert.Equal(t, "\n[  \x1b[32mOK\x1b[0m  ]  \x1b[90mcopy\x1b[0m     \x1b[1m2 files\x1b[0m\n", b.String())
+		assert.Equal(t, "\n[  \x1b[32mOK\x1b[0m  ]  \x1b[37mcopy\x1b[0m     \x1b[1m2 files\x1b[0m\n", b.String())
 	})
 
 	t.Run("the live line is cut to the terminal", func(t *testing.T) {
