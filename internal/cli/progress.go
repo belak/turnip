@@ -3,11 +3,13 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 // progress shows an apply's steps on stderr, one line each, under a
 // status column as systemd prints one: "[ .... ]" while a step runs,
-// "[  OK  ]" once it is done, "[FAILED]" with the item it stopped at. On
+// "[  OK  ]" once it is done, "[FAILED]" with the item it stopped at; with
+// color, the label is grey and what it acted on bold. On
 // a terminal the running step updates in place with its item; elsewhere
 // only the finished lines are printed. Verbose adds a line for every
 // item, as a log. A blank line sets the steps apart from the
@@ -72,8 +74,24 @@ func (p *progress) status() string {
 	return fmt.Sprintf("%d/%d  %s", p.n, p.items, p.item)
 }
 
-func (p *progress) line(mark, s string) string {
-	return fmt.Sprintf("%s %-8s %s", mark, p.label, s)
+// labelWidth fits the longest label, "clean up".
+const labelWidth = 8
+
+// line lays out a step: its status in brackets (word, centered in six
+// columns, painted color), its label in grey, and s in bold, two spaces
+// apart. With cut set, s is cut so the line fits the terminal.
+func (p *progress) line(word, color, s string, cut bool) string {
+	status := fmt.Sprintf("%*s", (6+len(word))/2, word)
+	status += strings.Repeat(" ", 6-len(status))
+	pad := strings.Repeat(" ", labelWidth-len(p.label))
+	if r := []rune(s); cut && p.width > 0 {
+		room := p.width - 1 - len("[      ]    ") - labelWidth
+		s = string(r[:max(0, min(len(r), room))])
+	}
+	if color != "" {
+		status = strings.Replace(status, word, p.paint(color, word), 1)
+	}
+	return "[" + status + "]  " + p.paint("90", p.label) + pad + "  " + p.paint("1", s)
 }
 
 // draw rewrites the live line.
@@ -81,11 +99,7 @@ func (p *progress) draw() {
 	if !p.live {
 		return
 	}
-	s := p.line("[ .... ]", p.status())
-	if r := []rune(s); p.width > 0 && len(r) >= p.width {
-		s = string(r[:p.width-1])
-	}
-	fmt.Fprint(p.w, "\r\x1b[K"+s)
+	fmt.Fprint(p.w, "\r\x1b[K"+p.line("....", "", p.status(), true))
 }
 
 // end finishes the step under way, if any: OK with its detail, or FAILED
@@ -95,14 +109,14 @@ func (p *progress) end(ok bool) {
 		return
 	}
 	p.open = false
-	mark, s := "[  "+p.paint("32", "OK")+"  ]", p.detail
+	line := p.line("OK", "32", p.detail, false)
 	if !ok {
-		mark, s = "["+p.paint("31", "FAILED")+"]", p.status()
+		line = p.line("FAILED", "31", p.status(), false)
 	}
 	if p.live {
 		fmt.Fprint(p.w, "\r\x1b[K")
 	}
-	fmt.Fprintln(p.w, p.line(mark, s))
+	fmt.Fprintln(p.w, line)
 }
 
 func (p *progress) paint(color, s string) string {
