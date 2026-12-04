@@ -95,10 +95,17 @@ func Make(t *tag.Plan, in Inputs) *Plan {
 }
 
 // Compose merges the stage plans. Two stages writing the same family of
-// one file is an error, though by construction they never do.
+// one file is an error, though by construction they never do. Rename's
+// errors are left out when tag has some: rename plans from tag's fields,
+// so a file tag cannot map has an empty path that only repeats tag's
+// error.
 func Compose(t *tag.Plan, r *rename.Plan, g *gain.Plan, a *art.Plan) *Plan {
 	p := &Plan{Tag: t, Rename: r, Gain: g, Art: a}
-	p.Errors = slices.Concat(t.Errors, r.Errors, a.Errors)
+	p.Errors = slices.Clone(t.Errors)
+	if len(t.Errors) == 0 {
+		p.Errors = append(p.Errors, r.Errors...)
+	}
+	p.Errors = append(p.Errors, a.Errors...)
 	edits, err := retag.Merge(t.Edits, g.Edits, a.Edits)
 	if err != nil {
 		p.Errors = append(p.Errors, err.Error())

@@ -179,3 +179,16 @@ func changes(edits []retag.Edit) map[string]tags.Change {
 	}
 	return out
 }
+
+// TestComposeErrors checks that rename's errors are left out while tag
+// has some: an unmapped file's empty path only repeats tag's error.
+func TestComposeErrors(t *testing.T) {
+	tp := &tag.Plan{Errors: []string{"02.flac maps to no track on the release"}}
+	rp := &rename.Plan{Errors: []string{"02.flac: component 3 is empty"}}
+	ap := &art.Plan{Errors: []string{"art error"}}
+	p := fix.Compose(tp, rp, &gain.Plan{}, ap)
+	assert.Equal(t, []string{"02.flac maps to no track on the release", "art error"}, p.Errors)
+
+	p = fix.Compose(&tag.Plan{}, rp, &gain.Plan{}, ap)
+	assert.Equal(t, []string{"02.flac: component 3 is empty", "art error"}, p.Errors)
+}
