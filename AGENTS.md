@@ -61,6 +61,12 @@ planning again changes nothing.
   the copy's plan with the source's, `--move`. `Same` compares whole
   screens, so a stage's screen must read the same planned on the copy,
   which lacks the rip's cover files and art's image (see `art.Image.Over`)
+- `internal/mirror` - the mirror stage: per album, `Make` maps each FLAC
+  to the MP3 that records its audio identity (`TURNIP_MIRROR_SOURCE`)
+  and encode settings, and plans encodes, retags, moves, removals, and
+  the cover; `Syncer` plans the whole library, with the directories whose
+  album is gone; `Executor` applies a sync step by step across albums,
+  encoding in parallel; goldens in `testdata/plans.golden`
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases, gain
   measurements, Cover Art Archive listings and images
@@ -77,7 +83,8 @@ planning again changes nothing.
 - `internal/review` - the change screen: what the default screen shows
   and what only `v` (`Options.All`) does, grouping, DROPPED, the STEPS
   each stage previews, word diff, code-point notes, colors; golden output
-  in `testdata/screen.golden`
+  in `testdata/screen.golden`; the library screen mirror shows, in
+  `testdata/library.golden`
 - `internal/helper` - helper versions, for doctor
 - `internal/mb` - MusicBrainz client (lookup, search), Cover Art Archive
   listings and images, rate limiter, release JSON, release ID parsing

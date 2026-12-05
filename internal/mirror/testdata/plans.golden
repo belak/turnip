@@ -1,0 +1,216 @@
+=== TestMake/a_new_album_encodes_every_track
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+ENCODE
+  01. So What.mp3 (new)
+  02. Freddie Freeloader.mp3 (new)
+
+STEPS
+  encode   2 files
+
+2 tracks
+
+=== TestMake/a_tag_change_retags_without_encoding
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3 (unchanged)
+  02. Freddie Freeloader.mp3
+    TITLE: Freddie Freeloader -> Freddie the Freeloader
+
+STEPS
+  write    1 file
+
+2 tracks, 1 value changed
+
+=== TestMake/a_renamed_track_moves
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3 -> 01. So What (take 2).mp3
+  02. Freddie Freeloader.mp3 (unchanged)
+
+STEPS
+  move     1 file
+
+2 tracks, 1 renamed
+
+=== TestMake/new_audio_replaces_the_file
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+ENCODE
+  01. So What.mp3 (audio changed)
+
+REMOVE
+  01. So What.mp3
+
+STEPS
+  remove   1 file
+  encode   1 file
+
+2 tracks
+
+=== TestMake/other_settings_encode_again_in_place
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 2, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+ENCODE
+  01. So What.mp3 (settings lame --noreplaygain -V 0 -> lame --noreplaygain -V 2)
+  02. Freddie Freeloader.mp3 (settings lame --noreplaygain -V 0 -> lame --noreplaygain -V 2)
+
+STEPS
+  encode   2 files
+
+2 tracks
+
+=== TestMake/files_the_mirror_did_not_write_are_left_alone
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+warning: bonus.mp3 was not made by turnip; left alone
+warning: notes.txt was not made by turnip; left alone
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+REMOVE
+  00. Gone.mp3
+
+STEPS
+  remove   1 file
+
+2 tracks
+
+=== TestMake/a_foreign_file_where_a_track_goes_is_an_error
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+error: 01. So What.mp3 is in the mirror but was not made by turnip; move it away
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+2 tracks
+
+=== TestMake/formats_and_names_the_player_cannot_take_are_errors
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+error: the album's path: "Kind of Blue." ends in a dot or space, which FAT file systems drop
+error: 01. So What.flac: 6 channels; the MP3 encoder takes mono or stereo
+error: "02. Freddie: Freeloader?.mp3" holds ':', which FAT file systems refuse
+
+TRACKS
+  01. So What.mp3
+  02. Freddie: Freeloader?.mp3
+
+2 tracks
+
+=== TestMake/a_changed_cover_rewrites_the_pictures
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+ART
+  embedded in 1 file from the front cover in 01. So What.flac
+  removed from 1 file
+
+STEPS
+  write    2 files
+
+2 tracks
+
+=== TestMake/art_file_writes_cover.jpg_and_embeds_nothing
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover cover.jpg at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+ART
+  cover.jpg from the album's cover.jpg
+  removed from 2 files
+
+STEPS
+  write    2 files
+  cover    cover.jpg
+
+2 tracks
+
+=== TestMake/a_moved_album's_files_move_with_it
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  ../Kind of Blue (1959)/01. So What.mp3 -> 01. So What.mp3
+  ../Kind of Blue (1959)/02. Freddie Freeloader.mp3 -> 02. Freddie Freeloader.mp3
+    ALBUM: Kind of Blue -> Kind of Blue (Legacy)
+
+STEPS
+  move     2 files
+  write    1 file
+
+2 tracks, 2 renamed, 1 value changed
+
+=== TestMake/a_directory_whose_album_is_gone_is_removed
+/mirror/Miles Davis/Kind of Blue/
+the library has no album at Miles Davis/Kind of Blue
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+
+REMOVE
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+  cover.jpg
+
+STEPS
+  remove   3 files
+  cleanup  Miles Davis/Kind of Blue/
+
+0 tracks
+

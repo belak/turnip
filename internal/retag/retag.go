@@ -138,7 +138,7 @@ func (w *Writer) Apply(ctx context.Context, dir string, edits []Edit) (int, erro
 	stage := ""
 	if !w.InPlace {
 		var err error
-		if stage, err = newStage(dir); err != nil {
+		if stage, err = NewStage(dir); err != nil {
 			return 0, err
 		}
 		defer func() { _ = os.RemoveAll(stage) }()
@@ -174,7 +174,9 @@ func ClearStaging(dir string) error {
 	return nil
 }
 
-func newStage(dir string) (string, error) {
+// NewStage creates a staging directory in dir, which ClearStaging removes
+// if a crash leaves it.
+func NewStage(dir string) (string, error) {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err

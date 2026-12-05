@@ -1,0 +1,53 @@
+=== all off
+mirror default
+/music/ -> /mp3/
+lame --noreplaygain -V 0, cover embedded at 500px
+
+error: Surround/Album: 01.flac: 6 channels; the MP3 encoder takes mono or stereo
+warning: Other/Album: notes.txt was not made by turnip; left alone
+
+ALBUMS
+  Miles Davis/Kind of Blue: write 1
+  Miles Davis/Bitches Brew: encode 6
+  Gone/Album/ (no album in the library): remove 3
+
+STEPS
+  remove   3 files
+  write    1 file
+  encode   6 files
+
+3 albums to change, 1832 up to date, 1 skipped
+
+=== all on
+mirror default
+/music/ -> /mp3/
+lame --noreplaygain -V 0, cover embedded at 500px
+
+error: Surround/Album: 01.flac: 6 channels; the MP3 encoder takes mono or stereo
+warning: Other/Album: notes.txt was not made by turnip; left alone
+
+Kind of Blue | Miles Davis
+/mp3/Miles Davis/Kind of Blue/
+
+TRACKS
+  01. So What.mp3 (0:00)
+    TITLE: So what -> So What
+
+STEPS
+  write    1 file
+
+1 track, 1 value changed
+
+/mp3/Miles Davis/Bitches Brew/
+
+TRACKS
+
+0 tracks, album moved
+
+STEPS
+  remove   3 files
+  write    1 file
+  encode   6 files
+
+3 albums to change, 1832 up to date, 1 skipped
+

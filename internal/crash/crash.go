@@ -20,6 +20,8 @@ const (
 	EditorClosed = "editor-closed"
 	// ImportStaged follows copying an import into staging.
 	ImportStaged = "import-staged"
+	// Encoded follows publishing a mirror file just encoded.
+	Encoded = "encoded"
 )
 
 var hook func(name string)
