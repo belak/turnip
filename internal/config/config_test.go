@@ -74,7 +74,12 @@ func TestParseErrors(t *testing.T) {
 		doc  string
 		want string
 	}{
-		{"unknown key", "[mirrors.mp3]\nroot = \"/x\"\n", "unknown keys: mirrors"},
+		{"unknown key", "[profiles.mp3]\nroot = \"/x\"\n", "unknown keys: profiles"},
+		{"unknown mirror key", "[mirrors.default]\nroot = \"/x\"\nformat = \"opus\"\n", "unknown keys: mirrors.default.format"},
+		{"mirror without root", "[mirrors.car]\nart = \"none\"\n", "mirrors.car.root: must be set"},
+		{"mirror art", "[mirrors.car]\nroot = \"/x\"\nart = \"folder\"\n", `mirrors.car.art: must be "embed", "file", "both", or "none", not "folder"`},
+		{"mirror art_max", "[mirrors.car]\nroot = \"/x\"\nart_max = -1\n", "mirrors.car.art_max: must be positive"},
+		{"mirror lame args", "[mirrors.car]\nroot = \"/x\"\nlame = [\"-V0\", \"-s\", \"44.1\"]\n", "mirrors.car.lame: -s: turnip sets"},
 		{"old schema key", "schema = 1\n", "unknown keys: schema"},
 		{"bad regexp", "[[paths.replace]]\npattern = '('\nwith = ''\n", "paths.replace[0].pattern"},
 		{"no components", "[paths]\nalbum = []\n", "paths.album: needs at least one component"},
@@ -99,6 +104,31 @@ func TestParseErrors(t *testing.T) {
 	}
 }
 
+func TestMirrors(t *testing.T) {
+	cfg, err := config.Parse([]byte(`
+[mirrors.default]
+root = "/mnt/player"
+
+[mirrors.car]
+root = "/mnt/usb"
+lame = ["-V", "2"]
+art = "none"
+art_max = 300
+`))
+	assert.NoError(t, err)
+	m, err := cfg.Mirror(config.DefaultMirror)
+	assert.NoError(t, err)
+	assert.Equal(t, config.Mirror{Root: "/mnt/player", LAME: []string{"-V", "0"}, Art: config.ArtEmbed, ArtMax: 500}, m)
+	m, err = cfg.Mirror("car")
+	assert.NoError(t, err)
+	assert.Equal(t, config.Mirror{Root: "/mnt/usb", LAME: []string{"-V", "2"}, Art: config.ArtNone, ArtMax: 300}, m)
+
+	_, err = cfg.Mirror("phone")
+	assert.EqualError(t, err, `no mirror "phone"; the config has car, default`)
+	_, err = config.Default().Mirror(config.DefaultMirror)
+	assert.EqualError(t, err, `no mirror "default": the config has no [mirrors.default]`)
+}
+
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.toml")
@@ -116,6 +146,18 @@ func TestLoad(t *testing.T) {
 	cfg, err = config.Load(path, false)
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join(dir, "music"), cfg.Paths.Root)
+
+	assert.NoError(t, os.WriteFile(path, []byte("[paths]\nroot = \"~/music\"\n[mirrors.default]\nroot = \"~/mp3\"\n"), 0o644))
+	cfg, err = config.Load(path, false)
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, "mp3"), cfg.Mirrors["default"].Root)
+
+	for _, root := range []string{"~/music/mp3", "~", "mp3"} {
+		assert.NoError(t, os.WriteFile(path, []byte("[paths]\nroot = \"~/music\"\n[mirrors.default]\nroot = \""+root+"\"\n"), 0o644))
+		_, err = config.Load(path, false)
+		assert.Error(t, err, root)
+		assert.Contains(t, err.Error(), "mirrors.default.root", root)
+	}
 
 	assert.NoError(t, os.WriteFile(path, []byte("[paths]\nroot = 1\n"), 0o644))
 	_, err = config.Load(path, false)

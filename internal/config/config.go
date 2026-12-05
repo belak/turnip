@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/belak/turnip/internal/glob"
+	"github.com/belak/turnip/internal/lame"
 	"github.com/belak/turnip/internal/meta"
 )
 
@@ -32,6 +34,53 @@ type Config struct {
 	MB      MusicBrainz `toml:"musicbrainz"`
 	Helpers Helpers     `toml:"helpers"`
 	Import  Import      `toml:"import"`
+	// Mirrors are the mirrors by name; mirror syncs DefaultMirror unless
+	// told another.
+	Mirrors map[string]Mirror `toml:"mirrors"`
+}
+
+// DefaultMirror is the mirror mirror syncs when no other is named.
+const DefaultMirror = "default"
+
+// Mirror is a converted copy of the library at Root, with the library's
+// layout. Load fills the keys a mirror leaves out with the defaults
+// below, and expands a leading ~ in Root.
+type Mirror struct {
+	Root string `toml:"root"`
+	// LAME holds lame's arguments, after the ones turnip sets.
+	LAME []string `toml:"lame"`
+	// Art is where the cover goes: ArtEmbed, ArtFile (cover.jpg), ArtBoth,
+	// or ArtNone.
+	Art string `toml:"art"`
+	// ArtMax bounds the cover's longest side, in pixels.
+	ArtMax int `toml:"art_max"`
+}
+
+// Where a mirror puts the cover.
+const (
+	ArtEmbed = "embed"
+	ArtFile  = "file"
+	ArtBoth  = "both"
+	ArtNone  = "none"
+)
+
+// Defaults for the keys a mirror leaves out.
+var (
+	DefaultMirrorLAME   = []string{"-V", "0"}
+	DefaultMirrorArt    = ArtEmbed
+	DefaultMirrorArtMax = 500
+)
+
+// Mirror returns the mirror called name.
+func (c *Config) Mirror(name string) (Mirror, error) {
+	if m, ok := c.Mirrors[name]; ok {
+		return m, nil
+	}
+	if len(c.Mirrors) == 0 {
+		return Mirror{}, fmt.Errorf("no mirror %q: the config has no [mirrors.%s]", name, name)
+	}
+	names := slices.Sorted(maps.Keys(c.Mirrors))
+	return Mirror{}, fmt.Errorf("no mirror %q; the config has %s", name, strings.Join(names, ", "))
 }
 
 // Paths holds the library root, the path expressions, and their
@@ -172,7 +221,39 @@ func Load(path string, optional bool) (*Config, error) {
 	if cfg.Paths.Root, err = ExpandHome(cfg.Paths.Root); err != nil {
 		return nil, fmt.Errorf("%s: paths.root: %w", path, err)
 	}
+	for name, m := range cfg.Mirrors {
+		if m.Root, err = ExpandHome(m.Root); err != nil {
+			return nil, fmt.Errorf("%s: mirrors.%s.root: %w", path, name, err)
+		}
+		cfg.Mirrors[name] = m
+	}
+	if err := cfg.checkMirrorRoots(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return cfg, nil
+}
+
+// checkMirrorRoots refuses a mirror root that is not absolute, or that
+// holds the library or lies inside it: a sync would read its own output,
+// or remove the library's files as strays.
+func (c *Config) checkMirrorRoots() error {
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(c.Mirrors)) {
+		root := c.Mirrors[name].Root
+		switch {
+		case !filepath.IsAbs(root):
+			errs = append(errs, fmt.Errorf("mirrors.%s.root: must be an absolute path, not %q", name, root))
+		case c.Paths.Root != "" && (within(root, c.Paths.Root) || within(c.Paths.Root, root)):
+			errs = append(errs, fmt.Errorf("mirrors.%s.root: %s overlaps the library at %s", name, root, c.Paths.Root))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// within reports whether path is dir or inside it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // ExpandHome replaces a leading ~ with the home directory.
@@ -194,6 +275,18 @@ func Parse(data []byte) (*Config, error) {
 	cfg := Default()
 	if err := decodeStrict(data, cfg); err != nil {
 		return nil, err
+	}
+	for name, m := range cfg.Mirrors {
+		if m.LAME == nil {
+			m.LAME = slices.Clone(DefaultMirrorLAME)
+		}
+		if m.Art == "" {
+			m.Art = DefaultMirrorArt
+		}
+		if m.ArtMax == 0 {
+			m.ArtMax = DefaultMirrorArtMax
+		}
+		cfg.Mirrors[name] = m
 	}
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -292,6 +385,23 @@ func (c *Config) validate() error {
 
 	globs("import.include_sidecars", c.Import.IncludeSidecars)
 	globs("import.exclude_sidecars", c.Import.ExcludeSidecars)
+
+	for _, name := range slices.Sorted(maps.Keys(c.Mirrors)) {
+		m := c.Mirrors[name]
+		key := "mirrors." + name
+		if m.Root == "" {
+			add("%s.root: must be set", key)
+		}
+		if !slices.Contains([]string{ArtEmbed, ArtFile, ArtBoth, ArtNone}, m.Art) {
+			add("%s.art: must be %q, %q, %q, or %q, not %q", key, ArtEmbed, ArtFile, ArtBoth, ArtNone, m.Art)
+		}
+		if m.ArtMax <= 0 {
+			add("%s.art_max: must be positive", key)
+		}
+		if err := lame.CheckArgs(m.LAME); err != nil {
+			add("%s.lame: %w", key, err)
+		}
+	}
 
 	return errors.Join(errs...)
 }

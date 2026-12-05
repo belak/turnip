@@ -138,3 +138,13 @@ move = false
 # and the cover file always travel.
 include_sidecars = ["**"]
 exclude_sidecars = ["*.m3u", "*.m3u8"]
+
+# Mirrors are converted copies of the library, by name, with its layout:
+# `turnip mirror` keeps mirrors.default in sync, and --mirror NAME another.
+# A mirror needs a root; the keys it leaves out are as shown.
+#
+# [mirrors.default]
+# root = "/mnt/player/Music"
+# lame = ["-V", "0"]   # lame's arguments, after the input format turnip sets
+# art = "embed"        # "embed" in each file, "file" (cover.jpg), "both", or "none"
+# art_max = 500        # the cover's longest side, in pixels
