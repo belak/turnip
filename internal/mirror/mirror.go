@@ -1,6 +1,6 @@
 // Package mirror is the mirror stage: it plans one album's converted copy
 // in a mirror, a tree with the library's layout holding an MP3 for each
-// FLAC. Each mirror file records the audio it came from and how it was
+// FLAC, and a copy of each MP3, which is never encoded again. Each mirror file records the audio it came from and how it was
 // encoded in two tags of its own, so planning again needs nothing but the
 // files: a track whose audio and encoder settings match is moved,
 // retagged, or left alone, and only new audio is encoded.
@@ -37,9 +37,13 @@ const (
 	// SourceTag holds the audio identity of the library file the mirror
 	// file was encoded from.
 	SourceTag = "TURNIP_MIRROR_SOURCE"
-	// EncoderTag holds the settings it was encoded with (lame.Settings).
+	// EncoderTag holds the settings it was encoded with (lame.Settings),
+	// or Copied for a copy of a lossy file.
 	EncoderTag = "TURNIP_MIRROR_ENCODER"
 )
+
+// Copied is EncoderTag's value on a copy of a lossy library file.
+const Copied = "copy"
 
 // CoverName is the mirror's cover file, in art modes "file" and "both".
 const CoverName = "cover.jpg"
@@ -153,8 +157,10 @@ type Input struct {
 	Elsewhere map[string][]DestFile
 }
 
-// Job is one file to encode.
+// Job is one file to encode, or for a lossy source, to copy.
 type Job struct {
+	// Copy copies the source's audio rather than encoding it.
+	Copy bool
 	// Source is the library file's name in the source album, and To the
 	// mirror file's in the mirror album.
 	Source, To string
@@ -222,7 +228,7 @@ func (p *Plan) Summary() string {
 	for _, c := range []struct {
 		n    int
 		verb string
-	}{{len(p.Encode), "encode"}, {len(p.Edits), "write"}, {len(p.Moves), "move"}, {len(p.Remove), "remove"}} {
+	}{{p.encodes(), "encode"}, {len(p.Encode) - p.encodes(), "copy"}, {len(p.Edits), "write"}, {len(p.Moves), "move"}, {len(p.Remove), "remove"}} {
 		if c.n > 0 {
 			parts = append(parts, fmt.Sprintf("%s %d", c.verb, c.n))
 		}
@@ -231,6 +237,17 @@ func (p *Plan) Summary() string {
 		parts = append(parts, "cover")
 	}
 	return strings.Join(parts, ", ")
+}
+
+// encodes counts the files encoded; the rest of Encode are copies.
+func (p *Plan) encodes() int {
+	n := 0
+	for _, j := range p.Encode {
+		if !j.Copy {
+			n++
+		}
+	}
+	return n
 }
 
 // Name returns the mirror file name for a library file name.
@@ -283,6 +300,9 @@ type planned struct {
 	art  *Image
 	// have is the mirror file it maps to, nil when there is none.
 	have *DestFile
+	// encoder is what the mirror file is made with: the plan's encoder, or
+	// Copied for a lossy source.
+	encoder string
 	// replaces is set when a mirror file of other audio is at its name.
 	replaces bool
 	// encode, edit, and move say what the track needs.
@@ -343,7 +363,7 @@ func Make(in Input) *Plan {
 			continue
 		}
 		for i, f := range in.Elsewhere[t.f.AudioID] {
-			if !claimed[f.path()] && f.Encoder() == p.Encoder {
+			if !claimed[f.path()] && f.Encoder() == t.encoder {
 				t.have, claimed[f.path()] = &in.Elsewhere[t.f.AudioID][i], true
 				p.Claimed = append(p.Claimed, f.path())
 				break
@@ -404,7 +424,11 @@ func (p *Plan) check(in Input) []*planned {
 	var tracks []*planned
 	folded := map[string]string{}
 	for _, f := range in.Source.Files {
-		t := &planned{f: f, to: Name(f.Name), want: Tags(f, p.Encoder)}
+		t := &planned{f: f, to: Name(f.Name), encoder: p.Encoder}
+		if inspect.IsLossy(f.Name) {
+			t.encoder = Copied
+		}
+		t.want = Tags(f, t.encoder)
 		if in.Settings.embeds() {
 			t.art = in.Art[f.Name]
 		}
@@ -417,7 +441,7 @@ func (p *Plan) check(in Input) []*planned {
 		}
 		folded[key] = t.to
 		format := lame.Format{SampleRate: f.Audio.SampleRate, BitDepth: f.Audio.BitDepth, Channels: f.Audio.Channels}
-		if err := lame.Supported(format); err != nil {
+		if err := lame.Supported(format); err != nil && t.encoder != Copied {
 			p.Errors = append(p.Errors, f.Name+": "+err.Error())
 		}
 		tracks = append(tracks, t)
@@ -427,7 +451,7 @@ func (p *Plan) check(in Input) []*planned {
 
 func (p *Plan) planTrack(s Settings, t *planned) {
 	h := t.have
-	job := Job{Source: t.f.Name, To: t.to, AudioID: t.f.AudioID, SourceStat: Stat{t.f.Size, t.f.ModTime}}
+	job := Job{Copy: t.encoder == Copied, Source: t.f.Name, To: t.to, AudioID: t.f.AudioID, SourceStat: Stat{t.f.Size, t.f.ModTime}}
 	switch {
 	case h == nil && t.replaces:
 		t.encode, t.reason = true, "audio changed"
@@ -435,8 +459,8 @@ func (p *Plan) planTrack(s Settings, t *planned) {
 		t.encode, t.reason = true, "new"
 	case s.Reencode:
 		t.encode, t.reason = true, "--reencode"
-	case h.Encoder() != p.Encoder:
-		t.encode, t.reason = true, "settings "+h.Encoder()+" -> "+p.Encoder
+	case h.Encoder() != t.encoder:
+		t.encode, t.reason = true, "settings "+h.Encoder()+" -> "+t.encoder
 	}
 	if t.encode {
 		job.Reason = t.reason
@@ -564,9 +588,16 @@ func screen(in Input, p *Plan, tracks []*planned) {
 		}
 	}
 
-	var encode []string
+	var encode, copies []string
 	for _, j := range p.Encode {
-		encode = append(encode, j.To+" ("+j.Reason+")")
+		if j.Copy {
+			copies = append(copies, j.To+" ("+j.Reason+")")
+		} else {
+			encode = append(encode, j.To+" ("+j.Reason+")")
+		}
+	}
+	if len(copies) > 0 {
+		s.Sections = append(s.Sections, review.Section{Title: "COPY", Lines: copies})
 	}
 	if len(encode) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: "ENCODE", Lines: encode})
@@ -604,7 +635,10 @@ func (p *Plan) Steps() []review.Step {
 	if p.Prune {
 		out = append(out, review.Step{Phase: "cleanup", Action: p.Rel + "/"})
 	}
-	if n := len(p.Encode); n > 0 {
+	if n := len(p.Encode) - p.encodes(); n > 0 {
+		out = append(out, review.Step{Phase: "copy", Action: retag.Files(n)})
+	}
+	if n := p.encodes(); n > 0 {
 		out = append(out, review.Step{Phase: "encode", Action: retag.Files(n)})
 	}
 	return out

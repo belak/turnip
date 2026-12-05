@@ -207,7 +207,7 @@ func screen(in Input, p *Plan, want []map[string][]string) {
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Format: inspect.Format(f.Name), Length: f.Audio.Length}
 		if len(p.Measure) == 0 {
 			old := gainTags(f.Tags)
 			keys := slices.Sorted(maps.Keys(old))

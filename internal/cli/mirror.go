@@ -191,7 +191,7 @@ func resultLine(r mirror.Result) string {
 		n    int
 		what string
 	}{
-		{r.Encoded, "encoded"}, {r.Written, "written"}, {r.Moved, "moved"}, {r.Removed, "removed"},
+		{r.Encoded, "encoded"}, {r.Copied, "copied"}, {r.Written, "written"}, {r.Moved, "moved"}, {r.Removed, "removed"},
 	} {
 		if c.n > 0 {
 			parts = append(parts, plural(c.n, "file", "files")+" "+c.what)

@@ -1,3 +1,25 @@
+=== TestMake/a_lossy_track_is_copied,_not_encoded
+Kind of Blue | Miles Davis
+/mirror/Miles Davis/Kind of Blue/
+from /music/Miles Davis/Kind of Blue/
+mirror default: lame --noreplaygain -V 0, cover embedded at 500px
+
+TRACKS
+  01. So What.mp3
+  02. Freddie Freeloader.mp3
+
+COPY
+  02. Freddie Freeloader.mp3 (new)
+
+ENCODE
+  01. So What.mp3 (new)
+
+STEPS
+  copy      1 file
+  encode    1 file
+
+2 tracks
+
 === TestMake/a_new_album_encodes_every_track
 Kind of Blue | Miles Davis
 /mirror/Miles Davis/Kind of Blue/

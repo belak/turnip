@@ -224,16 +224,16 @@ type AlbumPaths struct {
 	Errs []error
 }
 
-// Album renders every track of an album, with derived fields set, and
-// checks the album as a whole.
-func (r *Renderer) Album(tracks []meta.Values, ext string) *AlbumPaths {
+// Album renders every track of an album, with derived fields set, each
+// with its own extension (".flac"), and checks the album as a whole.
+func (r *Renderer) Album(tracks []meta.Values, exts []string) *AlbumPaths {
 	out := &AlbumPaths{
 		Tracks:    make([]string, len(tracks)),
 		TrackErrs: make([]error, len(tracks)),
 	}
 	seen := map[string]string{}
 	for i, v := range tracks {
-		rel, err := r.Track(v, ext)
+		rel, err := r.Track(v, exts[i])
 		if err != nil {
 			out.TrackErrs[i] = err
 			continue

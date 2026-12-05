@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+
+	"go.senan.xyz/taglib"
 )
 
 // FLAC describes a generated FLAC file.
@@ -137,10 +139,12 @@ func zeroMD5(t *testing.T, path string) {
 	}
 }
 
-// WriteMP3 encodes f's audio to an MP3 at path with lame -V 0, without
-// tags: f's tags and pictures are left out.
+// WriteMP3 encodes f's audio to an MP3 at path with lame -V 0, then
+// writes f's tags and, with CoverWidth, a front cover, through TagLib.
+// Pictures are left out.
 func (f FLAC) WriteMP3(t *testing.T, path string) {
 	t.Helper()
+	tagList, cover := f.Tags, f.CoverWidth
 	f.Tags, f.CoverWidth, f.Pictures = nil, 0, nil
 	src := filepath.Join(t.TempDir(), "src.flac")
 	f.Write(t, src)
@@ -154,6 +158,20 @@ func (f FLAC) WriteMP3(t *testing.T, path string) {
 	} {
 		if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	if len(tagList) > 0 {
+		m := map[string][]string{}
+		for _, kv := range tagList {
+			m[kv[0]] = append(m[kv[0]], kv[1])
+		}
+		if err := taglib.WriteTags(path, m, taglib.Clear); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cover > 0 {
+		if err := taglib.WriteImageOptions(path, JPEG(t, cover, cover), 0, "Front Cover", "", "image/jpeg"); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/retag"
@@ -110,7 +111,7 @@ func (pl *planner) screen() {
 
 	for _, i := range meta.Order(pl.p.Effective, pl.in.Album.Names()) {
 		f := pl.in.Album.Files[i]
-		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Format: inspect.Format(f.Name), Length: f.Audio.Length}
 		if r != nil && pl.mapping != nil {
 			if ref, ok := releaseTrack(r, pl.mapping[i]); ok {
 				if ms, ok := ref.Track.LengthMS(); ok {

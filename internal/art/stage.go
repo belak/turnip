@@ -371,7 +371,7 @@ func screen(in Input, p *Plan, embed []byte) {
 	}
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		t := review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: f.Name, Format: inspect.Format(f.Name), Length: f.Audio.Length}
 		if embed != nil {
 			t.Changes = pictureChange(f, embed)
 		}

@@ -71,7 +71,8 @@ planning again changes nothing.
   which lacks the rip's cover files and art's image (see `art.Image.Over`)
 - `internal/mirror` - the mirror stage: per album, `Make` maps each FLAC
   to the MP3 that records its audio identity (`TURNIP_MIRROR_SOURCE`)
-  and encode settings, and plans encodes, retags, moves, removals, and
+  and encode settings, and each library MP3 to a copy (encoder `copy`),
+  and plans encodes, copies, retags, moves, removals, and
   the cover; `Syncer` plans the whole library, with the directories whose
   album is gone; `Executor` applies a sync step by step across albums,
   encoding in parallel; `Snapshots` (over `internal/snapshot`) skip
@@ -106,12 +107,13 @@ planning again changes nothing.
 - `internal/flac`, `internal/rsgain`, `internal/lame` - helper wrappers
   (rsgain in album or track mode, scan only; lame encoding raw PCM from
   flac, and the formats it takes)
-- `internal/mp3` - an MP3's audio identity: the hash of its MPEG frames
+- `internal/mp3` - an MP3's audio identity: the MD5 of its MPEG frames
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/inspect` - reads an album directory into an `Album`: audio
-  files with tags, audio identity, durations, and pictures; `Albums`
+  files (FLAC, and MP3 for lossy-only tracks) with tags, audio identity
+  (`Options.Identity`, by format), durations, and pictures; `Albums`
   walks a root for album directories
 - `internal/snapshot` - the stat (size, mtime, ctime, inode) of
   directories' entries when a command last left an album settled, cached

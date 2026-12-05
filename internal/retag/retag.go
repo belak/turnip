@@ -20,7 +20,6 @@ import (
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/fsafe"
 	"github.com/belak/turnip/internal/inspect"
-	"github.com/belak/turnip/internal/mp3"
 	"github.com/belak/turnip/internal/tags"
 )
 
@@ -36,8 +35,7 @@ type Edit struct {
 	// Name is the file name in the album directory.
 	Name string
 	// AudioID is the file's audio identity, which the written copy must
-	// keep: the FLAC one (see flac.Helper.AudioIdentity), or for an MP3
-	// its frame hash (see mp3.FrameHash).
+	// keep (see inspect.Options.Identity).
 	AudioID string
 	// Size and ModTime are the file's stat when read; a file that differs
 	// is refused.
@@ -231,13 +229,9 @@ func (w *Writer) write(ctx context.Context, dir, stage string, e Edit) error {
 	return nil
 }
 
-// verify checks a staged file's audio against its identity: an MP3 by its
-// frame hash, anything else with flac.
+// verify checks a staged file's audio against its identity.
 func (w *Writer) verify(ctx context.Context, path, want string) error {
-	if strings.EqualFold(filepath.Ext(path), ".mp3") {
-		return mp3.Verify(path, want)
-	}
-	return w.FLAC.Verify(ctx, path, want)
+	return inspect.Options{FLAC: w.FLAC}.Verify(ctx, path, want)
 }
 
 func samePictures(before, after *tags.File, c tags.Change) bool {

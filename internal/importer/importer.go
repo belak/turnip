@@ -111,7 +111,7 @@ func (c Copier) Copy(ctx context.Context, a *inspect.Album, files []string, dst 
 				return err
 			}
 			if id, ok := ids[rel]; ok {
-				if err := c.FLAC.Verify(ctx, to, id); err != nil {
+				if err := (inspect.Options{FLAC: c.FLAC}).Verify(ctx, to, id); err != nil {
 					return fmt.Errorf("%s: copy failed verification: %w", rel, err)
 				}
 			}

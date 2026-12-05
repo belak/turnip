@@ -134,7 +134,11 @@ func TestGolden(t *testing.T) {
 	var b strings.Builder
 	for _, c := range goldenCases() {
 		fmt.Fprintf(&b, "== %s\n", c.name)
-		out := r.Album(c.album, ".flac")
+		exts := make([]string, len(c.album))
+		for i := range exts {
+			exts[i] = ".flac"
+		}
+		out := r.Album(c.album, exts)
 		for i, p := range out.Tracks {
 			if err := out.TrackErrs[i]; err != nil {
 				fmt.Fprintf(&b, "error: %v\n", err)

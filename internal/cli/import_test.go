@@ -264,3 +264,18 @@ func TestImportCompress(t *testing.T) {
 	assert.Equal(t, exitOK, code)
 	assert.Contains(t, out, "up to date", "the copy was compressed")
 }
+
+// TestImportMP3 imports an MP3 as one of the album's tracks, not as a
+// sidecar.
+func TestImportMP3(t *testing.T) {
+	e := newEnv(t)
+	src := e.rip(t, "a", 1)
+	fixture.FLAC{Tags: fixture.Tags("ALBUMARTIST", "Artist", "ARTIST", "Artist", "ALBUM", "Album", "DATE", "2000",
+		"TITLE", "Bonus", "TRACKNUMBER", "2"), Tone: 800}.WriteMP3(t, filepath.Join(src, "02 bonus.mp3"))
+	code, out, stderr := e.answer(t, "a\n", "import", "--local", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "02 bonus.mp3 -> 02. Bonus.mp3 (MP3)")
+	assert.Contains(t, out, "copy      2 tracks from the rip")
+	got := readTags(t, filepath.Join(e.root, "Artist", "Album (2000)", "02. Bonus.mp3"))
+	assert.Equal(t, []string{"Bonus"}, got["TITLE"])
+}

@@ -78,7 +78,7 @@ func (s *session) read(ctx context.Context, dir string) error {
 		return failureErr(err)
 	}
 	if len(al.Files) == 0 {
-		return usageErr(fmt.Errorf("%s: no FLAC files in the album directory", dir))
+		return usageErr(fmt.Errorf("%s: no audio files in the album directory", dir))
 	}
 	s.album = al
 	s.cur = nil

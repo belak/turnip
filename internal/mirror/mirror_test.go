@@ -87,6 +87,30 @@ func TestMake(t *testing.T) {
 		return out
 	}
 
+	t.Run("a lossy track is copied, not encoded", func(t *testing.T) {
+		a := album()
+		a.Files[1].Name = "02. Freddie Freeloader.mp3"
+		a.Files[1].Audio = tags.Audio{Format: "MP3", Length: 2 * time.Second, SampleRate: 44100, Channels: 2}
+		p := mirror.Make(input(a))
+		record(t.Name(), p)
+		assert.Equal(t, 0, len(p.Errors), "lame's formats do not apply")
+		assert.Equal(t, 2, len(p.Encode))
+		assert.False(t, p.Encode[0].Copy)
+		assert.True(t, p.Encode[1].Copy)
+		assert.Equal(t, "02. Freddie Freeloader.mp3", p.Encode[1].To)
+		assert.Equal(t, []string{mirror.Copied}, p.Encode[1].Change.Text[mirror.EncoderTag])
+		assert.Equal(t, "encode 1, copy 1", p.Summary())
+
+		f := mirrored(a.Files[1], settings)
+		f.Tags = mirror.Tags(a.Files[1], mirror.Copied)
+		in := input(a, mirrored(a.Files[0], settings), f)
+		assert.False(t, mirror.Make(in).Changes(), "a copy with its tags is up to date")
+		in.Settings.LAME = []string{"-V", "2"}
+		p = mirror.Make(in)
+		assert.Equal(t, 1, len(p.Encode), "other lame settings leave the copy alone")
+		assert.False(t, p.Encode[0].Copy)
+	})
+
 	t.Run("a new album encodes every track", func(t *testing.T) {
 		p := mirror.Make(input(album()))
 		record(t.Name(), p)

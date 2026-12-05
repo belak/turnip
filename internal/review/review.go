@@ -103,7 +103,9 @@ const ArtSection = "ART"
 // Track is one track's changes.
 type Track struct {
 	From, To string
-	Length   time.Duration
+	// Format marks a lossy track ("MP3"); "" for a FLAC.
+	Format string
+	Length time.Duration
 	// Want is the release track's length, 0 when there is none.
 	Want    time.Duration
 	Changes []Change
@@ -295,6 +297,9 @@ func trackLines(b *strings.Builder, a *Album, every []Change, o Options) {
 		line := "  " + t.From
 		if t.From != t.To {
 			line += " -> " + t.To
+		}
+		if t.Format != "" {
+			line += " (" + t.Format + ")"
 		}
 		var own []Change
 		for _, c := range t.Changes {

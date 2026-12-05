@@ -52,6 +52,28 @@ func TestRead(t *testing.T) {
 	assert.Equal(t, one.AudioID, a.Files[2].AudioID)
 }
 
+// TestReadMP3 reads an MP3 beside a FLAC as one of the album's tracks,
+// with the MD5 of its audio frames as its identity, which a retag keeps.
+func TestReadMP3(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "One", "TRACKNUMBER", "1")}.Write(t, filepath.Join(dir, "01.flac"))
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "Bonus", "TRACKNUMBER", "2"), CoverWidth: 16, Tone: 700}.WriteMP3(t, filepath.Join(dir, "02.mp3"))
+	a, err := inspect.Read(ctx, dir, inspect.Options{})
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"01.flac", "02.mp3"}, a.Names())
+	f := a.Files[1]
+	assert.Equal(t, "Bonus", f.Values.Get("title"))
+	assert.Equal(t, 2, f.Values.Int("number"))
+	assert.Equal(t, 1, len(f.Images))
+	assert.True(t, inspect.IsLossy(f.Name))
+	assert.Equal(t, "MP3", inspect.Format(f.Name))
+	assert.Equal(t, "", inspect.Format("01.flac"))
+	assert.Equal(t, 32, len(f.AudioID))
+	assert.NoError(t, inspect.Options{}.Verify(ctx, a.Path(f), f.AudioID))
+	assert.Error(t, inspect.Options{}.Verify(ctx, a.Path(f), a.Files[0].AudioID))
+}
+
 func TestReadAudioBelow(t *testing.T) {
 	dir := t.TempDir()
 	fixture.FLAC{}.Write(t, filepath.Join(dir, "CD2", "01.flac"))

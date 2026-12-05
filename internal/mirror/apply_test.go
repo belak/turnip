@@ -294,3 +294,33 @@ func TestSnapshots(t *testing.T) {
 	assert.Equal(t, 4, reads, "the settings changed")
 	assert.Equal(t, 2, len(s.Plans[0].Edits))
 }
+
+// TestSyncCopiesLossy copies a lossy track rather than encoding it: the
+// same audio frames, the mirror's tags, and a retag when the source's
+// tags change.
+func TestSyncCopiesLossy(t *testing.T) {
+	w := newWorld(t)
+	src := filepath.Join(w.library, "Artist", "Album", "03. Bonus.mp3")
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "Bonus", "TRACKNUMBER", "3", "ALBUM", "Album", "ALBUMARTIST", "Artist"), Tone: 900}.WriteMP3(t, src)
+	id, err := mp3.FrameHash(src)
+	assert.NoError(t, err)
+
+	res := w.sync(t)
+	assert.Equal(t, mirror.Result{Encoded: 2, Copied: 1}, res)
+	dst := filepath.Join(w.root, "Artist", "Album", "03. Bonus.mp3")
+	got, err := mp3.FrameHash(dst)
+	assert.NoError(t, err)
+	assert.Equal(t, id, got, "the audio is copied as it is")
+	f := readMP3(t, dst)
+	assert.Equal(t, []string{"Bonus"}, f.Tags["TITLE"])
+	assert.Equal(t, []string{mirror.Copied}, f.Tags[mirror.EncoderTag])
+	assert.Equal(t, []string{id}, f.Tags[mirror.SourceTag])
+	assert.Equal(t, 1, len(f.Images), "the album's cover, as the other tracks get")
+
+	assert.NoError(t, tags.Update(src, tags.Change{Text: map[string][]string{
+		"TITLE": {"Bonus Track"}, "TRACKNUMBER": {"3"}, "ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"},
+	}}))
+	res = w.sync(t)
+	assert.Equal(t, mirror.Result{Written: 1}, res)
+	assert.Equal(t, []string{"Bonus Track"}, readMP3(t, dst).Tags["TITLE"])
+}

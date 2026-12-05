@@ -1,6 +1,7 @@
 // Package compress is the compress stage: it plans encoding an album's
 // FLAC files again with the configured flac arguments, each kept only if
 // it comes out smaller. The audio, tags, and pictures stay as they are.
+// Lossy files are left alone.
 //
 // FLAC does not record how a file was compressed, so a cache entry, keyed
 // by the audio identity and the arguments, records the size of the audio
@@ -59,7 +60,7 @@ type Input struct {
 func Load(c cache.Cache, in Input) (Input, error) {
 	in.AudioSizes = map[string]int64{}
 	in.Checked = map[string]Entry{}
-	for _, f := range in.Album.Files {
+	for _, f := range flacs(in.Album) {
 		off, err := flac.AudioOffset(in.Album.Path(f))
 		if err != nil {
 			return in, err
@@ -108,7 +109,7 @@ func (p *Plan) Changes() bool { return len(p.Jobs) > 0 }
 func Make(in Input) *Plan {
 	a := in.Album
 	p := &Plan{Dir: a.Dir, Args: in.Args}
-	for _, f := range a.Files {
+	for _, f := range flacs(a) {
 		size := in.AudioSizes[f.Name]
 		e, ok := in.Checked[Key(f.AudioID, in.Args)]
 		job := Job{Name: f.Name, AudioID: f.AudioID, AudioSize: size, Size: f.Size, ModTime: f.ModTime}
@@ -145,10 +146,10 @@ func screen(in Input, p *Plan) {
 		total += size
 	}
 	s.Lines = append(s.Lines, fmt.Sprintf("%s of audio; %d of %s checked with %s",
-		Bytes(total), p.Settled, retag.Files(len(a.Files)), Settings(in.Args)))
+		Bytes(total), p.Settled, retag.Files(len(flacs(a))), Settings(in.Args)))
 	for _, i := range meta.Order(a.Values(), a.Names()) {
 		f := a.Files[i]
-		s.Tracks = append(s.Tracks, review.Track{From: f.Name, To: f.Name, Length: f.Audio.Length})
+		s.Tracks = append(s.Tracks, review.Track{From: f.Name, To: f.Name, Format: inspect.Format(f.Name), Length: f.Audio.Length})
 	}
 	var lines []string
 	for _, j := range p.Jobs {
@@ -189,6 +190,17 @@ func (p *Plan) Restat() error {
 		p.Jobs[i].Size, p.Jobs[i].ModTime, p.Jobs[i].AudioSize = info.Size(), info.ModTime().UnixNano(), size
 	}
 	return nil
+}
+
+// flacs returns the album's FLAC files, the ones compress encodes.
+func flacs(a *inspect.Album) []inspect.File {
+	var out []inspect.File
+	for _, f := range a.Files {
+		if !inspect.IsLossy(f.Name) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // Bytes formats a size in decimal units: "512 B", "3.4 MB", "1.2 GB".

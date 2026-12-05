@@ -220,7 +220,7 @@ func (s *Sync) screen() {
 			counts[st.Phase] += stepItems(p, st.Phase)
 		}
 	}
-	for _, phase := range []string{"remove", "move", "write", "cover", "cleanup", "encode"} {
+	for _, phase := range []string{"remove", "move", "write", "cover", "cleanup", "copy", "encode"} {
 		if n, ok := counts[phase]; ok {
 			action := retag.Files(n)
 			if phase == "cleanup" {
@@ -249,8 +249,10 @@ func stepItems(p *Plan, phase string) int {
 		return len(p.Remove)
 	case "write":
 		return len(p.Edits)
+	case "copy":
+		return len(p.Encode) - p.encodes()
 	case "encode":
-		return len(p.Encode)
+		return p.encodes()
 	case "cover", "cleanup":
 		return 1
 	}

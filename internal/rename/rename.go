@@ -25,10 +25,11 @@ import (
 // finish an interrupted swap.
 const AsidePrefix = ".turnip-swap-"
 
-// Aside returns the temporary name for a file whose final name is name.
+// Aside returns the temporary name for a file whose final name is name,
+// with its extension, so it is still read as audio.
 func Aside(name string) string {
 	sum := sha256.Sum256([]byte(name))
-	return AsidePrefix + hex.EncodeToString(sum[:8]) + ".flac"
+	return AsidePrefix + hex.EncodeToString(sum[:8]) + strings.ToLower(filepath.Ext(name))
 }
 
 // Input is everything a rename plan depends on.
@@ -118,9 +119,14 @@ func FromTags(a *inspect.Album) []meta.Values {
 	return meta.Derive(vals, media)
 }
 
-// render renders each file's target, relative to the root.
+// render renders each file's target, relative to the root, keeping each
+// file's extension.
 func render(in Input) *paths.AlbumPaths {
-	return in.Paths.Album(in.Values, ".flac")
+	exts := make([]string, len(in.Album.Files))
+	for i, f := range in.Album.Files {
+		exts[i] = strings.ToLower(filepath.Ext(f.Name))
+	}
+	return in.Paths.Album(in.Values, exts)
 }
 
 // Needs lists the facts Make needs: the album directory and the root,
@@ -147,7 +153,7 @@ func Make(in Input) *Plan {
 	p := &Plan{From: a.Dir, To: a.Dir, Names: make([]string, len(a.Files))}
 	fail := func(format string, args ...any) { p.Errors = append(p.Errors, fmt.Sprintf(format, args...)) }
 
-	r := in.Paths.Album(in.Values, ".flac")
+	r := render(in)
 	for i, err := range r.TrackErrs {
 		if err != nil {
 			fail("%s: %v", a.Files[i].Name, err)
@@ -301,7 +307,7 @@ func screen(in Input, p *Plan) {
 	}
 	for _, i := range meta.Order(in.Values, p.Names) {
 		f := a.Files[i]
-		t := review.Track{From: f.Name, To: p.Names[i], Length: f.Audio.Length}
+		t := review.Track{From: f.Name, To: p.Names[i], Format: inspect.Format(f.Name), Length: f.Audio.Length}
 		s.Tracks = append(s.Tracks, t)
 	}
 	s.Steps = steps(in, p)

@@ -3,7 +3,8 @@
 [![0rwx: x, AI made](https://img.shields.io/badge/0rwx-x%3A%20AI%20made-orange)](https://0rwx.com)
 
 Turnip tags, names, and tidies FLAC albums against MusicBrainz, one album
-directory at a time. It does the job beets does for a lossless library,
+directory at a time, with MP3s beside them for what was only ever
+released lossy. It does the job beets does for a lossless library,
 without a library database: everything Turnip knows about an album lives in
 the album's own files, plus a small `turnip.toml` beside them when you want
 to override something.
@@ -42,9 +43,9 @@ care about:
   album; `fix` brings the whole library up to date with them, and `mirror`
   keeps an MP3 copy of it for a player.
 
-What it does not do: formats other than FLAC in the library, metadata
-sources other than MusicBrainz, queries, playlists, or plugins. If you need
-those, beets is the better fit.
+What it does not do: formats other than FLAC and MP3 in the library,
+metadata sources other than MusicBrainz, queries, playlists, or plugins.
+If you need those, beets is the better fit.
 
 ## Getting started
 
@@ -127,8 +128,9 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   size each file settles on is cached by its audio, so a file is only
   encoded again when its audio changes.
 - `mirror` keeps a mirror in sync: an MP3 (lame `-V 0` by default) for
-  each FLAC in the library, at the same path under the mirror's root, with
-  the same tags and ReplayGain, and the cover embedded or as `cover.jpg`.
+  each FLAC in the library, and a copy of each MP3, never encoded again,
+  at the same path under the mirror's root, with the same tags and
+  ReplayGain, and the cover embedded or as `cover.jpg`.
   It only encodes new audio or new settings: a tag change is a retag, a
   renamed file or moved album a move. Directories whose album is gone are
   removed, and files the mirror did not write are left alone. An album
@@ -155,7 +157,8 @@ genre = "Jazz"
 composer = "Bill Evans"
 ```
 
-Tracks are keyed by their audio (the FLAC STREAMINFO MD5), so the file
+Tracks are keyed by their audio (the FLAC STREAMINFO MD5, or for an MP3
+the MD5 of its audio frames), so the file
 keeps working through renames and retags. Turnip writes the file only
 when it creates it, or when you save from `e`; after that it is yours.
 To change the release, set `mb_release`.

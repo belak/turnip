@@ -149,3 +149,40 @@ func TestFixCrash(t *testing.T) {
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, target+": up to date\n", out)
 }
+
+// TestFixMixed fixes an album with an MP3 beside the FLACs: the MP3 is
+// tagged, measured, and renamed like the others, marked on the screen,
+// and left out of compression; the mirror copies it.
+func TestFixMixed(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "OVERWERK", "[Non-Album Tracks]")
+	writeAlbum(t, dir, 1, "ALBUMARTIST", "OVERWERK", "ARTIST", "OVERWERK", "ALBUM", "[Non-Album Tracks]", "DATE", "")
+	fixture.FLAC{Tags: fixture.Tags("ALBUMARTIST", "OVERWERK", "ARTIST", "OVERWERK", "ALBUM", "[Non-Album Tracks]",
+		"TITLE", "Into the AM (Weekend Mix)", "TRACKNUMBER", "2", "COMMENT", "web"), Tone: 777}.WriteMP3(t, filepath.Join(dir, "into the am.mp3"))
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"), 0o644))
+
+	code, out, stderr := e.cmd(t, "fix", "-n", dir)
+	assert.Equal(t, exitPending, code, stderr)
+	assert.Contains(t, out, "into the am.mp3 -> 02. Into the AM (Weekend Mix).mp3 (MP3)")
+	assert.Contains(t, out, "compress  1 file with flac -8")
+
+	code, out, stderr = e.cmd(t, "fix", "-y", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "1 album fixed")
+	mp3 := filepath.Join(dir, "02. Into the AM (Weekend Mix).mp3")
+	got := readTags(t, mp3)
+	assert.Zero(t, got["COMMENT"], "tags outside tags.fields go, as from a FLAC")
+	assert.NotZero(t, got["REPLAYGAIN_ALBUM_GAIN"])
+	code, out, _ = e.cmd(t, "fix", "--full", dir)
+	assert.Equal(t, exitOK, code, out)
+	assert.Equal(t, dir+": up to date\n", out)
+
+	player := filepath.Join(e.dir, "player")
+	assert.NoError(t, os.Mkdir(player, 0o755))
+	e.writeConfig(t, "[mirrors.default]\nroot = \""+player+"\"\n")
+	code, _, stderr = e.cmd(t, "mirror", "--init")
+	assert.Equal(t, exitOK, code, stderr)
+	code, out, stderr = e.cmd(t, "mirror", "-y")
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "1 file encoded, 1 file copied")
+}

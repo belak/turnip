@@ -39,8 +39,8 @@ type Executor struct {
 // Result counts what Apply did, and why the albums it could not finish
 // failed.
 type Result struct {
-	Removed, Moved, Written, Covers, Pruned, Encoded int
-	Failed                                           []error
+	Removed, Moved, Written, Covers, Pruned, Copied, Encoded int
+	Failed                                                   []error
 }
 
 // albumState tracks one plan through the steps.
@@ -164,8 +164,10 @@ func (e *Executor) Apply(ctx context.Context, plans []*Plan) (Result, error) {
 		}
 	}
 
-	if err := e.encodeAll(ctx, albums, &res); err != nil {
-		return res, err
+	for _, copies := range []bool{true, false} {
+		if err := e.encodeAll(ctx, albums, &res, copies); err != nil {
+			return res, err
+		}
 	}
 	return res, nil
 }
@@ -309,11 +311,12 @@ func (e *Executor) prune(dir string) error {
 	return nil
 }
 
-// encodeAll encodes every album's files, e.Jobs at a time, calling Done
-// for each album as its last file is in place. When ctx is cancelled the
-// failures are not reported: on a terminal, ^C reaches flac and lame too,
-// which can fail before the cancel is seen.
-func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Result) error {
+// encodeAll encodes every album's files, or with copies set copies its
+// lossy ones, e.Jobs at a time, calling Done for each album as its last
+// file is in place. When ctx is cancelled the failures are not reported:
+// on a terminal, ^C reaches flac and lame too, which can fail before the
+// cancel is seen.
+func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Result, copies bool) error {
 	type task struct {
 		a *albumState
 		j Job
@@ -324,7 +327,9 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 			continue
 		}
 		for _, j := range a.p.Encode {
-			todo = append(todo, task{a, j})
+			if j.Copy == copies {
+				todo = append(todo, task{a, j})
+			}
 		}
 	}
 	if len(todo) == 0 {
@@ -334,7 +339,11 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 	if jobs <= 0 {
 		jobs = runtime.NumCPU()
 	}
-	e.step("encode", retag.Files(len(todo)), len(todo))
+	phase, done := "encode", &res.Encoded
+	if copies {
+		phase, done = "copy", &res.Copied
+	}
+	e.step(phase, retag.Files(len(todo)), len(todo))
 
 	type result struct {
 		a   *albumState
@@ -382,7 +391,7 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 		r.a.encoding--
 		switch {
 		case r.err == nil:
-			res.Encoded++
+			*done++
 		case r.err != errSkipped && r.a.err == nil:
 			r.a.err = r.err
 			failures = append(failures, fmt.Errorf("%s: %w", r.a.p.Rel, r.err))
@@ -403,12 +412,15 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 // errSkipped marks a file not encoded because its album already failed.
 var errSkipped = errors.New("skipped")
 
-// encode encodes one file into staging, writes its tags and cover,
-// verifies it, and publishes it.
+// encode encodes one file into staging, or copies a lossy one, writes
+// its tags and cover, verifies it, and publishes it.
 func (e *Executor) encode(ctx context.Context, p *Plan, j Job) error {
 	src := filepath.Join(p.Source, j.Source)
 	if err := unchanged(src, j.SourceStat); err != nil {
 		return err
+	}
+	if j.Copy {
+		return e.copy(p, j, src)
 	}
 	info, err := flac.ReadStreamInfo(src)
 	if err != nil {
@@ -432,6 +444,36 @@ func (e *Executor) encode(ctx context.Context, p *Plan, j Job) error {
 		return fmt.Errorf("%s: encoded file failed verification: %w", j.To, err)
 	}
 
+	return e.publish(p, j, staged)
+}
+
+// copy copies a lossy file into staging, writes its tags and cover, and
+// checks its audio frames are the source's before publishing it.
+func (e *Executor) copy(p *Plan, j Job, src string) error {
+	stage, err := retag.NewStage(p.Dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(stage) }()
+	staged := filepath.Join(stage, j.To)
+	if err := fsafe.Copy(src, staged); err != nil {
+		return err
+	}
+	if err := tags.Update(staged, j.Change); err != nil {
+		return err
+	}
+	if err := mp3.Verify(staged, j.AudioID); err != nil {
+		return fmt.Errorf("%s: copy failed verification: %w", j.To, err)
+	}
+	if err := verifyTags(staged, j); err != nil {
+		return fmt.Errorf("%s: copy failed verification: %w", j.To, err)
+	}
+	return e.publish(p, j, staged)
+}
+
+// publish moves a verified file into the mirror: over the file it
+// replaces, or to a free name.
+func (e *Executor) publish(p *Plan, j Job, staged string) error {
 	dst := filepath.Join(p.Dir, j.To)
 	if j.Replace {
 		if err := unchanged(dst, j.ReplaceStat); err != nil {
@@ -466,10 +508,9 @@ func (e *Executor) pipe(ctx context.Context, src string, f lame.Format, dst stri
 	return encErr
 }
 
-// verify checks an encoded file: its tags and cover read back as written,
-// its channels are the source's, and it decodes to the source's length at
-// its own sample rate.
-func (e *Executor) verify(ctx context.Context, path string, j Job, src flac.StreamInfo) error {
+// verifyTags checks a written file's tags and cover read back as the job
+// wrote them.
+func verifyTags(path string, j Job) error {
 	got, err := tags.Read(path)
 	if err != nil {
 		return err
@@ -480,6 +521,20 @@ func (e *Executor) verify(ctx context.Context, path string, j Job, src flac.Stre
 	if j.Change.Front == nil && len(got.Images) > 0 ||
 		j.Change.Front != nil && (len(got.Images) != 1 || got.Images[0].Type != tags.FrontCoverType || !bytes.Equal(got.Front, j.Change.Front.Data)) {
 		return errors.New("cover read back differs")
+	}
+	return nil
+}
+
+// verify checks an encoded file: its tags and cover read back as written,
+// its channels are the source's, and it decodes to the source's length at
+// its own sample rate.
+func (e *Executor) verify(ctx context.Context, path string, j Job, src flac.StreamInfo) error {
+	if err := verifyTags(path, j); err != nil {
+		return err
+	}
+	got, err := tags.Read(path)
+	if err != nil {
+		return err
 	}
 	if got.Audio.Channels != src.Channels {
 		return fmt.Errorf("%d channels, not the source's %d", got.Audio.Channels, src.Channels)

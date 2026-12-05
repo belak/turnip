@@ -15,6 +15,7 @@ import (
 
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/mp3"
 	"github.com/belak/turnip/internal/tags"
 )
 
@@ -32,7 +33,7 @@ type Album struct {
 type File struct {
 	// Name is the file name within the album directory.
 	Name string
-	// AudioID is the audio identity (see flac.Helper.AudioIdentity).
+	// AudioID is the audio identity (see Options.Identity).
 	AudioID string
 	// Tags holds every tag TagLib reports, keyed by its property name.
 	Tags map[string][]string
@@ -76,14 +77,48 @@ type Options struct {
 	FLAC flac.Helper
 }
 
+// Identity returns an audio file's audio identity: for a FLAC, its
+// STREAMINFO MD5 (see flac.Helper.AudioIdentity), and for an MP3, the
+// MD5 of its MPEG frames (see mp3.FrameHash). It stays the same through
+// renames and retags, and changes only with the audio.
+func (o Options) Identity(ctx context.Context, path string) (string, error) {
+	if IsLossy(filepath.Base(path)) {
+		return mp3.FrameHash(path)
+	}
+	return o.FLAC.AudioIdentity(ctx, path)
+}
+
+// Verify checks a written copy of an audio file: its audio identity is
+// want, and a FLAC passes flac -t.
+func (o Options) Verify(ctx context.Context, path, want string) error {
+	if IsLossy(filepath.Base(path)) {
+		return mp3.Verify(path, want)
+	}
+	return o.FLAC.Verify(ctx, path, want)
+}
+
 // TempPrefix starts the names of the directories turnip stages writes in,
 // inside the album directory. Read skips them; the next write removes
 // any left by a crash.
 const TempPrefix = ".turnip-tmp-"
 
-// IsAudio reports whether a file name is an audio file turnip manages.
+// IsAudio reports whether a file name is an audio file turnip manages: a
+// FLAC, or an MP3 for audio only available lossy.
 func IsAudio(name string) bool {
-	return strings.EqualFold(filepath.Ext(name), ".flac")
+	ext := filepath.Ext(name)
+	return strings.EqualFold(ext, ".flac") || strings.EqualFold(ext, ".mp3")
+}
+
+// IsLossy reports whether an audio file name is a lossy one, an MP3.
+func IsLossy(name string) bool { return strings.EqualFold(filepath.Ext(name), ".mp3") }
+
+// Format names an audio file's format for a screen: "MP3" for a lossy
+// file, "" for a FLAC.
+func Format(name string) string {
+	if IsLossy(name) {
+		return "MP3"
+	}
+	return ""
 }
 
 // Dir returns the album directory a command argument selects: the path
@@ -215,7 +250,7 @@ func readFile(ctx context.Context, a *Album, f *File, opts Options) error {
 	if err != nil {
 		return err
 	}
-	id, err := opts.FLAC.AudioIdentity(ctx, path)
+	id, err := opts.Identity(ctx, path)
 	if err != nil {
 		return fmt.Errorf("audio identity of %s: %w", path, err)
 	}

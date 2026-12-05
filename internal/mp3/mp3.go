@@ -4,7 +4,7 @@ package mp3
 
 import (
 	"bytes"
-	"crypto/sha256"
+	"crypto/md5"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -20,7 +20,8 @@ const (
 	apeFooter   = 32
 )
 
-// FrameHash returns the hex SHA-256 of a file's MPEG audio frames: the
+// FrameHash returns the hex MD5 of a file's MPEG audio frames, its audio
+// identity, in the same form as a FLAC's STREAMINFO MD5: the
 // bytes between any leading ID3v2 tags and any trailing APE, ID3v1, or
 // appended ID3v2 tags. The first frame, which holds LAME's Xing/LAME
 // header, is included. The audio must start with an MPEG frame sync.
@@ -38,7 +39,7 @@ func FrameHash(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
-	h := sha256.New()
+	h := md5.New()
 	if _, err := io.Copy(h, io.NewSectionReader(f, start, end-start)); err != nil {
 		return "", fmt.Errorf("hash %s: %w", path, err)
 	}
