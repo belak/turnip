@@ -12,6 +12,7 @@ import (
 
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/inspect"
+	"github.com/belak/turnip/internal/mp3"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/tags"
 )
@@ -125,4 +126,39 @@ func TestApplyInPlace(t *testing.T) {
 	other.AudioID = "0123456789abcdef0123456789abcdef"
 	_, err = w.Apply(context.Background(), a.Dir, []retag.Edit{other})
 	assert.Error(t, err, "still verified")
+}
+
+// TestApplyMP3 writes an MP3, verified by its audio frames.
+func TestApplyMP3(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "01.mp3")
+	fixture.FLAC{}.WriteMP3(t, path)
+	id, err := mp3.FrameHash(path)
+	assert.NoError(t, err)
+	info, err := os.Stat(path)
+	assert.NoError(t, err)
+	edit := retag.Edit{
+		Name: "01.mp3", AudioID: id, Size: info.Size(), ModTime: info.ModTime().UnixNano(),
+		Change: tags.Change{
+			Text:     map[string][]string{"TITLE": {"Uno"}},
+			Pictures: true, Front: &tags.Picture{MIME: "image/jpeg", Data: fixture.JPEG(t, 8, 8)},
+		},
+	}
+	w := &retag.Writer{}
+	_, err = w.Apply(context.Background(), dir, []retag.Edit{edit})
+	assert.NoError(t, err)
+	f, err := tags.Read(path)
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"Uno"}, f.Tags["TITLE"])
+	assert.Equal(t, 1, len(f.Images))
+	got, err := mp3.FrameHash(path)
+	assert.NoError(t, err)
+	assert.Equal(t, id, got)
+
+	info, err = os.Stat(path)
+	assert.NoError(t, err)
+	edit.Size, edit.ModTime, edit.AudioID = info.Size(), info.ModTime().UnixNano(), "other"
+	_, err = w.Apply(context.Background(), dir, []retag.Edit{edit})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "verification")
 }

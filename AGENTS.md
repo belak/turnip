@@ -88,13 +88,14 @@ planning again changes nothing.
   track mode; the image policy; the Cover Art Archive through the cache
 - `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album
   or track mode, scan only)
+- `internal/mp3` - an MP3's audio identity: the hash of its MPEG frames
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/inspect` - reads an album directory into an `Album`: audio
   files with tags, audio identity, durations, and pictures
 - `internal/doctor` - helper checks
-- `internal/fixture` - test FLAC and image generation
+- `internal/fixture` - test FLAC, MP3, and image generation
 - `internal/testkit` - helpers shared by tests: `Golden` (`-update`), the
   MusicBrainz `Release` builder, `File`/`Album`/`ApplyEdits`
 

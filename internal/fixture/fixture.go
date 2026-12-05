@@ -1,4 +1,5 @@
-// Package fixture generates audio files for tests with the flac helper.
+// Package fixture generates audio files for tests with the flac helper,
+// and MP3s from them with lame.
 package fixture
 
 import (
@@ -133,6 +134,27 @@ func zeroMD5(t *testing.T, path string) {
 	defer f.Close()
 	if _, err := f.WriteAt(make([]byte, 16), 4+4+18); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// WriteMP3 encodes f's audio to an MP3 at path with lame -V 0, without
+// tags: f's tags and pictures are left out.
+func (f FLAC) WriteMP3(t *testing.T, path string) {
+	t.Helper()
+	f.Tags, f.CoverWidth, f.Pictures = nil, 0, nil
+	src := filepath.Join(t.TempDir(), "src.flac")
+	f.Write(t, src)
+	wav := filepath.Join(t.TempDir(), "src.wav")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"flac", "--decode", "--silent", "-o", wav, src},
+		{"lame", "--silent", "-V", "0", wav, path},
+	} {
+		if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
 	}
 }
 
