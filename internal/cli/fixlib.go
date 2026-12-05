@@ -25,7 +25,7 @@ import (
 
 // fixSnapshotVersion is part of every fix snapshot's settings: changing
 // how fix plans bumps it, so every album is planned again.
-const fixSnapshotVersion = 1
+const fixSnapshotVersion = 2
 
 type fixLibOpts struct {
 	root                                   string

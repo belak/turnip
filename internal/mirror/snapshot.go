@@ -11,7 +11,7 @@ import (
 
 // snapshotVersion is part of every snapshot's settings: changing how a
 // mirror is planned bumps it, so every album is planned again.
-const snapshotVersion = 1
+const snapshotVersion = 2
 
 // Snapshots remember, per album, the stat of every entry in the library
 // album and its mirror directory when the two were last in sync, so a
