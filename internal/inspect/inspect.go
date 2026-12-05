@@ -129,9 +129,14 @@ func Dir(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if abs, err = filepath.EvalSymlinks(abs); err != nil {
+	resolved, err := filepath.EvalSymlinks(abs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: no such file or directory", abs)
+	}
+	if err != nil {
 		return "", err
 	}
+	abs = resolved
 	info, err := os.Stat(abs)
 	if err != nil {
 		return "", err

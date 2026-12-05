@@ -119,5 +119,5 @@ func TestDir(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, dir, got)
 	_, err = inspect.Dir(filepath.Join(dir, "missing"))
-	assert.Error(t, err)
+	assert.EqualError(t, err, filepath.Join(dir, "missing")+": no such file or directory")
 }
