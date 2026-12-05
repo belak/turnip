@@ -110,8 +110,10 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   the same tags and ReplayGain, and the cover embedded or as `cover.jpg`.
   It only encodes new audio or new settings: a tag change is a retag, a
   renamed file or moved album a move. Directories whose album is gone are
-  removed, and files the mirror did not write are left alone. `-y` applies
-  without asking, for cron; `--mirror NAME` syncs another mirror.
+  removed, and files the mirror did not write are left alone. An album
+  whose files are as they were at the last sync is not read again
+  (`--full` reads it). `-y` applies without asking, for cron; `--mirror
+  NAME` syncs another mirror.
 - `doctor` checks the config and that `flac`, `rsgain`, and `lame` run.
 
 ## turnip.toml

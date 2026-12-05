@@ -9,6 +9,7 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
+	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/inspect"
@@ -17,9 +18,9 @@ import (
 )
 
 type mirrorOpts struct {
-	root, name            string
-	jobs                  int
-	dryRun, yes, reencode bool
+	root, name                  string
+	jobs                        int
+	dryRun, yes, reencode, full bool
 }
 
 func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
@@ -31,9 +32,10 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 	flags.BoolVar(&o.yes, 'y', "yes", "apply without asking, on a terminal or not")
 	flags.BoolVar(&o.reencode, 0, "reencode", "encode every file again, whatever settings it was encoded with")
 	flags.IntVar(&o.jobs, 0, "jobs", 0, "encode `N` files at once (default one per CPU)")
+	flags.BoolVar(&o.full, 0, "full", "read every album, even those unchanged since the last sync")
 	return &ff.Command{
 		Name:      "mirror",
-		Usage:     "turnip mirror [--mirror NAME] [-n] [-y] [--reencode] [--jobs N]",
+		Usage:     "turnip mirror [--mirror NAME] [-n] [-y] [--full] [--reencode] [--jobs N]",
 		ShortHelp: "keep an MP3 copy of the library in sync",
 		LongHelp: "Syncs a mirror ([mirrors.NAME] in the config, mirrors.default unless\n" +
 			"--mirror names another): an MP3 for each FLAC in the library, at the\n" +
@@ -44,7 +46,11 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 			"moved album a move. Mirror directories whose album is gone are\n" +
 			"removed. Files the mirror did not write are left alone, and so are\n" +
 			"hidden directories. The root must exist, so an unmounted player is\n" +
-			"an error, not a new directory.",
+			"an error, not a new directory.\n\n" +
+			"An album whose files and mirror directory have the same size, mtime,\n" +
+			"ctime, and inode as when they were last in sync is not read again;\n" +
+			"--full reads every album. That record is a cache, under\n" +
+			"$XDG_CACHE_HOME/turnip/mirror.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {
@@ -83,11 +89,18 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 	s := mirror.FromConfig(o.name, m, cfg.Art)
 	s.Reencode = o.reencode
 	fl := flac.Helper{Path: cfg.Helpers.FLAC}
+	c, err := cache.Default()
+	if err != nil {
+		return failureErr(err)
+	}
 	y := &mirror.Syncer{
 		Settings: s, Library: library,
 		Read: func(ctx context.Context, dir string) (*inspect.Album, error) {
 			return inspect.Read(ctx, dir, inspect.Options{FLAC: fl})
 		},
+	}
+	if !o.full {
+		y.Snapshots = &mirror.Snapshots{Cache: c, Settings: s, Library: library}
 	}
 	var sync *mirror.Sync
 	err = a.withProgress(func(p *progress) (err error) {
@@ -106,7 +119,14 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 		apply: func(ctx context.Context) error {
 			var res mirror.Result
 			err := a.withProgress(func(p *progress) (err error) {
-				ex := &mirror.Executor{Settings: s, FLAC: fl, LAME: lame.Helper{Path: cfg.Helpers.LAME}, Progress: p, Jobs: o.jobs}
+				ex := &mirror.Executor{
+					Settings: s, FLAC: fl, LAME: lame.Helper{Path: cfg.Helpers.LAME}, Progress: p, Jobs: o.jobs,
+					Done: func(p *mirror.Plan) {
+						if err := sync.Done(p); err != nil {
+							a.warn("%s: %v", p.Rel, err)
+						}
+					},
+				}
 				res, err = ex.Apply(ctx, sync.Plans)
 				return err
 			})

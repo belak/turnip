@@ -23,6 +23,20 @@ type Sync struct {
 	UpToDate int
 	Warnings []string
 	Screen   review.Library
+
+	snapshots *Snapshots
+	// sources are the source stats each plan's snapshot is saved with.
+	sources map[string][]Entry
+}
+
+// Done saves the snapshot of a plan's album once it is applied, so the
+// next sync can skip it. It is for Executor.Done.
+func (s *Sync) Done(p *Plan) error {
+	src, ok := s.sources[p.Rel]
+	if s.snapshots == nil || !ok || p.Source == "" {
+		return nil
+	}
+	return s.snapshots.Save(p.Rel, src)
 }
 
 // Changes reports whether applying the sync does anything.
@@ -30,13 +44,15 @@ func (s *Sync) Changes() bool {
 	return slices.ContainsFunc(s.Plans, func(p *Plan) bool { return len(p.Errors) == 0 && p.Changes() })
 }
 
-// Syncer plans a sync. Read reads a library album; Fresh, when set,
-// reports an album known to be up to date without reading it.
+// Syncer plans a sync. Read reads a library album.
 type Syncer struct {
 	Settings Settings
 	Library  string
 	Read     func(ctx context.Context, dir string) (*inspect.Album, error)
-	Fresh    func(rel string) bool
+	// Snapshots, when set, skip the albums nothing has touched since they
+	// were last in sync, and record the albums found in sync. An album
+	// with warnings is not recorded, so they show again.
+	Snapshots *Snapshots
 	// Progress, when set, hears the albums as they are read.
 	Progress retag.Progress
 }
@@ -101,7 +117,7 @@ func dirs(root string, keep func(names []string) bool) ([]string, error) {
 // first, so a moved album's files can move with it, then each album.
 func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 	s := y.Settings
-	sync := &Sync{Settings: s, Library: y.Library}
+	sync := &Sync{Settings: s, Library: y.Library, snapshots: y.Snapshots, sources: map[string][]Entry{}}
 	albums, err := Albums(y.Library)
 	if err != nil {
 		return nil, err
@@ -161,9 +177,18 @@ func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 			sync.add(failed(s, rel, dir, fmt.Sprintf("%s differ only in case, which FAT file systems do not tell apart", strings.Join(same, " and "))))
 			continue
 		}
-		if y.Fresh != nil && y.Fresh(rel) {
-			sync.UpToDate++
-			continue
+		var source []Entry
+		if y.Snapshots != nil {
+			src, fresh, err := y.Snapshots.Check(rel)
+			if err != nil {
+				sync.add(failed(s, rel, dir, err.Error()))
+				continue
+			}
+			if fresh {
+				sync.UpToDate++
+				continue
+			}
+			source = src
 		}
 		a, err := y.Read(ctx, dir)
 		if err != nil {
@@ -181,6 +206,14 @@ func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 		}
 		for id, fs := range elsewhere {
 			elsewhere[id] = slices.DeleteFunc(fs, func(f DestFile) bool { return claimed[f.path()] })
+		}
+		if y.Snapshots != nil {
+			sync.sources[rel] = source
+			if len(p.Errors)+len(p.Warnings) == 0 && !p.Changes() {
+				if err := y.Snapshots.Save(rel, source); err != nil {
+					return nil, err
+				}
+			}
 		}
 		sync.add(p)
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
+	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/inspect"
@@ -232,4 +233,67 @@ func TestReadDest(t *testing.T) {
 	d, err = mirror.ReadDest(root, "missing")
 	assert.NoError(t, err)
 	assert.Equal(t, &mirror.Dest{Dir: filepath.Join(root, "missing")}, d)
+}
+
+// TestSnapshots skips an album nothing touched, and reads it again when
+// anything did, even a write that put the old mtime back.
+func TestSnapshots(t *testing.T) {
+	ctx := context.Background()
+	w := newWorld(t)
+	c := cache.Cache{Dir: t.TempDir()}
+	reads := 0
+	plan := func() *mirror.Sync {
+		t.Helper()
+		y := &mirror.Syncer{
+			Settings: w.settings, Library: w.library, Snapshots: &mirror.Snapshots{Cache: c, Settings: w.settings, Library: w.library},
+			Read: func(ctx context.Context, dir string) (*inspect.Album, error) {
+				reads++
+				return inspect.Read(ctx, dir, inspect.Options{})
+			},
+		}
+		s, err := y.Plan(ctx)
+		assert.NoError(t, err)
+		return s
+	}
+	apply := func(s *mirror.Sync) {
+		t.Helper()
+		ex := &mirror.Executor{Settings: w.settings, Done: func(p *mirror.Plan) { assert.NoError(t, s.Done(p)) }}
+		res, err := ex.Apply(ctx, s.Plans)
+		assert.NoError(t, err)
+		assert.Zero(t, res.Failed)
+	}
+
+	apply(plan())
+	assert.Equal(t, 1, reads)
+	s := plan()
+	assert.Equal(t, 1, reads, "in sync since the last apply: not read")
+	assert.Equal(t, 1, s.UpToDate)
+
+	path := filepath.Join(w.library, "Artist", "Album", "01. One.flac")
+	info, err := os.Stat(path)
+	assert.NoError(t, err)
+	assert.NoError(t, tags.Update(path, tags.Change{Text: map[string][]string{
+		"TITLE": {"Uno"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"2"}, "ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"},
+	}}))
+	assert.NoError(t, os.Chtimes(path, info.ModTime(), info.ModTime()))
+	s = plan()
+	assert.Equal(t, 2, reads, "the ctime changed")
+	assert.Equal(t, 1, len(s.Plans))
+	assert.Equal(t, 1, len(s.Plans[0].Edits))
+	apply(s)
+
+	plan()
+	assert.Equal(t, 2, reads)
+	assert.NoError(t, os.Remove(filepath.Join(w.root, "Artist", "Album", "02. Two.mp3")))
+	s = plan()
+	assert.Equal(t, 3, reads, "the mirror changed")
+	assert.Equal(t, 1, len(s.Plans[0].Encode))
+	apply(s)
+
+	plan()
+	assert.Equal(t, 3, reads)
+	w.settings.ArtMax = 400
+	s = plan()
+	assert.Equal(t, 4, reads, "the settings changed")
+	assert.Equal(t, 2, len(s.Plans[0].Edits))
 }

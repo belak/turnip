@@ -66,7 +66,8 @@ planning again changes nothing.
   and encode settings, and plans encodes, retags, moves, removals, and
   the cover; `Syncer` plans the whole library, with the directories whose
   album is gone; `Executor` applies a sync step by step across albums,
-  encoding in parallel; goldens in `testdata/plans.golden`
+  encoding in parallel; `Snapshots` skip albums whose entries' stats are
+  as when last in sync; goldens in `testdata/plans.golden`
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases, gain
   measurements, Cover Art Archive listings and images
