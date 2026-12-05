@@ -202,6 +202,29 @@ func TestTagEdit(t *testing.T) {
 	assert.Equal(t, dir+": up to date\n", out)
 }
 
+// TestTagEditAddsTables saves the editor as it opens on a local album
+// with a new file: the table it offers the file is kept.
+func TestTagEditAddsTables(t *testing.T) {
+	e := newEnv(t)
+	dir := e.rip(t, "a", 2)
+	code, _, stderr := e.answer(t, "a\n", "tag", "--local", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	fixture.FLAC{Tags: fixture.Tags("ALBUM", "Album", "ALBUMARTIST", "Artist", "TITLE", "New"), Tone: 900}.
+		Write(t, filepath.Join(dir, "03 new.flac"))
+
+	seen := editor(t, editStep{})
+	code, out, stderr := e.answer(t, "e\na\n", "tag", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "NO TABLE")
+	assert.Contains(t, seen(0), "# files with no table; delete any you don't want\n")
+	text := readFile(t, filepath.Join(dir, "turnip.toml"))
+	assert.Contains(t, text, "]   # New\ntitle = \"New\"\n")
+
+	code, out, _ = e.cmd(t, "tag", dir)
+	assert.Equal(t, exitOK, code)
+	assert.Equal(t, dir+": up to date\n", out)
+}
+
 // TestTagEditRelease changes mb_release in the editor: the album is tagged
 // against the release the edited text names.
 func TestTagEditRelease(t *testing.T) {

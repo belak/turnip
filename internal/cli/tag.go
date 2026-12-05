@@ -110,6 +110,7 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan:      func() (*review.Album, bool) { return &tp.plan.Screen, tp.plan.Changes() },
 		proposed:  func() []byte { return tp.plan.Proposed },
+		current:   func() []byte { return tp.plan.Current },
 		replan:    tp.replan,
 		choose:    func(ctx context.Context) error { return a.chooseAgain(ctx, tp) },
 		canChoose: tp.canChoose,

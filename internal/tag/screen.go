@@ -126,7 +126,7 @@ func (pl *planner) screen() {
 	var untabled []string
 	for i, seeded := range pl.seeded {
 		if seeded {
-			untabled = append(untabled, fmt.Sprintf("%s: keeps its own tags; turnip inspect %s prints a table to add",
+			untabled = append(untabled, fmt.Sprintf("%s: keeps its own tags; e adds a table for it, or turnip inspect %s prints one",
 				pl.files[i].Name, shellQuote(pl.in.Album.Path(pl.in.Album.Files[i]))))
 		}
 	}

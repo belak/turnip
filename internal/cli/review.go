@@ -28,8 +28,11 @@ type reviewLoop struct {
 	plan func() (screen *review.Album, changes bool)
 	// view, when set, replaces plan with another screen, such as mirror's
 	// over the library.
-	view      func() (s screen, changes bool)
-	proposed  func() []byte
+	view     func() (s screen, changes bool)
+	proposed func() []byte
+	// current, when set and not nil, is the text a save must differ from
+	// to plan again, in place of proposed: proposed may add to it.
+	current   func() []byte
 	replan    func(ctx context.Context, text []byte) error
 	choose    func(ctx context.Context) error
 	canChoose func() bool
@@ -212,6 +215,12 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 		_ = f.Close()
 	}
 	orig := l.proposed()
+	base := orig
+	if l.current != nil {
+		if c := l.current(); c != nil {
+			base = c
+		}
+	}
 	text := orig
 	for {
 		out, err := a.runEditor(ctx, l.editFile, text)
@@ -223,9 +232,11 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 			return false, ctx.Err()
 		}
 		out = intent.StripErrors(out)
-		// Saved as it was opened: nothing to plan, even when the text
-		// still has the errors it was reopened with.
-		if bytes.Equal(out, intent.StripErrors(orig)) || bytes.Equal(out, intent.StripErrors(text)) {
+		// Saved as the file already was, or as it was reopened with
+		// errors: nothing to plan. Saved as first opened, with tables
+		// proposed added, plans again to keep them.
+		reopened := !bytes.Equal(text, orig)
+		if bytes.Equal(out, intent.StripErrors(base)) || (reopened && bytes.Equal(out, intent.StripErrors(text))) {
 			return false, nil
 		}
 		err = l.replan(ctx, out)

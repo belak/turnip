@@ -120,3 +120,24 @@ func indexOf(t *testing.T, in *intent.Intent, key string) int {
 	t.Fatalf("no entry %q", key)
 	return -1
 }
+
+// TestAppend adds tables to a file's end, where Parse reads them as any
+// other, and leaves the text alone without any.
+func TestAppend(t *testing.T) {
+	text := []byte("mb_release = \"\"\n\n[album]\nalbum = \"Into the AM\"")
+	assert.Equal(t, text, intent.Append(text, meta.TagFields(), nil))
+
+	got := intent.Append(text, meta.TagFields(), []intent.Table{
+		{Key: idA, Comment: "1. Intro", Set: meta.Layer{"title": {"Intro"}, "number": {"1"}}},
+		{Key: idB, Comment: "Song", Set: meta.Layer{"title": {"Song"}}},
+	})
+	assert.Equal(t, "mb_release = \"\"\n\n[album]\nalbum = \"Into the AM\"\n"+
+		"\n# files with no table; delete any you don't want\n"+
+		"[track.\""+idA+"\"]   # 1. Intro\ntitle  = \"Intro\"\nnumber = 1\n"+
+		"\n[track.\""+idB+"\"]   # Song\ntitle = \"Song\"\n", string(got))
+
+	files := []intent.File{{Name: "01 Intro.flac", AudioID: idA}, {Name: "Song.flac", AudioID: idB}}
+	in, err := intent.Parse(got, files, meta.TagFields())
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(in.Entries))
+}

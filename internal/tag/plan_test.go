@@ -213,7 +213,12 @@ func TestScreens(t *testing.T) {
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent, "turnip.toml is left alone")
 		assert.False(t, p.Changes(), "the new file keeps its tags")
-		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac: keeps its own tags; turnip inspect '/music/Miles Davis/Kind of Blue/Daybreak.flac' prints a table to add`)
+		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac: keeps its own tags; e adds a table for it, or turnip inspect '/music/Miles Davis/Kind of Blue/Daybreak.flac' prints one`)
+		// The editor offers the new file a table at the end, with only the
+		// values [album] does not give.
+		assert.Equal(t, string(first.Intent), string(p.Current))
+		assert.Equal(t, string(first.Intent)+"\n# files with no table; delete any you don't want\n"+
+			`[track."`+two.Files[1].AudioID+`"]   # Daybreak`+"\n"+`title = "Daybreak"`+"\n", string(p.Proposed))
 	})
 	t.Run("a local value clears a tag", func(t *testing.T) {
 		a := album(testkit.File("a.flac", "TITLE", "A", "ALBUM", "X", "ALBUMARTIST", "Y", "GENRE", "Pop"))

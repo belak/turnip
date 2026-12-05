@@ -123,6 +123,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			return &screen, true
 		},
 		proposed:  func() []byte { return fp.tp.plan.Proposed },
+		current:   func() []byte { return fp.tp.plan.Current },
 		replan:    fp.replan,
 		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },
 		canChoose: tp.canChoose,

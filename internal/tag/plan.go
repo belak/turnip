@@ -370,11 +370,38 @@ func (pl *planner) finish() {
 	default:
 		p.Proposed = pl.in.Cur.Text
 	}
+	if !pl.creating() {
+		p.Current = pl.in.Cur.Text
+		p.Proposed = intent.Append(p.Proposed, pl.in.Fields, pl.untabled())
+	}
 	p.Created = p.Intent != nil && pl.in.Disk == nil
 	if pl.in.Cur != nil {
 		p.Gain, p.Art = pl.in.Cur.Gain, pl.in.Cur.Art
 	}
 	pl.screen()
+}
+
+// untabled are the tables Proposed offers the files turnip.toml has no
+// values for, in track order: each file's own values, less what [album]
+// gives. Files that share audio, which share a table, and files whose
+// table is there but empty are left out.
+func (pl *planner) untabled() []intent.Table {
+	count := map[string]int{}
+	for _, f := range pl.files {
+		count[f.AudioID]++
+	}
+	labels := intent.Labels(pl.files, pl.p.Effective)
+	var out []intent.Table
+	for _, i := range meta.Order(pl.p.Effective, pl.in.Album.Names()) {
+		if !pl.seeded[i] || count[pl.files[i].AudioID] > 1 {
+			continue
+		}
+		if _, ok := pl.in.Cur.Entry(i); ok {
+			continue
+		}
+		out = append(out, intent.Table{Key: pl.files[i].AudioID, Comment: labels[i], Set: pl.track[i]})
+	}
+	return out
 }
 
 // localValues are a new local album's values for turnip.toml: each file's

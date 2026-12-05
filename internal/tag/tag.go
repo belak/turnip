@@ -140,10 +140,15 @@ type Plan struct {
 	Intent  []byte
 	Created bool
 	// Proposed is the turnip.toml the editor opens and tag --write-toml
-	// writes: the file on disk or saved, else the one turnip would
-	// create, written or not.
+	// writes: the file on disk or saved, with a table added at its end
+	// for each file that has none, else the one turnip would create,
+	// written or not.
 	Proposed []byte
-	Edits    []retag.Edit
+	// Current is the file on disk or saved, without those tables: a save
+	// from the editor that leaves it as it is changes nothing. Nil when
+	// turnip would create the file.
+	Current []byte
+	Edits   []retag.Edit
 	// Effective holds each file's effective fields, aligned with the
 	// album's files, derived fields included.
 	Effective []meta.Values

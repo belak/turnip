@@ -182,7 +182,9 @@ duration_tolerance = "10s"
 
 A local album (`mb_release = ""`, from `tag --local`) has no release, and
 its `turnip.toml` holds every value. A file added later keeps its own
-tags until it has a table; `turnip inspect FILE` prints one to paste in.
+tags until it has a table. On the change screen, `e` opens `turnip.toml`
+with a table added at the end for each such file, which saving keeps;
+`turnip inspect FILE` prints one to paste in by hand.
 `gain = "track"` and `art = "track"` switch those tools from album to
 per-track mode.
 

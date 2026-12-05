@@ -203,6 +203,31 @@ func RenderTable(fields []string, t Table) []byte {
 	return []byte(b.String())
 }
 
+// appendHeader introduces the tables Append adds.
+const appendHeader = "# files with no table; delete any you don't want\n"
+
+// Append returns text with tables added at its end, under a comment:
+// the editor's offer of a table for each file that has none. It leaves
+// text alone when there are no tables.
+func Append(text []byte, fields []string, tables []Table) []byte {
+	if len(tables) == 0 {
+		return text
+	}
+	var b strings.Builder
+	b.Write(text)
+	if len(text) > 0 && !strings.HasSuffix(string(text), "\n") {
+		b.WriteString("\n")
+	}
+	b.WriteString("\n" + appendHeader)
+	for i, t := range tables {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.Write(RenderTable(fields, t))
+	}
+	return []byte(b.String())
+}
+
 // heading is a [track] table's heading, with the file name after it.
 func heading(key, comment string) string {
 	h := "[track." + quote(key) + "]"

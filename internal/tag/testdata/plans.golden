@@ -175,7 +175,7 @@ TRACKS
   Into the AM.flac
 
 NO TABLE
-  Daybreak.flac: keeps its own tags; turnip inspect '/music/Miles Davis/Kind of Blue/Daybreak.flac' prints a table to add
+  Daybreak.flac: keeps its own tags; e adds a table for it, or turnip inspect '/music/Miles Davis/Kind of Blue/Daybreak.flac' prints one
 
 2 tracks
 
