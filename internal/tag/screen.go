@@ -126,8 +126,8 @@ func (pl *planner) screen() {
 	var untabled []string
 	for i, seeded := range pl.seeded {
 		if seeded {
-			untabled = append(untabled, fmt.Sprintf("%s: keeps its own tags (add [track.%q] to change them)",
-				pl.files[i].Name, pl.files[i].AudioID))
+			untabled = append(untabled, fmt.Sprintf("%s: keeps its own tags; turnip inspect %s prints a table to add",
+				pl.files[i].Name, shellQuote(pl.in.Album.Path(pl.in.Album.Files[i]))))
 		}
 	}
 	if len(untabled) > 0 {
@@ -261,4 +261,17 @@ func tagRank(tag string) int {
 		}
 	}
 	return len(meta.Fields())
+}
+
+// shellQuote quotes a path to paste into sh or fish: bare when it is
+// plain, else in single quotes.
+func shellQuote(s string) string {
+	safe := func(r rune) bool {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-+,:@%", r)
+	}
+	plain := s != "" && !strings.ContainsFunc(s, func(r rune) bool { return !safe(r) })
+	if plain {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

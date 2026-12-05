@@ -213,7 +213,7 @@ func TestScreens(t *testing.T) {
 		record(t.Name(), p)
 		assert.Zero(t, p.Intent, "turnip.toml is left alone")
 		assert.False(t, p.Changes(), "the new file keeps its tags")
-		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac: keeps its own tags (add [track."`)
+		assert.Contains(t, p.Screen.Sections[0].Lines[0], `Daybreak.flac: keeps its own tags; turnip inspect '/music/Miles Davis/Kind of Blue/Daybreak.flac' prints a table to add`)
 	})
 	t.Run("a local value clears a tag", func(t *testing.T) {
 		a := album(testkit.File("a.flac", "TITLE", "A", "ALBUM", "X", "ALBUMARTIST", "Y", "GENRE", "Pop"))
