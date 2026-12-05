@@ -23,10 +23,10 @@ DROPPED
   also removed: COMMENT
 
 STEPS
-  measure  replaygain for 5 tracks (album)
-  write    5 files: tags, replaygain
-  move     album to Miles Davis/Kind of Blue (1997)/
-           with: rip.log
+  measure   replaygain for 5 tracks (album)
+  write     5 files: tags, replaygain
+  move      album to Miles Davis/Kind of Blue (1997)/
+            with: rip.log
 
 5 tracks, album moved, 4 renamed, 5 values changed, 1 value dropped, 1 tag removed
 == show all
@@ -52,10 +52,10 @@ TRACKS
     TITLE: Flamenco Sketches’ -> Flamenco Sketches' (’ U+2019 becomes ' U+0027)
 
 STEPS
-  measure  replaygain for 5 tracks (album)
-  write    5 files: tags, replaygain
-  move     album to Miles Davis/Kind of Blue (1997)/
-           with: rip.log
+  measure   replaygain for 5 tracks (album)
+  write     5 files: tags, replaygain
+  move      album to Miles Davis/Kind of Blue (1997)/
+            with: rip.log
 
 5 tracks, album moved, 4 renamed, 5 values changed, 1 value dropped, 1 tag removed
 == errors, warnings, and sections

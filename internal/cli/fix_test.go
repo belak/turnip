@@ -31,13 +31,13 @@ func TestFix(t *testing.T) {
 		"also removed: COMMENT",
 		"ART\n  source: the Cover Art Archive, 1200x1200 JPEG\n  target: cover.jpg\n  embedded: 1024x1024 JPEG, in 2 files\n",
 		"STEPS\n" +
-			"  measure  replaygain for 2 tracks (album)\n" +
-			"  write    cover.jpg\n" +
-			"  write    2 files: tags, ids, cover, replaygain\n" +
-			"  encode   2 files with flac -8\n" +
+			"  measure   replaygain for 2 tracks (album)\n" +
+			"  write     cover.jpg\n" +
+			"  write     2 files: tags, ids, cover, replaygain\n" +
+			"  compress  2 files with flac -8\n" +
 			"           each replaced only if smaller\n" +
-			"  rename   2 files\n" +
-			"  move     album to " + target + "/\n" +
+			"  rename    2 files\n" +
+			"  move      album to " + target + "/\n" +
 			"           with: rip.log\n",
 	} {
 		assert.Contains(t, squash(out), squash(want))
@@ -46,7 +46,7 @@ func TestFix(t *testing.T) {
 	code, out, stderr = e.answer(t, "a\n", "fix", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	// On a terminal the step updates in place, then ends as an ok line.
-	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  fix      1/1  "+dir)
+	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  fix       1/1  "+dir)
 	assert.Contains(t, squash(stderr), "[ OK ] fix 1 album\n")
 	assert.Contains(t, out, e.root+": 1 album fixed")
 	f, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))
@@ -86,7 +86,7 @@ func TestFixLibrary(t *testing.T) {
 	assert.Equal(t, exitFailure, code, stderr)
 	assert.Contains(t, out, "error: Other/Rip: no release in the tags or turnip.toml; run turnip tag DIR to choose one")
 	assert.Contains(t, out, "ALBUMS\n  Artist/Album (2000): 2 renamed, measure replaygain, compress 2 files\n")
-	assert.Contains(t, squash(out), "STEPS\n measure in 2 albums\n write in 2 albums\n encode in 2 albums\n rename in 2 albums\n")
+	assert.Contains(t, squash(out), "STEPS\n measure in 2 albums\n write in 2 albums\n compress in 2 albums\n rename in 2 albums\n")
 	assert.Contains(t, out, "2 albums to change, 0 up to date, 1 skipped")
 	assert.Contains(t, stderr, "1 album not fixed")
 

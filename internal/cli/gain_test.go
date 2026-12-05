@@ -15,7 +15,7 @@ func TestGain(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "gain", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "measure  replaygain for 2 tracks (album)")
+	assert.Contains(t, out, "measure   replaygain for 2 tracks (album)")
 	assert.Equal(t, before, hashTree(t, dir))
 
 	code, out, stderr = e.answer(t, "a\n", "gain", dir)
@@ -49,7 +49,7 @@ func TestGainTrackMode(t *testing.T) {
 	assert.NoError(t, os.RemoveAll(filepath.Join(e.dir, "cache")))
 	code, out, _ = e.cmd(t, "gain", "-n", dir)
 	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "measure  replaygain for 2 tracks (track)")
+	assert.Contains(t, out, "measure   replaygain for 2 tracks (track)")
 	code, _, stderr = e.answer(t, "a\n", "gain", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	code, out, _ = e.cmd(t, "gain", dir)

@@ -251,9 +251,9 @@ func Render(b *strings.Builder, a *Album, o Options) {
 	if len(a.Steps) > 0 {
 		b.WriteString(o.paint(bold, "STEPS") + "\n")
 		for _, st := range a.Steps {
-			fmt.Fprintf(b, "  %-7s  %s\n", st.Phase, st.Action)
+			fmt.Fprintf(b, "  %-8s  %s\n", st.Phase, st.Action)
 			for _, l := range st.Lines {
-				fmt.Fprintf(b, "  %7s  %s\n", "", l)
+				fmt.Fprintf(b, "  %8s  %s\n", "", l)
 			}
 		}
 		b.WriteString("\n")

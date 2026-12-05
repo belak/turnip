@@ -88,7 +88,7 @@ func RenderLibrary(b *strings.Builder, l *Library, o Options) {
 	if len(l.Steps) > 0 && !one {
 		b.WriteString(o.paint(bold, "STEPS") + "\n")
 		for _, st := range l.Steps {
-			fmt.Fprintf(b, "  %-7s  %s\n", st.Phase, st.Action)
+			fmt.Fprintf(b, "  %-8s  %s\n", st.Phase, st.Action)
 		}
 		b.WriteString("\n")
 	}

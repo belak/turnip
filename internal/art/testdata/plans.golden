@@ -13,7 +13,7 @@ ART
   embedded: 1024x1024 JPEG, in 2 files
 
 STEPS
-  write    2 files: cover
+  write     2 files: cover
 
 2 tracks, 2 values changed
 
@@ -33,8 +33,8 @@ ART
   embedded: 1024x1024 JPEG, in 2 files
 
 STEPS
-  write    cover.png
-  write    2 files: cover
+  write     cover.png
+  write     2 files: cover
 
 2 tracks, 1 value changed
 
@@ -51,8 +51,8 @@ ART
   embedded: 1024x1024 JPEG, in 1 file
 
 STEPS
-  write    cover.jpg (removing cover.png)
-  write    1 file: cover
+  write     cover.jpg (removing cover.png)
+  write     1 file: cover
 
 1 track, 1 value changed
 
@@ -71,7 +71,7 @@ ART
   embedded: normalized, in 2 files
 
 STEPS
-  write    2 files: cover
+  write     2 files: cover
 
 3 tracks, 2 values changed
 

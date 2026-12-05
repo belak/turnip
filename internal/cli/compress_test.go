@@ -24,7 +24,7 @@ func TestCompress(t *testing.T) {
 
 	code, out, stderr := e.cmd(t, "compress", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "encode   2 files with flac -8")
+	assert.Contains(t, out, "compress  2 files with flac -8")
 
 	code, _, stderr = e.cmd(t, "compress", dir)
 	assert.Equal(t, exitFailure, code)

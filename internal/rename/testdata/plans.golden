@@ -7,8 +7,8 @@ TRACKS
   02. Freddie Freeloader.flac (unchanged)
 
 STEPS
-  rename   1 file
-  move     album to /music/Miles Davis/Kind of Blue (1959)/
+  rename    1 file
+  move      album to /music/Miles Davis/Kind of Blue (1959)/
 
 2 tracks, album moved, 1 renamed
 
@@ -21,8 +21,8 @@ TRACKS
   01. So What.flac -> 02. All Blues.flac
 
 STEPS
-  rename   2 files
-           through a temporary name: 01. So What.flac
+  rename    2 files
+            through a temporary name: 01. So What.flac
 
 2 tracks, 2 renamed
 

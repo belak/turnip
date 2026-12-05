@@ -34,8 +34,8 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "warning: skipped by import.*_sidecars: list.m3u\n")
 	assert.Contains(t, out, "ALBUM (every track)\n  ALBUM: = Album\n", "import lists the tags that stay")
-	assert.Contains(t, out, "STEPS\n  copy     2 tracks from the rip\n  copy     rip.log\n")
-	assert.Contains(t, out, "  move     album to "+target+"/\n")
+	assert.Contains(t, out, "STEPS\n  copy      2 tracks from the rip\n  copy      rip.log\n")
+	assert.Contains(t, out, "  move      album to "+target+"/\n")
 	assert.Equal(t, []string{marker.Library}, dirNames(t, e.root), "-n writes nothing under the root")
 
 	// -v logs every file on lines of their own, with no live line.
@@ -252,14 +252,14 @@ func TestImportCompress(t *testing.T) {
 	src := e.rip(t, "a", 2)
 	code, out, stderr := e.cmd(t, "import", "-n", "--local", src)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, out, "  encode   2 files with flac -8\n")
+	assert.Contains(t, out, "  compress  2 files with flac -8\n")
 	code, out, stderr = e.cmd(t, "import", "-n", "--local", "--no-compress", src)
 	assert.Equal(t, exitPending, code, stderr)
-	assert.NotContains(t, out, "encode")
+	assert.NotContains(t, out, "compress  ")
 
 	code, _, stderr = e.answer(t, "a\n", "import", "--local", src)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, squash(stderr), "[ OK ] encode 2 files with flac -8")
+	assert.Contains(t, squash(stderr), "[ OK ] compress 2 files with flac -8")
 	code, out, _ = e.cmd(t, "compress", filepath.Join(e.root, "Artist", "Album (2000)"))
 	assert.Equal(t, exitOK, code)
 	assert.Contains(t, out, "up to date", "the copy was compressed")

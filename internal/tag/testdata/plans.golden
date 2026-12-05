@@ -22,7 +22,7 @@ DROPPED
   also removed: COMMENT
 
 STEPS
-  write    3 files: tags, ids
+  write     3 files: tags, ids
 
 3 tracks, 5 values changed, 1 value dropped, 1 tag removed
 
@@ -48,8 +48,8 @@ DROPPED
   also removed: COMMENT
 
 STEPS
-  write    turnip.toml (new)
-  write    3 files: tags, ids
+  write     turnip.toml (new)
+  write     3 files: tags, ids
 
 3 tracks, 5 values changed, 1 tag removed
 --- turnip.toml
@@ -79,7 +79,7 @@ TRACKS
     COMPOSER: + Bill Evans (override)
 
 STEPS
-  write    1 file: tags
+  write     1 file: tags
 
 3 tracks, 1 value changed
 
@@ -111,7 +111,7 @@ TRACKS
   03 blue.flac (unchanged)
 
 STEPS
-  write    1 file: tags
+  write     1 file: tags
 
 3 tracks, 1 value changed
 
@@ -128,7 +128,7 @@ TRACKS
   03 blue.flac (unchanged)
 
 STEPS
-  write    1 file: tags
+  write     1 file: tags
 
 3 tracks, 1 value changed
 
@@ -152,8 +152,8 @@ TRACKS
     COMPOSER: + Bill Evans (override)
 
 STEPS
-  write    turnip.toml (as edited)
-  write    3 files: tags, ids
+  write     turnip.toml (as edited)
+  write     3 files: tags, ids
 
 3 tracks, 4 values changed
 --- turnip.toml
@@ -192,7 +192,7 @@ DROPPED
     (nothing replaces it; keep with e or --keep)
 
 STEPS
-  write    1 file: tags
+  write     1 file: tags
 
 1 track, 1 value dropped
 
@@ -232,7 +232,7 @@ DROPPED
   also removed: COMMENT
 
 STEPS
-  write    4 files: tags, ids
+  write     4 files: tags, ids
 
 4 tracks, 13 values changed, 3 values dropped, 1 tag removed
 
@@ -260,7 +260,7 @@ DROPPED
   also removed: COMMENT
 
 STEPS
-  write    3 files: tags, ids
+  write     3 files: tags, ids
 
 3 tracks, 5 values changed, 1 value dropped, 1 tag removed
 
@@ -273,8 +273,8 @@ TRACKS
   01 adventure.flac
 
 STEPS
-  write    turnip.toml (new)
-  write    1 file: tags, ids
+  write     turnip.toml (new)
+  write     1 file: tags, ids
 
 1 track
 --- turnip.toml
@@ -313,7 +313,7 @@ TRACKS
     TITLE: Song 2 -> Track 2
 
 STEPS
-  write    3 files: tags, ids
+  write     3 files: tags, ids
 
 3 tracks, 8 values changed
 

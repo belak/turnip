@@ -12,9 +12,9 @@ ALBUMS
   Gone/Album/ (no album in the library): remove 3
 
 STEPS
-  remove   3 files
-  write    1 file
-  encode   6 files
+  remove    3 files
+  write     1 file
+  encode    6 files
 
 3 albums to change, 1832 up to date, 1 skipped
 
@@ -34,7 +34,7 @@ TRACKS
     TITLE: So what -> So What
 
 STEPS
-  write    1 file
+  write     1 file
 
 1 track, 1 value changed
 
@@ -45,9 +45,9 @@ TRACKS
 0 tracks, album moved
 
 STEPS
-  remove   3 files
-  write    1 file
-  encode   6 files
+  remove    3 files
+  write     1 file
+  encode    6 files
 
 3 albums to change, 1832 up to date, 1 skipped
 

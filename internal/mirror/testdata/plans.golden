@@ -13,7 +13,7 @@ ENCODE
   02. Freddie Freeloader.mp3 (new)
 
 STEPS
-  encode   2 files
+  encode    2 files
 
 2 tracks
 
@@ -29,7 +29,7 @@ TRACKS
     TITLE: Freddie Freeloader -> Freddie the Freeloader
 
 STEPS
-  write    1 file
+  write     1 file
 
 2 tracks, 1 value changed
 
@@ -44,7 +44,7 @@ TRACKS
   02. Freddie Freeloader.mp3 (unchanged)
 
 STEPS
-  move     1 file
+  move      1 file
 
 2 tracks, 1 renamed
 
@@ -65,8 +65,8 @@ REMOVE
   01. So What.mp3
 
 STEPS
-  remove   1 file
-  encode   1 file
+  remove    1 file
+  encode    1 file
 
 2 tracks
 
@@ -85,7 +85,7 @@ ENCODE
   02. Freddie Freeloader.mp3 (settings lame --noreplaygain -V 0 -> lame --noreplaygain -V 2)
 
 STEPS
-  encode   2 files
+  encode    2 files
 
 2 tracks
 
@@ -106,7 +106,7 @@ REMOVE
   00. Gone.mp3
 
 STEPS
-  remove   1 file
+  remove    1 file
 
 2 tracks
 
@@ -155,7 +155,7 @@ ART
   removed from 1 file
 
 STEPS
-  write    2 files
+  write     2 files
 
 2 tracks
 
@@ -174,8 +174,8 @@ ART
   removed from 2 files
 
 STEPS
-  write    2 files
-  cover    cover.jpg
+  write     2 files
+  cover     cover.jpg
 
 2 tracks
 
@@ -191,8 +191,8 @@ TRACKS
     ALBUM: Kind of Blue -> Kind of Blue (Legacy)
 
 STEPS
-  move     2 files
-  write    1 file
+  move      2 files
+  write     1 file
 
 2 tracks, 2 renamed, 1 value changed
 
@@ -209,8 +209,8 @@ REMOVE
   cover.jpg
 
 STEPS
-  remove   3 files
-  cleanup  Miles Davis/Kind of Blue/
+  remove    3 files
+  cleanup   Miles Davis/Kind of Blue/
 
 0 tracks
 

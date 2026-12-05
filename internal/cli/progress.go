@@ -87,8 +87,8 @@ func (p *progress) status() string {
 	return fmt.Sprintf("%d/%d  %s", p.n, p.items, p.item)
 }
 
-// phaseWidth fits the longest phases, "measure" and "cleanup".
-const phaseWidth = 7
+// phaseWidth fits the longest phase, "compress".
+const phaseWidth = 8
 
 // line lays out a step in three columns, two spaces apart: its status in
 // brackets (word, centered in six columns, painted color), its phase in

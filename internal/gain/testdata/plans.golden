@@ -7,7 +7,7 @@ TRACKS
   02.flac
 
 STEPS
-  measure  replaygain for 2 tracks (album)
+  measure   replaygain for 2 tracks (album)
 
 2 tracks
 
@@ -28,7 +28,7 @@ TRACKS
     REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
 STEPS
-  write    2 files: replaygain
+  write     2 files: replaygain
 
 2 tracks, 6 values changed
 
@@ -47,7 +47,7 @@ TRACKS
     REPLAYGAIN_TRACK_GAIN: -1.00 dB -> -5.04 dB
 
 STEPS
-  write    2 files: replaygain
+  write     2 files: replaygain
 
 2 tracks, 4 values changed
 

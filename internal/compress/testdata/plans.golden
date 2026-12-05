@@ -12,8 +12,8 @@ COMPRESS
   02.flac (not checked with flac -8)
 
 STEPS
-  encode   2 files with flac -8
-           each replaced only if smaller
+  compress  2 files with flac -8
+            each replaced only if smaller
 
 2 tracks
 
@@ -30,8 +30,8 @@ COMPRESS
   02.flac (audio changed since it was checked)
 
 STEPS
-  encode   1 file with flac -8
-           each replaced only if smaller
+  compress  1 file with flac -8
+            each replaced only if smaller
 
 2 tracks
 

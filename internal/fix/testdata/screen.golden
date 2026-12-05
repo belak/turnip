@@ -24,13 +24,13 @@ ART
   embedded: already in every file
 
 STEPS
-  measure  replaygain for 2 tracks (album)
-  write    cover.jpg
-  write    2 files: tags, ids, replaygain
-  encode   2 files with flac -8
-           each replaced only if smaller
-  rename   2 files
-  move     album to /tmp/music/Miles Davis/Kind of Blue (1959)/
-           prune: /tmp/music/incoming/ (if empty)
+  measure   replaygain for 2 tracks (album)
+  write     cover.jpg
+  write     2 files: tags, ids, replaygain
+  compress  2 files with flac -8
+            each replaced only if smaller
+  rename    2 files
+  move      album to /tmp/music/Miles Davis/Kind of Blue (1959)/
+            prune: /tmp/music/incoming/ (if empty)
 
 2 tracks, album moved, 2 renamed, 6 values changed, 1 tag removed

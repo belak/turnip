@@ -167,7 +167,7 @@ func (p *Plan) Steps() []review.Step {
 		return nil
 	}
 	return []review.Step{{
-		Phase:  "encode",
+		Phase:  "compress",
 		Action: retag.Files(len(p.Jobs)) + " with " + Settings(p.Args),
 		Lines:  []string{"each replaced only if smaller"},
 	}}

@@ -320,7 +320,7 @@ func fixSummary(p *fix.Plan) string {
 }
 
 // fixPhases are fix's step phases in the order it takes them.
-var fixPhases = []string{"measure", "write", "encode", "rename", "move"}
+var fixPhases = []string{"measure", "write", "compress", "rename", "move"}
 
 // fixSteps totals the albums' steps by phase, counting albums.
 func fixSteps(albums []review.LibraryAlbum) []review.Step {

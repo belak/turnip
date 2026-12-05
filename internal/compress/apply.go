@@ -54,7 +54,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (Result, error) {
 		jobs = runtime.NumCPU()
 	}
 	if e.Progress != nil {
-		e.Progress.Step("encode", retag.Files(len(p.Jobs))+" with "+Settings(p.Args), len(p.Jobs))
+		e.Progress.Step("compress", retag.Files(len(p.Jobs))+" with "+Settings(p.Args), len(p.Jobs))
 	}
 
 	type result struct {
