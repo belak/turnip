@@ -518,6 +518,10 @@ func colorWords(s string, ws []word, marks []rune, o Options) string {
 	return b.String()
 }
 
+// Summary is the screen's last line: the tracks, the moves, the changed
+// values (an album-wide one once), and the tags that go.
+func Summary(a *Album) string { return summary(a, everyTrack(a)) }
+
 // summary counts what the screen shows: the tracks, the moves, the
 // changed values (an album-wide one once), and the tags that go.
 func summary(a *Album, every []Change) string {

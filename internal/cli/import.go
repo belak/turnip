@@ -179,7 +179,7 @@ func (a *app) alreadyImported(ctx context.Context, s *session, target string, o 
 	fmt.Fprintf(a.stdout, "%s: already imported to %s/; finishing there\n", s.album.Dir, target)
 	fo := o.fixOpts
 	fo.keep = ""
-	if err := a.fix(ctx, target, fo); err != nil {
+	if err := a.fixAlbum(ctx, target, fo); err != nil {
 		return err
 	}
 	if o.dryRun || !o.move {

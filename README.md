@@ -38,9 +38,9 @@ care about:
   something else, the fix goes in `turnip.toml` beside the album. It is
   keyed by each track's audio, so it survives renames and retags, and
   deleting a line follows MusicBrainz again.
-- **One binary and a shell.** Turnip is a single Go binary that works on
-  one album; many albums is a shell loop. The exception is `mirror`, which
-  keeps an MP3 copy of the whole library for a player.
+- **One binary.** Turnip is a single Go binary. Its tools work on one
+  album; `fix` brings the whole library up to date with them, and `mirror`
+  keeps an MP3 copy of it for a player.
 
 What it does not do: formats other than FLAC in the library, metadata
 sources other than MusicBrainz, queries, playlists, or plugins. If you need
@@ -62,12 +62,10 @@ root = "~/music"
 turnip init                                    # mark ~/music as the library, once
 turnip import ~/rips/kind-of-blue              # pick the release, review, copy in
 turnip import --release ID --move ~/rips/x     # skip the prompt, remove the rip after
-turnip fix ~/music/Artist/Album                # bring an album up to date
+turnip fix                                     # bring every album up to date
+turnip fix ~/music/Artist                      # just the albums under a folder
 turnip tag --init ~/music/Artist/Album         # start a turnip.toml to override fields
 turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
-
-# Adopt a library already under the root.
-for d in ~/music/*/*/; do turnip fix "$d"; done
 
 turnip mirror --init                           # mark a new mirror's root, once
 turnip mirror                                  # sync the MP3 copy for a player
@@ -78,10 +76,12 @@ a `.turnip-mirror` in the mirror's. Commands that use a root refuse one
 without its marker: an unmounted share leaves an empty directory, which
 would otherwise look like a new library or mirror.
 
-Every command but `mirror` takes one album directory, or any file in one.
-On a terminal it shows the change screen and waits: `a` applies, `e` edits the
-proposed `turnip.toml` and plans again, `r` picks another release, `v`
-shows every tag, and `q` quits with nothing written. `-n` shows the
+The tools (`tag`, `art`, `gain`, `compress`, `rename`) take one album
+directory, or any file in one; `fix` and `mirror` work on the whole
+library. On a terminal each shows the change screen and waits: `a`
+applies, `e` edits the proposed `turnip.toml` and plans again, `r` picks
+another release, `v` shows every tag (or, for `fix` and `mirror`, every
+album's screen), and `q` quits with nothing written. `-n` shows the
 screen and stops, exiting 3 if there are changes. Without a terminal, a
 command with changes exits 1 rather than apply them. `turnip COMMAND
 --help` has the details.
@@ -98,9 +98,14 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   Its change screen also lists the album-wide tags that stay as they are,
   and each track's title and, when it differs from the album artist, its
   artist, so nothing looks missing when nothing changes.
-- `fix DIR` runs `tag`, `art`, `gain`, `compress`, and `rename`
-  together, with one change screen and one write per file before
-  compressing. `--no-compress` leaves compression out.
+- `fix [PATH...]` brings every album under the root, or under the paths,
+  up to date: `tag`, `art`, `gain`, `compress`, and `rename` together,
+  with one write per file before compressing. Albums are tagged against
+  the release their `turnip.toml` or tags name; one with none is left out
+  for `tag` to choose one. One screen lists every album with changes, and
+  `-y` applies without asking. An album unchanged since fix last left it
+  is not read again (`--full` reads it). An album outside the root is
+  moved into it. `--no-compress` leaves compression out.
 - `tag DIR` makes the tags match the release, plus any overrides in
   `turnip.toml`. The release is `--release`, else the one `turnip.toml` or
   the tags name, else a MusicBrainz search. Tags outside `tags.fields`
@@ -120,8 +125,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   `helpers.flac_args` (`-8` by default), keeping each copy only if its
   audio is smaller and its audio, tags, and pictures are the same. The
   size each file settles on is cached by its audio, so a file is only
-  encoded again when its audio changes. `-y` applies without asking, for
-  a loop over the library.
+  encoded again when its audio changes.
 - `mirror` keeps a mirror in sync: an MP3 (lame `-V 0` by default) for
   each FLAC in the library, at the same path under the mirror's root, with
   the same tags and ReplayGain, and the cover embedded or as `cover.jpg`.

@@ -54,24 +54,30 @@ func (s albumScreen) render(b *strings.Builder, o review.Options) { review.Rende
 func (s albumScreen) problems() ([]string, []string)              { return s.Errors, s.Warnings }
 func (s albumScreen) place() string                               { return s.From }
 
-type libraryScreen struct{ *review.Library }
-
-func (s libraryScreen) render(b *strings.Builder, o review.Options) {
-	review.RenderLibrary(b, s.Library, o)
+// libraryScreen is the screen over many albums. at names what is up to
+// date, and left says what an album with errors is ("not synced").
+type libraryScreen struct {
+	lib      *review.Library
+	at, left string
 }
 
-// problems has no errors: an album's leave it out of the sync, and are
-// warnings when nothing else is to be done.
+func (s libraryScreen) render(b *strings.Builder, o review.Options) {
+	review.RenderLibrary(b, s.lib, o)
+}
+
+// problems has no errors: an album's leave it out, and are warnings when
+// nothing else is to be done.
 func (s libraryScreen) problems() ([]string, []string) {
-	warnings := slices.Clone(s.Warnings)
-	for _, a := range s.Albums {
+	warnings := slices.Clone(s.lib.Warnings)
+	for _, a := range s.lib.Albums {
 		for _, e := range a.Errors {
-			warnings = append(warnings, a.Name+": "+e+"; not synced")
+			warnings = append(warnings, a.Name+": "+e+"; "+s.left)
 		}
 	}
 	return nil, warnings
 }
-func (s libraryScreen) place() string { return s.To }
+
+func (s libraryScreen) place() string { return s.at }
 
 func (l *reviewLoop) screen() (screen, bool) {
 	if l.view != nil {

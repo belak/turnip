@@ -32,7 +32,7 @@ func (a *app) compressCommand(parent *ff.FlagSet) *ff.Command {
 			"was compressed, so the size each file settles on is cached by its\n" +
 			"audio: a file is encoded again only when its audio, or its audio's\n" +
 			"size, changes. A retag never costs an encode. -y applies without\n" +
-			"asking, for a loop over the library.",
+			"asking; fix compresses the whole library.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

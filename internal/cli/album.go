@@ -45,12 +45,10 @@ func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &session{cfg: cfg, flac: flac.Helper{Path: cfg.Helpers.FLAC}, mb: a.musicBrainz(cfg)}
-	if s.cache, err = cache.Default(); err != nil {
-		return nil, failureErr(err)
+	s, err := a.newSession(cfg)
+	if err != nil {
+		return nil, err
 	}
-	s.releases = cache.Releases{Cache: s.cache, Source: s.mb}
-
 	dir, err := inspect.Dir(arg)
 	if err != nil {
 		return nil, usageErr(err)
@@ -58,6 +56,18 @@ func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
 	if err := s.read(ctx, dir); err != nil {
 		return nil, err
 	}
+	return s, nil
+}
+
+// newSession is a session with no album read yet, for commands over many
+// albums to copy for each.
+func (a *app) newSession(cfg *config.Config) (*session, error) {
+	s := &session{cfg: cfg, flac: flac.Helper{Path: cfg.Helpers.FLAC}, mb: a.musicBrainz(cfg)}
+	var err error
+	if s.cache, err = cache.Default(); err != nil {
+		return nil, failureErr(err)
+	}
+	s.releases = cache.Releases{Cache: s.cache, Source: s.mb}
 	return s, nil
 }
 

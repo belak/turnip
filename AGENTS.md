@@ -19,9 +19,11 @@ Turnip is not in use yet, so config, file formats, and commands change
 without migrations. Do not edit anything under `~/Code/ai-research` or
 `~/.dotfiles`.
 
-There is no database, lock, or registry: every command works on one album
-directory, except `mirror`, which syncs an MP3 copy of the whole library
-and keeps what it needs to know in the MP3s' own tags.
+There is no database, lock, or registry. The stage commands work on one
+album directory; `fix` runs the stages over every album under the root
+(or the paths given), and `mirror` syncs an MP3 copy of the whole
+library, keeping what it needs to know in the MP3s' own tags. Both skip
+albums unchanged since they last left them (`internal/snapshot`).
 
 Architecture: stages are pure functions of values
 (`inspect.Album`, `intent.Intent`, `mb.Release`, `config.Config`) that
@@ -38,7 +40,9 @@ planning again changes nothing.
 
 - `cmd/turnip` - entrypoint
 - `internal/cli` - ff/v4 commands, prompts, the review loop, the progress
-  display (`retag.Progress`), exit codes;
+  display (`retag.Progress`), exit codes; library-wide fix in
+  `fixlib.go` (plan every album, one screen, plan each again and apply
+  it if its screen is the one approved);
   end-to-end tests, including SIGKILL crash tests that re-run the test
   binary as turnip, and as `$EDITOR` (`TestMain` in `helpers_test.go`)
 - `internal/tag` - the tag stage: target choice, file-to-track mapping,

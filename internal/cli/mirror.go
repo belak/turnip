@@ -130,7 +130,7 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 	}
 
 	return a.runReview(ctx, &reviewLoop{
-		view:    func() (screen, bool) { return libraryScreen{&sync.Screen}, sync.Changes() },
+		view:    func() (screen, bool) { return libraryScreen{&sync.Screen, s.Root, "not synced"}, sync.Changes() },
 		yes:     o.yes,
 		yesFlag: true,
 		apply: func(ctx context.Context) error {

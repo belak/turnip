@@ -31,7 +31,7 @@ func TestMirror(t *testing.T) {
 	e, mp3 := mirrorEnv(t)
 	code, out, stderr := e.cmd(t, "mirror", "-n")
 	assert.Equal(t, exitPending, code, stderr)
-	assert.Contains(t, squash(out), "Artist/Album: encode 2")
+	assert.Contains(t, out, "ENCODE\n  01 song1.mp3 (new)\n", "the one album shows its own screen")
 	assert.Contains(t, squash(out), "encode 2 files")
 	assert.Contains(t, out, "1 album to change, 0 up to date")
 

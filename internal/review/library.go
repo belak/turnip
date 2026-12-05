@@ -5,13 +5,13 @@ import (
 	"strings"
 )
 
-// Library is the screen over many albums that mirror shows for a sync: a
-// line for each album with work, the albums' problems, the steps, and how
-// many albums are up to date. With Options.All, each album's own screen
+// Library is the screen over many albums that mirror and fix show: a line
+// for each album with work, the albums' problems, the steps, and how many
+// albums are up to date. With Options.All, each album's own screen
 // replaces its line.
 type Library struct {
-	// Header names what is synced, From the library root, and To where it
-	// goes.
+	// Header names the command, From the library root, and To where it
+	// goes, From when it stays.
 	Header   string
 	From, To string
 	Lines    []string
@@ -24,7 +24,8 @@ type Library struct {
 	UpToDate int
 }
 
-// LibraryAlbum is one album's line.
+// LibraryAlbum is one album's line, or its screen when it is the only
+// album to change.
 type LibraryAlbum struct {
 	Name string
 	// Summary counts its work: "encode 12, move 1".
@@ -39,7 +40,11 @@ func RenderLibrary(b *strings.Builder, l *Library, o Options) {
 	if l.Header != "" {
 		b.WriteString(l.Header + "\n")
 	}
-	fmt.Fprintf(b, "%s/ -> %s/\n", l.From, l.To)
+	if l.From == l.To {
+		fmt.Fprintf(b, "%s/\n", l.From)
+	} else {
+		fmt.Fprintf(b, "%s/ -> %s/\n", l.From, l.To)
+	}
 	for _, line := range l.Lines {
 		b.WriteString(line + "\n")
 	}
@@ -61,7 +66,9 @@ func RenderLibrary(b *strings.Builder, l *Library, o Options) {
 		b.WriteString("\n")
 	}
 
-	if o.All {
+	// One album to change shows its own screen, as many do with All.
+	one := len(l.Albums)-skipped == 1
+	if o.All || one {
 		for _, a := range l.Albums {
 			if a.Screen != nil && len(a.Errors) == 0 {
 				Render(b, a.Screen, o)
@@ -78,7 +85,7 @@ func RenderLibrary(b *strings.Builder, l *Library, o Options) {
 		b.WriteString("\n")
 	}
 
-	if len(l.Steps) > 0 {
+	if len(l.Steps) > 0 && !one {
 		b.WriteString(o.paint(bold, "STEPS") + "\n")
 		for _, st := range l.Steps {
 			fmt.Fprintf(b, "  %-7s  %s\n", st.Phase, st.Action)

@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -44,15 +45,10 @@ func TestFix(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "fix", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	// On a terminal each step updates in place, then ends as a ok line.
-	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  write    1/2  01 song1.flac")
-	for _, step := range []string{"[ OK ] measure replaygain for 2 tracks", "[ OK ] write cover.jpg", "[ OK ] write 2 files",
-		"[ OK ] encode 2 files with flac -8", "[ OK ] rename 2 files", "[ OK ] move album"} {
-		assert.Contains(t, squash(stderr), step+"\n")
-	}
-	assert.Contains(t, out, ": 2 files written")
-	assert.NotContains(t, out, "turnip.toml")
-	assert.Contains(t, out, "moved to "+target+"/")
+	// On a terminal the step updates in place, then ends as an ok line.
+	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  fix      1/1  "+dir)
+	assert.Contains(t, squash(stderr), "[ OK ] fix 1 album\n")
+	assert.Contains(t, out, e.root+": 1 album fixed")
 	f, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"Blue in Green"}, f.Tags["TITLE"])
@@ -73,18 +69,62 @@ func TestFix(t *testing.T) {
 	}
 }
 
-func TestFixEditGainMode(t *testing.T) {
+// TestFixLibrary fixes every album under the root by default, lists one
+// without a release, and skips the albums nothing touched since. The two
+// albums hold the same audio, so the second has less to do once the first
+// is measured and compressed.
+func TestFixLibrary(t *testing.T) {
+	e := newEnv(t)
+	for _, album := range []string{"Album (2000)", "Second (2000)"} {
+		dir := filepath.Join(e.root, "Artist", album)
+		writeAlbum(t, dir, 2, "ALBUM", strings.TrimSuffix(album, " (2000)"))
+		assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"), 0o644))
+	}
+	writeAlbum(t, filepath.Join(e.root, "Other", "Rip"), 1, "ALBUMARTIST", "Other", "ALBUM", "Rip")
+
+	code, out, stderr := e.cmd(t, "fix", "-n")
+	assert.Equal(t, exitFailure, code, stderr)
+	assert.Contains(t, out, "error: Other/Rip: no release in the tags or turnip.toml; run turnip tag DIR to choose one")
+	assert.Contains(t, out, "ALBUMS\n  Artist/Album (2000): 2 renamed, measure replaygain, compress 2 files\n")
+	assert.Contains(t, squash(out), "STEPS\n measure in 2 albums\n write in 2 albums\n encode in 2 albums\n rename in 2 albums\n")
+	assert.Contains(t, out, "2 albums to change, 0 up to date, 1 skipped")
+	assert.Contains(t, stderr, "1 album not fixed")
+
+	code, out, stderr = e.cmd(t, "fix", "-y", filepath.Join(e.root, "Artist"))
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, e.root+": 2 albums fixed")
+	_, err := os.Stat(filepath.Join(e.root, "Artist", "Second (2000)", "01. Song 1.flac"))
+	assert.NoError(t, err)
+
+	code, out, _ = e.cmd(t, "fix", "-n", filepath.Join(e.root, "Artist"))
+	assert.Equal(t, exitOK, code, out)
+	assert.Equal(t, filepath.Join(e.root, "Artist")+": up to date\n", out)
+	assert.NoError(t, os.RemoveAll(filepath.Join(e.dir, "cache", "turnip", "compress")))
+	code, out, _ = e.cmd(t, "fix", "-n", filepath.Join(e.root, "Artist"))
+	assert.Equal(t, exitOK, code, out)
+	assert.Contains(t, out, "up to date", "unchanged since the last fix: not read")
+	code, _, _ = e.cmd(t, "fix", "-n", "--full", filepath.Join(e.root, "Artist"))
+	assert.Equal(t, exitPending, code, "read again, it is to be compressed")
+
+	empty := filepath.Join(e.dir, "empty")
+	assert.NoError(t, os.Mkdir(empty, 0o755))
+	code, _, stderr = e.cmd(t, "fix", empty)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, empty+": no albums")
+}
+
+// TestFixGainMode follows turnip.toml's gain mode.
+func TestFixGainMode(t *testing.T) {
 	e := newEnv(t)
 	dir := e.rip(t, "a", 2)
-	editor(t, replace(`mb_release = ""`, "mb_release = \"\"\ngain = \"track\""))
-	code, out, stderr := e.answer(t, "e\na\n", "fix", "--local", dir)
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\ngain = \"track\"\n"), 0o644))
+	code, out, stderr := e.cmd(t, "fix", "-y", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "measure  replaygain for 2 tracks (track)")
+	assert.Contains(t, out, "1 album fixed")
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
 	got := readTags(t, filepath.Join(target, "01. Song 1.flac"))
 	assert.NotZero(t, got["REPLAYGAIN_TRACK_GAIN"])
 	assert.Zero(t, got["REPLAYGAIN_ALBUM_GAIN"])
-	assert.Contains(t, readFile(t, filepath.Join(target, "turnip.toml")), `gain = "track"`)
 }
 
 // TestFixCrash kills fix after the files are written but before the
@@ -92,13 +132,14 @@ func TestFixEditGainMode(t *testing.T) {
 func TestFixCrash(t *testing.T) {
 	e := newEnv(t)
 	dir := e.rip(t, "a", 2)
-	e.crashAt(t, crash.ContentRenamed, "a\n", "fix", "--local", dir)
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"), 0o644))
+	e.crashAt(t, crash.ContentRenamed, "a\n", "fix", dir)
 	code, _, stderr := e.cmd(t, "fix", "-n", dir)
 	assert.Equal(t, exitPending, code, stderr)
-	code, out, stderr := e.answer(t, "a\n", "fix", dir)
+	code, out, stderr := e.cmd(t, "fix", "-y", dir)
 	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "1 album fixed")
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
-	assert.Contains(t, out, "moved to "+target)
 	code, out, _ = e.cmd(t, "fix", target)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, target+": up to date\n", out)
