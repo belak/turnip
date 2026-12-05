@@ -1,12 +1,15 @@
-// Package doctor checks Turnip's environment: the helpers it runs. Every
-// check is read-only.
+// Package doctor checks Turnip's environment: the helpers it runs and the
+// marked roots. Every check is read-only.
 package doctor
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/belak/turnip/internal/helper"
+	"github.com/belak/turnip/internal/marker"
 )
 
 // Status is a check outcome.
@@ -51,6 +54,27 @@ func Helper(ctx context.Context, name, bin string) Check {
 		c.Detail = err.Error()
 	default:
 		c.Detail = fmt.Sprintf("%s %s", version, path)
+	}
+	return c
+}
+
+// Root checks that a root holds its marker file with the content want.
+// fix is the command that writes it. A missing root is only Info when
+// missing is: a player that is not plugged in.
+func Root(kind, root, file, want, fix string, missing Status) Check {
+	c := Check{Kind: kind, Name: root}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		c.Status, c.Detail = missing, "not a directory; not mounted?"
+		return c
+	}
+	err := marker.Check(root, file, want)
+	switch {
+	case errors.Is(err, marker.ErrMissing):
+		c.Status, c.Detail = Fail, "no "+file+"; "+fix+" marks it"
+	case err != nil:
+		c.Status, c.Detail = Fail, err.Error()
+	default:
+		c.Detail = "marked"
 	}
 	return c
 }

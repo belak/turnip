@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"text/tabwriter"
 
 	"github.com/peterbourgon/ff/v4"
 
 	"github.com/belak/turnip/internal/doctor"
+	"github.com/belak/turnip/internal/marker"
 )
 
 func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
@@ -17,8 +20,10 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 		Name:      "doctor",
 		Usage:     "turnip doctor",
 		ShortHelp: "check the config and the helpers turnip runs",
-		LongHelp: "Checks that the config loads, and that flac, rsgain, and lame\n" +
-			"(as [helpers] names them) run, and reports their versions.",
+		LongHelp: "Checks that the config loads, that flac, rsgain, and lame (as\n" +
+			"[helpers] names them) run, and reports their versions. Then checks\n" +
+			"that the library root and each mirror's root hold their markers; a\n" +
+			"mirror root that is not mounted is only noted.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {
@@ -39,6 +44,12 @@ func (a *app) doctor(ctx context.Context) error {
 		doctor.Helper(ctx, "flac", cfg.Helpers.FLAC),
 		doctor.Helper(ctx, "rsgain", cfg.Helpers.RSGain),
 		doctor.Helper(ctx, "lame", cfg.Helpers.LAME),
+	}
+	if cfg.Paths.Root != "" {
+		checks = append(checks, doctor.Root("library", cfg.Paths.Root, marker.Library, marker.LibraryContent, "turnip init", doctor.Fail))
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.Mirrors)) {
+		checks = append(checks, doctor.Root("mirror "+name, cfg.Mirrors[name].Root, marker.Mirror, name, "turnip mirror --init --mirror "+name, doctor.Info))
 	}
 	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	failed := 0

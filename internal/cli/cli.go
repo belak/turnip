@@ -162,6 +162,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		ShortHelp: "tag, name, and tidy FLAC albums one directory at a time",
 		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
+			a.initCommand(rootFlags),
 			a.tagCommand(rootFlags),
 			a.renameCommand(rootFlags),
 			a.gainCommand(rootFlags),

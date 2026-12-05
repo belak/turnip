@@ -49,7 +49,18 @@ func TestRenameRoot(t *testing.T) {
 
 	other := filepath.Join(e.dir, "other")
 	assert.NoError(t, os.Mkdir(other, 0o755))
-	code, out, _ := e.cmd(t, "rename", "-n", "--root", other, dir)
+	code, _, stderr = e.cmd(t, "rename", "-n", "--root", other, dir)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, "no .turnip-library in "+other+"; is it mounted? (turnip init marks a new library)")
+
+	code, out, stderr := e.cmd(t, "init", "--root", other)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, other+": marked as the library\n", out)
+	code, out, _ = e.cmd(t, "init", "--root", other)
+	assert.Equal(t, exitOK, code)
+	assert.Equal(t, other+": already marked as the library\n", out)
+
+	code, out, _ = e.cmd(t, "rename", "-n", "--root", other, dir)
 	assert.Equal(t, exitPending, code)
 	assert.Contains(t, out, filepath.Join(other, "Artist", "Album (2000)"))
 

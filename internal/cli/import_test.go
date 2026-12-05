@@ -11,6 +11,7 @@ import (
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
+	"github.com/belak/turnip/internal/marker"
 	"github.com/belak/turnip/internal/testkit"
 )
 
@@ -35,9 +36,7 @@ func TestImport(t *testing.T) {
 	assert.Contains(t, out, "ALBUM (every track)\n  ALBUM: = Album\n", "import lists the tags that stay")
 	assert.Contains(t, out, "STEPS\n  copy     2 tracks from the rip\n  copy     rip.log\n")
 	assert.Contains(t, out, "  move     album to "+target+"/\n")
-	entries, err := os.ReadDir(e.root)
-	assert.NoError(t, err)
-	assert.Equal(t, 0, len(entries), "-n writes nothing under the root")
+	assert.Equal(t, []string{marker.Library}, dirNames(t, e.root), "-n writes nothing under the root")
 
 	// -v logs every file on lines of their own, with no live line.
 	code, out, stderr = e.answer(t, "a\n", "-v", "import", src)
@@ -52,7 +51,7 @@ func TestImport(t *testing.T) {
 	assert.Equal(t, before, hashTree(t, src), "the source is never modified")
 	assert.Equal(t, []string{"So What"}, readTags(t, filepath.Join(target, "01. So What.flac"))["TITLE"])
 	assert.Equal(t, "log", readFile(t, filepath.Join(target, "rip.log")))
-	_, err = os.Stat(filepath.Join(target, "list.m3u"))
+	_, err := os.Stat(filepath.Join(target, "list.m3u"))
 	assert.True(t, os.IsNotExist(err), "the sidecar filter drops playlists")
 	_, err = os.Stat(filepath.Join(e.root, ".turnip-staging"))
 	assert.True(t, os.IsNotExist(err), "staging is gone")
@@ -244,7 +243,5 @@ func TestImportRipChanged(t *testing.T) {
 	assert.Contains(t, stderr, src+" changed since it was reviewed; nothing was applied")
 	_, err := os.Stat(target)
 	assert.True(t, os.IsNotExist(err))
-	entries, err := os.ReadDir(e.root)
-	assert.NoError(t, err)
-	assert.Equal(t, 0, len(entries), "the staged copy is removed")
+	assert.Equal(t, []string{marker.Library}, dirNames(t, e.root), "the staged copy is removed")
 }

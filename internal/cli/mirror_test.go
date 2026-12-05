@@ -10,6 +10,7 @@ import (
 
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
+	"github.com/belak/turnip/internal/marker"
 )
 
 // mirrorEnv is an env with an album in the library and a mirror root.
@@ -20,6 +21,9 @@ func mirrorEnv(t *testing.T) (*env, string) {
 	mp3 := filepath.Join(e.dir, "player")
 	assert.NoError(t, os.MkdirAll(mp3, 0o755))
 	e.writeConfig(t, "[mirrors.default]\nroot = \""+mp3+"\"\n")
+	code, out, stderr := e.cmd(t, "mirror", "--init")
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, mp3+": marked as mirror default\n", out)
 	return e, mp3
 }
 
@@ -62,12 +66,40 @@ func TestMirrorUsage(t *testing.T) {
 	assert.Equal(t, exitUsage, code)
 	assert.Contains(t, stderr, `no mirror "car"; the config has default`)
 
-	assert.NoError(t, os.Remove(mp3))
+	assert.NoError(t, os.RemoveAll(mp3))
 	code, _, stderr = e.cmd(t, "mirror", "-n")
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, "is not a directory; is it mounted?")
 	_, err := os.Stat(mp3)
 	assert.True(t, os.IsNotExist(err), "an unmounted player's root is not created")
+}
+
+// TestMirrorMarker refuses a root without its marker, as an unmounted
+// share leaves it, or with another mirror's.
+func TestMirrorMarker(t *testing.T) {
+	e, mp3 := mirrorEnv(t)
+	code, out, _ := e.cmd(t, "mirror", "--init")
+	assert.Equal(t, exitOK, code)
+	assert.Equal(t, mp3+": already marked as mirror default\n", out)
+
+	assert.NoError(t, os.Remove(filepath.Join(mp3, marker.Mirror)))
+	code, _, stderr := e.cmd(t, "mirror", "-n")
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, "mirror default: no .turnip-mirror in "+mp3+"; is it mounted? (turnip mirror --init marks a new mirror)")
+
+	e.writeConfig(t, "[mirrors.default]\nroot = \""+mp3+"\"\n[mirrors.car]\nroot = \""+mp3+"\"\n")
+	code, _, _ = e.cmd(t, "mirror", "--init", "--mirror", "car")
+	assert.Equal(t, exitOK, code)
+	code, _, stderr = e.cmd(t, "mirror", "-n")
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, `is marked "car", not "default"`)
+	code, _, stderr = e.cmd(t, "mirror", "--init")
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, `is marked "car", not "default"`)
+
+	code, _, stderr = e.cmd(t, "mirror", "--init", "-y")
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "--init only marks")
 }
 
 // TestMirrorCrash kills a sync after its first file is in place; the next
@@ -110,7 +142,7 @@ func TestMirrorInterrupted(t *testing.T) {
 		return err
 	})
 	assert.NoError(t, err)
-	assert.Equal(t, []string{"Artist", "Artist/Album", "Artist/Album/01 song1.mp3", "Artist/Other"}, names, "no staging left")
+	assert.Equal(t, []string{marker.Mirror, "Artist", "Artist/Album", "Artist/Album/01 song1.mp3", "Artist/Other"}, names, "no staging left")
 
 	code, out, stderr := e.cmd(t, "mirror", "-y")
 	assert.Equal(t, exitOK, code, stderr)

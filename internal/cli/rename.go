@@ -10,6 +10,7 @@ import (
 
 	"github.com/peterbourgon/ff/v4"
 
+	"github.com/belak/turnip/internal/marker"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/review"
@@ -46,9 +47,25 @@ func (a *app) renameCommand(parent *ff.FlagSet) *ff.Command {
 // root resolves --root, else paths.root.
 func (s *session) root(flag string) (string, error) { return libraryRoot(flag, s.cfg.Paths.Root) }
 
-// libraryRoot resolves --root, else paths.root: an existing directory,
-// absolute and free of symlinks.
+// libraryRoot resolves --root, else paths.root, and checks that it is
+// marked as the library.
 func libraryRoot(flag, configured string) (string, error) {
+	root, err := rootDir(flag, configured)
+	if err != nil {
+		return "", err
+	}
+	if err := marker.Check(root, marker.Library, marker.LibraryContent); err != nil {
+		if errors.Is(err, marker.ErrMissing) {
+			return "", failureErr(fmt.Errorf("no %s in %s; is it mounted? (turnip init marks a new library)", marker.Library, root))
+		}
+		return "", failureErr(err)
+	}
+	return root, nil
+}
+
+// rootDir resolves --root, else paths.root: an existing directory,
+// absolute and free of symlinks.
+func rootDir(flag, configured string) (string, error) {
 	path := flag
 	if path == "" {
 		path = configured

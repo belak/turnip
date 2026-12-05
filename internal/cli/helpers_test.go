@@ -20,6 +20,7 @@ import (
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/fsafe"
+	"github.com/belak/turnip/internal/marker"
 	"github.com/belak/turnip/internal/tags"
 )
 
@@ -83,6 +84,8 @@ func newEnv(t *testing.T) *env {
 	assert.NoError(t, err)
 	e := &env{dir: dir, config: filepath.Join(dir, "config.toml"), root: filepath.Join(dir, "music")}
 	assert.NoError(t, os.MkdirAll(e.root, 0o755))
+	_, err = marker.Write(e.root, marker.Library, marker.LibraryContent)
+	assert.NoError(t, err)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg-config"))
@@ -203,6 +206,18 @@ func hashTree(t *testing.T, dir string) map[string]string {
 		return err
 	})
 	assert.NoError(t, err)
+	return out
+}
+
+// dirNames lists a directory's entries by name.
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	assert.NoError(t, err)
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
 	return out
 }
 

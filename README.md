@@ -59,6 +59,7 @@ root = "~/music"
 ```
 
 ```sh
+turnip init                                    # mark ~/music as the library, once
 turnip import ~/rips/kind-of-blue              # pick the release, review, copy in
 turnip import --release ID --move ~/rips/x     # skip the prompt, remove the rip after
 turnip fix ~/music/Artist/Album                # bring an album up to date
@@ -68,11 +69,17 @@ turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds i
 # Adopt a library already under the root.
 for d in ~/music/*/*/; do turnip fix "$d"; done
 
+turnip mirror --init                           # mark a new mirror's root, once
 turnip mirror                                  # sync the MP3 copy for a player
 ```
 
-Every command but `mirror` takes one album directory, or any file in one. On a
-terminal it shows the change screen and waits: `a` applies, `e` edits the
+`init` writes a hidden `.turnip-library` in the root, and `mirror --init`
+a `.turnip-mirror` in the mirror's. Commands that use a root refuse one
+without its marker: an unmounted share leaves an empty directory, which
+would otherwise look like a new library or mirror.
+
+Every command but `mirror` takes one album directory, or any file in one.
+On a terminal it shows the change screen and waits: `a` applies, `e` edits the
 proposed `turnip.toml` and plans again, `r` picks another release, `v`
 shows every tag, and `q` quits with nothing written. `-n` shows the
 screen and stops, exiting 3 if there are changes. Without a terminal, a
@@ -81,6 +88,8 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
 
 ## Commands
 
+- `init` marks the library root, which `import`, `rename`, `fix`, and
+  `mirror` need.
 - `import SRC` plans `fix` on a rip outside the library, copies it into
   the library with verified copies, checks the copy still matches what
   you approved, then fixes it and moves it into place. `--move` removes
@@ -113,8 +122,9 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   removed, and files the mirror did not write are left alone. An album
   whose files are as they were at the last sync is not read again
   (`--full` reads it). `-y` applies without asking, for cron; `--mirror
-  NAME` syncs another mirror.
-- `doctor` checks the config and that `flac`, `rsgain`, and `lame` run.
+  NAME` syncs another mirror; `--init` marks a new mirror's root.
+- `doctor` checks the config, that `flac`, `rsgain`, and `lame` run, and
+  that the roots hold their markers.
 
 ## turnip.toml
 
@@ -175,7 +185,7 @@ exclude_sidecars = ["*.m3u", "*.m3u8", "*.cue"]  # non-audio files import leaves
 duration_tolerance = "10s"  # flag tracks this far off the release; default "3s"
 
 [mirrors.default]         # what `turnip mirror` syncs
-root = "/mnt/player/Music"  # must exist: an unmounted player is an error
+root = "/mnt/player/Music"  # must exist and be marked, with mirror --init
 lame = ["-V", "0"]        # lame's arguments
 art = "embed"             # "file" for cover.jpg, "both", or "none"
 art_max = 500             # the cover's longest side

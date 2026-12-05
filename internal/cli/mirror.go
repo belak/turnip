@@ -14,13 +14,14 @@ import (
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/lame"
+	"github.com/belak/turnip/internal/marker"
 	"github.com/belak/turnip/internal/mirror"
 )
 
 type mirrorOpts struct {
-	root, name                  string
-	jobs                        int
-	dryRun, yes, reencode, full bool
+	root, name                        string
+	jobs                              int
+	dryRun, yes, reencode, full, init bool
 }
 
 func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
@@ -33,9 +34,10 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 	flags.BoolVar(&o.reencode, 0, "reencode", "encode every file again, whatever settings it was encoded with")
 	flags.IntVar(&o.jobs, 0, "jobs", 0, "encode `N` files at once (default one per CPU)")
 	flags.BoolVar(&o.full, 0, "full", "read every album, even those unchanged since the last sync")
+	flags.BoolVar(&o.init, 0, "init", "only mark the mirror's root as this mirror's, for its first sync")
 	return &ff.Command{
 		Name:      "mirror",
-		Usage:     "turnip mirror [--mirror NAME] [-n] [-y] [--full] [--reencode] [--jobs N]",
+		Usage:     "turnip mirror [--mirror NAME] [--init | -n | -y] [--full] [--reencode] [--jobs N]",
 		ShortHelp: "keep an MP3 copy of the library in sync",
 		LongHelp: "Syncs a mirror ([mirrors.NAME] in the config, mirrors.default unless\n" +
 			"--mirror names another): an MP3 for each FLAC in the library, at the\n" +
@@ -45,8 +47,11 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 			"new audio or new settings: a tag change is a retag, a rename or a\n" +
 			"moved album a move. Mirror directories whose album is gone are\n" +
 			"removed. Files the mirror did not write are left alone, and so are\n" +
-			"hidden directories. The root must exist, so an unmounted player is\n" +
-			"an error, not a new directory.\n\n" +
+			"hidden directories.\n\n" +
+			"The root must exist and hold a .turnip-mirror naming the mirror, so\n" +
+			"an unmounted share, which leaves an empty directory, is an error\n" +
+			"rather than a new mirror. --init writes it, once, before the first\n" +
+			"sync.\n\n" +
 			"An album whose files and mirror directory have the same size, mtime,\n" +
 			"ctime, and inode as when they were last in sync is not read again;\n" +
 			"--full reads every album. That record is a cache, under\n" +
@@ -62,11 +67,10 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 }
 
 func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
-	cfg, _, err := a.loadConfig()
-	if err != nil {
-		return err
+	if o.init && (o.dryRun || o.yes || o.reencode || o.full) {
+		return usageErr(errors.New("--init only marks the mirror's root; sync with another run"))
 	}
-	library, err := libraryRoot(o.root, cfg.Paths.Root)
+	cfg, _, err := a.loadConfig()
 	if err != nil {
 		return err
 	}
@@ -77,9 +81,22 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 	if info, err := os.Stat(m.Root); err != nil || !info.IsDir() {
 		return failureErr(fmt.Errorf("mirror %s: %s is not a directory; is it mounted?", o.name, m.Root))
 	}
-	root, err := libraryRoot(m.Root, "")
+	root, err := rootDir(m.Root, "")
 	if err != nil {
 		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
+	}
+	if o.init {
+		return a.initMirror(o, root, cfg.Paths.Root)
+	}
+	if err := marker.Check(root, marker.Mirror, o.name); err != nil {
+		if errors.Is(err, marker.ErrMissing) {
+			return failureErr(fmt.Errorf("mirror %s: no %s in %s; is it mounted? (turnip mirror --init marks a new mirror)", o.name, marker.Mirror, root))
+		}
+		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
+	}
+	library, err := libraryRoot(o.root, cfg.Paths.Root)
+	if err != nil {
+		return err
 	}
 	if overlaps(root, library) {
 		return usageErr(fmt.Errorf("mirror %s: %s overlaps the library at %s", o.name, root, library))
@@ -143,6 +160,24 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 			return nil
 		},
 	}, o.dryRun)
+}
+
+// initMirror marks a mirror's root, refusing one that overlaps the
+// library.
+func (a *app) initMirror(o mirrorOpts, root, configured string) error {
+	if library, err := rootDir(o.root, configured); err == nil && overlaps(root, library) {
+		return usageErr(fmt.Errorf("mirror %s: %s overlaps the library at %s", o.name, root, library))
+	}
+	wrote, err := marker.Write(root, marker.Mirror, o.name)
+	if err != nil {
+		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
+	}
+	if !wrote {
+		fmt.Fprintf(a.stdout, "%s: already marked as mirror %s\n", root, o.name)
+		return nil
+	}
+	fmt.Fprintf(a.stdout, "%s: marked as mirror %s\n", root, o.name)
+	return nil
 }
 
 // overlaps reports whether either path is the other or inside it.

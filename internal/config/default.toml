@@ -14,7 +14,8 @@ featured_artists = "artist"
 #
 # year and track are zero-padded like beets' PaddedInt fields. has_number
 # tells a track with no number from track 0, a pregap. root is
-# where rename, fix, and import put albums; ~ expands. It has no default.
+# where rename, fix, and import put albums; ~ expands. It has no default,
+# and `turnip init` marks it as the library.
 [paths]
 root = ""
 album = [
@@ -141,7 +142,8 @@ exclude_sidecars = ["*.m3u", "*.m3u8"]
 
 # Mirrors are converted copies of the library, by name, with its layout:
 # `turnip mirror` keeps mirrors.default in sync, and --mirror NAME another.
-# A mirror needs a root; the keys it leaves out are as shown.
+# A mirror needs a root, marked with `turnip mirror --init`; the keys it
+# leaves out are as shown.
 #
 # [mirrors.default]
 # root = "/mnt/player/Music"

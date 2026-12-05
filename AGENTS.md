@@ -103,7 +103,9 @@ planning again changes nothing.
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/inspect` - reads an album directory into an `Album`: audio
   files with tags, audio identity, durations, and pictures
-- `internal/doctor` - helper checks
+- `internal/doctor` - helper and root-marker checks
+- `internal/marker` - `.turnip-library` and `.turnip-mirror`, which mark
+  the roots so an unmounted share is refused rather than written into
 - `internal/fixture` - test FLAC, MP3, and image generation
 - `internal/testkit` - helpers shared by tests: `Golden` (`-update`), the
   MusicBrainz `Release` builder, `File`/`Album`/`ApplyEdits`
