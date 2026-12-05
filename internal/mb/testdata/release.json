@@ -63,6 +63,19 @@
                   ]
                 }
               },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "direction": "forward",
+                "attributes": ["medley"],
+                "work": {
+                  "id": "work-2",
+                  "title": "First Reprise",
+                  "relations": [
+                    {"type": "composer", "target-type": "artist", "direction": "backward", "artist": {"id": "dddddddd-0000-0000-0000-000000000001", "name": "Comp One", "sort-name": "One, Comp"}}
+                  ]
+                }
+              },
               {"type": "producer", "target-type": "artist", "direction": "backward", "artist": {"id": "eeeeeeee-0000-0000-0000-000000000001", "name": "Prod", "sort-name": "Prod"}}
             ]
           }

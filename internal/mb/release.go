@@ -273,9 +273,11 @@ func IsVariousArtists(credits []Credit) bool {
 }
 
 // Composers returns the composers of a recording's works, joined with
-// ", " as beets did, and their sort names.
+// ", " as beets did, and their sort names. A composer of several works,
+// as in a medley, is listed once.
 func (rec *Recording) Composers() (names, sorts string) {
 	var ns, ss []string
+	seen := map[string]bool{}
 	for _, rel := range rec.Relations {
 		if rel.Type != "performance" || rel.Work == nil {
 			continue
@@ -284,6 +286,14 @@ func (rec *Recording) Composers() (names, sorts string) {
 			if wr.Type != "composer" || wr.Artist == nil {
 				continue
 			}
+			key := wr.Artist.ID
+			if key == "" {
+				key = wr.Artist.Name
+			}
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
 			ns = append(ns, wr.Artist.Name)
 			sort := wr.Artist.SortName
 			if sort == "" {
