@@ -1,4 +1,4 @@
-package recompress_test
+package compress_test
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 	"github.com/alecthomas/assert/v2"
 
 	"github.com/belak/turnip/internal/cache"
+	"github.com/belak/turnip/internal/compress"
 	"github.com/belak/turnip/internal/fixture"
 	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/inspect"
-	"github.com/belak/turnip/internal/recompress"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tags"
 	"github.com/belak/turnip/internal/testkit"
@@ -35,7 +35,7 @@ func album() *inspect.Album {
 
 func TestMake(t *testing.T) {
 	var golden strings.Builder
-	record := func(name string, p *recompress.Plan) {
+	record := func(name string, p *compress.Plan) {
 		var b strings.Builder
 		review.Render(&b, &p.Screen, review.Options{})
 		golden.WriteString("=== " + name + "\n" + b.String() + "\n")
@@ -43,7 +43,7 @@ func TestMake(t *testing.T) {
 	sizes := map[string]int64{"01.flac": 20_000_000, "02.flac": 30_000_000}
 
 	t.Run("unchecked files are encoded", func(t *testing.T) {
-		p := recompress.Make(recompress.Input{Album: album(), Args: args, AudioSizes: sizes})
+		p := compress.Make(compress.Input{Album: album(), Args: args, AudioSizes: sizes})
 		record(t.Name(), p)
 		assert.Equal(t, 2, len(p.Jobs))
 		assert.Equal(t, "not checked with flac -8", p.Jobs[0].Reason)
@@ -51,11 +51,11 @@ func TestMake(t *testing.T) {
 	})
 
 	t.Run("a file at its settled size is left alone", func(t *testing.T) {
-		checked := map[string]recompress.Entry{
-			recompress.Key(idA, args): {Settings: "flac -8", AudioSize: 20_000_000},
-			recompress.Key(idB, args): {Settings: "flac -8", AudioSize: 29_000_000},
+		checked := map[string]compress.Entry{
+			compress.Key(idA, args): {Settings: "flac -8", AudioSize: 20_000_000},
+			compress.Key(idB, args): {Settings: "flac -8", AudioSize: 29_000_000},
 		}
-		p := recompress.Make(recompress.Input{Album: album(), Args: args, AudioSizes: sizes, Checked: checked})
+		p := compress.Make(compress.Input{Album: album(), Args: args, AudioSizes: sizes, Checked: checked})
 		record(t.Name(), p)
 		assert.Equal(t, 1, len(p.Jobs))
 		assert.Equal(t, "02.flac", p.Jobs[0].Name)
@@ -64,19 +64,19 @@ func TestMake(t *testing.T) {
 	})
 
 	t.Run("the key follows the audio and the settings", func(t *testing.T) {
-		assert.Equal(t, recompress.Key(idA, args), recompress.Key(idA, []string{"-8"}))
-		assert.NotEqual(t, recompress.Key(idA, args), recompress.Key(idB, args))
-		assert.NotEqual(t, recompress.Key(idA, args), recompress.Key(idA, []string{"-8", "-e"}))
+		assert.Equal(t, compress.Key(idA, args), compress.Key(idA, []string{"-8"}))
+		assert.NotEqual(t, compress.Key(idA, args), compress.Key(idB, args))
+		assert.NotEqual(t, compress.Key(idA, args), compress.Key(idA, []string{"-8", "-e"}))
 	})
 
 	testkit.Golden(t, "plans.golden", golden.String())
 }
 
 func TestBytes(t *testing.T) {
-	assert.Equal(t, "999 B", recompress.Bytes(999))
-	assert.Equal(t, "1.0 kB", recompress.Bytes(1000))
-	assert.Equal(t, "34.5 MB", recompress.Bytes(34_500_000))
-	assert.Equal(t, "1.2 TB", recompress.Bytes(1_200_000_000_000))
+	assert.Equal(t, "999 B", compress.Bytes(999))
+	assert.Equal(t, "1.0 kB", compress.Bytes(1000))
+	assert.Equal(t, "34.5 MB", compress.Bytes(34_500_000))
+	assert.Equal(t, "1.2 TB", compress.Bytes(1_200_000_000_000))
 }
 
 // TestApply encodes real files: a -0 file is replaced, a -8 one only
@@ -91,20 +91,20 @@ func TestApply(t *testing.T) {
 	fixture.FLAC{Tags: fixture.Tags("TITLE", "Two"), Tone: 600, Frames: 441000}.Write(t, src+"2")
 	assert.NoError(t, flac.Helper{}.Encode(ctx, src+"2", filepath.Join(dir, "02.flac"), args))
 
-	plan := func() *recompress.Plan {
+	plan := func() *compress.Plan {
 		t.Helper()
 		a, err := inspect.Read(ctx, dir, inspect.Options{})
 		assert.NoError(t, err)
-		in, err := recompress.Load(c, recompress.Input{Album: a, Args: args})
+		in, err := compress.Load(c, compress.Input{Album: a, Args: args})
 		assert.NoError(t, err)
-		return recompress.Make(in)
+		return compress.Make(in)
 	}
 	before, err := tags.Read(filepath.Join(dir, "01.flac"))
 	assert.NoError(t, err)
 
 	p := plan()
 	assert.Equal(t, 2, len(p.Jobs))
-	res, err := (&recompress.Executor{Cache: c}).Apply(ctx, p)
+	res, err := (&compress.Executor{Cache: c}).Apply(ctx, p)
 	assert.NoError(t, err)
 	assert.Equal(t, 2, res.Checked)
 	assert.Equal(t, 1, res.Replaced, "only the -0 file")
@@ -125,9 +125,9 @@ func TestApply(t *testing.T) {
 	c.Dir = t.TempDir()
 	p = plan()
 	assert.Equal(t, 2, len(p.Jobs), "a lost cache checks again")
-	res, err = (&recompress.Executor{Cache: c, Jobs: 1}).Apply(ctx, p)
+	res, err = (&compress.Executor{Cache: c, Jobs: 1}).Apply(ctx, p)
 	assert.NoError(t, err)
-	assert.Equal(t, recompress.Result{Checked: 2}, res)
+	assert.Equal(t, compress.Result{Checked: 2}, res)
 }
 
 func TestApplyRefusesChangedFile(t *testing.T) {
@@ -137,11 +137,11 @@ func TestApplyRefusesChangedFile(t *testing.T) {
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)
 	c := cache.Cache{Dir: t.TempDir()}
-	in, err := recompress.Load(c, recompress.Input{Album: a, Args: args})
+	in, err := compress.Load(c, compress.Input{Album: a, Args: args})
 	assert.NoError(t, err)
-	p := recompress.Make(in)
+	p := compress.Make(in)
 	assert.NoError(t, tags.Update(filepath.Join(dir, "01.flac"), tags.Change{Text: map[string][]string{"TITLE": {"Uno"}}}))
-	_, err = (&recompress.Executor{Cache: c}).Apply(ctx, p)
+	_, err = (&compress.Executor{Cache: c}).Apply(ctx, p)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "changed since it was read")
 }

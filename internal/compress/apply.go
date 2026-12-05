@@ -1,4 +1,4 @@
-package recompress
+package compress
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 	"github.com/belak/turnip/internal/tags"
 )
 
-// Executor applies recompress plans.
+// Executor applies compress plans.
 type Executor struct {
 	FLAC  flac.Helper
 	Cache cache.Cache

@@ -56,7 +56,7 @@ planning again changes nothing.
   applies in order (turnip.toml, ReplayGain measured, cover, one write
   per file, renames); tests for idempotence and that fix's plan equals the
   standalone stages'
-- `internal/recompress` - the recompress stage: encodes FLAC files again
+- `internal/compress` - the compress stage: encodes FLAC files again
   with `helpers.flac_args`, keeping a copy only if its audio is smaller;
   the size each settles on is cached by audio identity and arguments;
   goldens in `testdata/plans.golden`

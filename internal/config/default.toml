@@ -129,7 +129,7 @@ duration_tolerance = "3s"
 flac = "flac"
 rsgain = "rsgain"
 lame = "lame"
-# The arguments recompress encodes FLAC files with.
+# The arguments compress encodes FLAC files with.
 flac_args = ["-8"]
 
 [import]

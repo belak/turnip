@@ -114,7 +114,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   it in every file, removing other pictures. Without one, it picks the
   largest of the album's images, the embedded covers, and the Cover Art
   Archive's.
-- `recompress DIR` encodes the files again with flac and
+- `compress DIR` encodes the files again with flac and
   `helpers.flac_args` (`-8` by default), keeping each copy only if its
   audio is smaller and its audio, tags, and pictures are the same. The
   size each file settles on is cached by its audio, so a file is only

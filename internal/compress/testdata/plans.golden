@@ -7,7 +7,7 @@ TRACKS
   01.flac
   02.flac
 
-RECOMPRESS
+COMPRESS
   01.flac (not checked with flac -8)
   02.flac (not checked with flac -8)
 
@@ -26,7 +26,7 @@ TRACKS
   01.flac
   02.flac
 
-RECOMPRESS
+COMPRESS
   02.flac (audio changed since it was checked)
 
 STEPS

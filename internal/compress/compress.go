@@ -1,4 +1,4 @@
-// Package recompress is the recompress stage: it plans encoding an album's
+// Package compress is the compress stage: it plans encoding an album's
 // FLAC files again with the configured flac arguments, each kept only if
 // it comes out smaller. The audio, tags, and pictures stay as they are.
 //
@@ -7,7 +7,7 @@
 // frames a file settled on. A file whose audio is that size is left alone
 // without encoding it again; losing the cache costs one trial encode per
 // file.
-package recompress
+package compress
 
 import (
 	"crypto/sha256"
@@ -42,9 +42,9 @@ func Key(audioID string, args []string) string {
 }
 
 // Path is the cache entry for a key.
-func Path(key string) string { return filepath.Join("recompress", key+".json") }
+func Path(key string) string { return filepath.Join("compress", key+".json") }
 
-// Input is everything a recompress plan depends on.
+// Input is everything a compress plan depends on.
 type Input struct {
 	Album *inspect.Album
 	Args  []string
@@ -90,7 +90,7 @@ type Job struct {
 	Reason    string
 }
 
-// Plan is the recompress stage's work for one album.
+// Plan is the compress stage's work for one album.
 type Plan struct {
 	Dir  string
 	Args []string
@@ -155,7 +155,7 @@ func screen(in Input, p *Plan) {
 		lines = append(lines, j.Name+" ("+j.Reason+")")
 	}
 	if len(lines) > 0 {
-		s.Sections = append(s.Sections, review.Section{Title: "RECOMPRESS", Lines: lines})
+		s.Sections = append(s.Sections, review.Section{Title: "COMPRESS", Lines: lines})
 		s.Steps = append(s.Steps, review.Step{
 			Phase:  "encode",
 			Action: retag.Files(len(p.Jobs)) + " with " + Settings(in.Args),

@@ -156,7 +156,7 @@ func (d *Duration) UnmarshalText(b []byte) error {
 }
 
 // Helpers names the helper programs: a name looked up on PATH, or a path.
-// FLACArgs are the arguments recompress encodes FLAC files with.
+// FLACArgs are the arguments compress encodes FLAC files with.
 type Helpers struct {
 	FLAC     string   `toml:"flac"`
 	FLACArgs []string `toml:"flac_args"`
