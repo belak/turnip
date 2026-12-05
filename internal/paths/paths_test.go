@@ -186,6 +186,38 @@ func TestBareRenderer(t *testing.T) {
 	}
 }
 
+// TestHelpers renders the fields and functions turnip adds to expr's.
+func TestHelpers(t *testing.T) {
+	two := album("Artist", "Album", "2001-05-01", "1.3 One", "2.10 Two // Guest")
+	two[0].Set("original_date", "1958-01-20")
+	one := album("Artist", "Album", "", "0.0 Loose")
+	tests := []struct {
+		src  string
+		v    meta.Values
+		want string
+	}{
+		{`fallback(genre, albumartist, "x")`, two[0], "Artist"},
+		{`fallback(genre, "x")`, two[0], "x"},
+		{`string(fallback(original_year, year))`, two[0], "1958"},
+		{`string(fallback(original_year, year))`, two[1], "2001"},
+		{`"a" + paren(year) + paren(genre)`, two[0], "a (2001)"},
+		{`"a" + paren(year)`, one[0], "a"},
+		{`wrap("", discnumber, ".") + wrap("", tracknumber, ". ") + title`, two[1], "2.10. Two"},
+		{`wrap("", discnumber, ".") + wrap("", tracknumber, ". ") + title`, one[0], "Loose"},
+		{`title + paren(track_artist)`, two[0], "One"},
+		{`title + paren(track_artist)`, two[1], "Two (Guest)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.src, func(t *testing.T) {
+			r, err := New(config.Paths{Album: []string{tt.src}})
+			assert.NoError(t, err)
+			got, err := r.Track(tt.v, "")
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestASCII(t *testing.T) {
 	cfg := config.Default().Paths
 	cfg.ASCII = true
@@ -212,6 +244,8 @@ func TestCompileErrors(t *testing.T) {
 		{"not a string", "year"},
 		{"syntax", `album +`},
 		{"bad pad", `pad("x", 2)`},
+		{"bad fallback", `fallback(year, "x")`},
+		{"bad wrap", `wrap(1, title, ")")`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -31,13 +32,15 @@ const (
 
 // Env is the typed environment each path component is evaluated in.
 type Env struct {
-	Album            string   `expr:"album"`
-	AlbumArtist      string   `expr:"albumartist"`
-	AlbumArtistSort  string   `expr:"albumartist_sort"`
-	Genre            string   `expr:"genre"`
-	Date             string   `expr:"date"`
-	Year             int      `expr:"year"`
-	OriginalDate     string   `expr:"original_date"`
+	Album           string `expr:"album"`
+	AlbumArtist     string `expr:"albumartist"`
+	AlbumArtistSort string `expr:"albumartist_sort"`
+	Genre           string `expr:"genre"`
+	Date            string `expr:"date"`
+	Year            int    `expr:"year"`
+	OriginalDate    string `expr:"original_date"`
+	// OriginalYear is the year of OriginalDate, 0 when unknown.
+	OriginalYear     int      `expr:"original_year"`
 	Compilation      bool     `expr:"compilation"`
 	Discs            int      `expr:"discs"`
 	MBAlbumID        string   `expr:"mb_albumid"`
@@ -51,7 +54,13 @@ type Env struct {
 	Disc         int    `expr:"disc"`
 	Number       int    `expr:"number"`
 	// HasNumber tells a track with no number from track 0, a pregap.
-	HasNumber        bool     `expr:"has_number"`
+	HasNumber bool `expr:"has_number"`
+	// TrackNumber is the number zero-padded to two digits ("03"), ""
+	// without one; DiscNumber is the disc ("2"), "" on a one-disc album.
+	TrackNumber string `expr:"tracknumber"`
+	DiscNumber  string `expr:"discnumber"`
+	// TrackArtist is the artist when it is not the album artist, else "".
+	TrackArtist      string   `expr:"track_artist"`
 	DiscTracks       int      `expr:"disc_tracks"`
 	Lyrics           string   `expr:"lyrics"`
 	MBTrackID        string   `expr:"mb_trackid"`
@@ -59,12 +68,58 @@ type Env struct {
 	MBArtistID       []string `expr:"mb_artistid"`
 }
 
-var padFunc = expr.Function("pad",
-	func(params ...any) (any, error) {
-		return fmt.Sprintf("%0*d", params[1].(int), params[0].(int)), nil
-	},
-	new(func(int, int) string),
-)
+// The functions path components can call besides expr's own: pad(n,
+// width) zero-pads a number; fallback(a, b, ...) is the first value that
+// is not empty or zero; wrap(before, x, after) is x between before and
+// after, or "" when x is empty or zero; paren(x) is wrap(" (", x, ")").
+var functions = []expr.Option{
+	expr.Function("pad",
+		func(params ...any) (any, error) {
+			return fmt.Sprintf("%0*d", params[1].(int), params[0].(int)), nil
+		},
+		new(func(int, int) string),
+	),
+	expr.Function("fallback",
+		func(params ...any) (any, error) {
+			for _, p := range params {
+				if !zero(p) {
+					return p, nil
+				}
+			}
+			return params[len(params)-1], nil
+		},
+		new(func(string, ...string) string),
+		new(func(int, ...int) int),
+	),
+	expr.Function("wrap",
+		func(params ...any) (any, error) { return wrap(params[0].(string), params[1], params[2].(string)), nil },
+		new(func(string, string, string) string),
+		new(func(string, int, string) string),
+	),
+	expr.Function("paren",
+		func(params ...any) (any, error) { return wrap(" (", params[0], ")"), nil },
+		new(func(string) string),
+		new(func(int) string),
+	),
+}
+
+// zero reports whether a function argument is empty or zero.
+func zero(v any) bool {
+	switch v := v.(type) {
+	case string:
+		return v == ""
+	case int:
+		return v == 0
+	}
+	return v == nil
+}
+
+func wrap(before string, x any, after string) string {
+	if zero(x) {
+		return ""
+	}
+	return before + fmt.Sprint(x) + after
+}
 
 type replacement struct {
 	re   *regexp.Regexp
@@ -83,7 +138,7 @@ func New(cfg config.Paths) (*Renderer, error) {
 	r := Renderer{ascii: cfg.ASCII}
 	var errs []error
 	for i, src := range cfg.Album {
-		prog, err := expr.Compile(src, expr.Env(Env{}), expr.AsKind(reflect.String), padFunc)
+		prog, err := expr.Compile(src, append([]expr.Option{expr.Env(Env{}), expr.AsKind(reflect.String)}, functions...)...)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("paths.album[%d]: %w", i, err))
 			continue
@@ -181,7 +236,21 @@ func (r *Renderer) Sanitize(comp string) string {
 }
 
 func envOf(v meta.Values) Env {
+	var track, disc, trackArtist string
+	if v.Has("number") {
+		track = fmt.Sprintf("%02d", v.Int("number"))
+	}
+	if v.Int("discs") > 1 {
+		disc = strconv.Itoa(v.Int("disc"))
+	}
+	if a := v.Get("artist"); a != v.Get("albumartist") {
+		trackArtist = a
+	}
 	return Env{
+		OriginalYear:     yearOf(v.Get("original_date")),
+		TrackNumber:      track,
+		DiscNumber:       disc,
+		TrackArtist:      trackArtist,
 		Album:            v.Get("album"),
 		AlbumArtist:      v.Get("albumartist"),
 		AlbumArtistSort:  v.Get("albumartist_sort"),
@@ -208,6 +277,18 @@ func envOf(v meta.Values) Env {
 		MBReleaseTrackID: v.Get("mb_releasetrackid"),
 		MBArtistID:       v["mb_artistid"],
 	}
+}
+
+// yearOf is a date's year: its leading four digits, 0 without them.
+func yearOf(date string) int {
+	if len(date) < 4 {
+		return 0
+	}
+	y, err := strconv.Atoi(date[:4])
+	if err != nil {
+		return 0
+	}
+	return y
 }
 
 // AlbumPaths is the rendered layout of one album.

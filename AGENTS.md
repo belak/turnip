@@ -86,7 +86,9 @@ planning again changes nothing.
 - `internal/meta` - field registry and per-track field values: from
   MusicBrainz, from tags, derived, and as file tags; `Detail` marks the
   bookkeeping fields the change screen only counts
-- `internal/paths` - Expr path rendering and post-processing; golden
+- `internal/paths` - Expr path rendering, with turnip's fields
+  (`tracknumber`, `track_artist`, ...) and functions (`fallback`, `wrap`,
+  `paren`, `pad`), and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
   by audio identity, rendering a new file (turnip never rewrites one);

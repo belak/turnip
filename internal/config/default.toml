@@ -12,17 +12,21 @@ featured_artists = "artist"
 
 # <album artist>/<album>[ (<year>)]/[[<disc>.]<track>. ]<title>[ (<track artist>)]
 #
-# year and track are zero-padded like beets' PaddedInt fields. has_number
-# tells a track with no number from track 0, a pregap. root is
-# where rename, fix, and import put albums; ~ expands. It has no default,
-# and `turnip init` marks it as the library.
+# Each component is an expr expression over the fields. Besides the
+# tags' fields: tracknumber is the number zero-padded ("03", "" without
+# one), discnumber the disc ("" on a one-disc album), track_artist the
+# artist when it is not the album artist, and original_year the year of
+# original_date. fallback(a, b, ...) is the first value not empty or zero,
+# wrap(before, x, after) is x between the two or "" when x is empty or
+# zero, paren(x) is wrap(" (", x, ")"), and pad(n, width) zero-pads. root
+# is where rename, fix, and import put albums; ~ expands. It has no
+# default, and `turnip init` marks it as the library.
 [paths]
 root = ""
 album = [
-  'albumartist != "" ? albumartist : "Unknown Artist"',
-  '(album != "" ? album : "Unknown Album") + (year > 0 ? " (" + pad(year, 4) + ")" : "")',
-  '''(has_number ? (discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " : "") + title +
-     (compilation && artist != "" ? " (" + artist + ")" : "")''',
+  'fallback(albumartist, "Unknown Artist")',
+  'fallback(album, "Unknown Album") + paren(year)',
+  'wrap("", discnumber, ".") + wrap("", tracknumber, ". ") + title + (compilation ? paren(artist) : "")',
 ]
 
 # ascii transliterates each path component to ASCII before the replacements
