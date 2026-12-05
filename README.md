@@ -95,7 +95,9 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   the library with verified copies, checks the copy still matches what
   you approved, then fixes it and moves it into place. `--move` removes
   the rip afterwards, and `--no-compress` leaves the copy compressed as
-  the rip was. Running it again finishes an interrupted import.
+  the rip was. Running it again redoes an interrupted import. An album
+  whose audio is already in the library, where its tags or the release
+  put it, is an error and the rip is left alone.
   Its change screen also lists the album-wide tags that stay as they are,
   and each track's title and, when it differs from the album artist, its
   artist, so nothing looks missing when nothing changes.

@@ -105,20 +105,19 @@ func TestImportTargetTaken(t *testing.T) {
 }
 
 // TestImportCrashAfterMove kills import once the copy is at its target,
-// before --move. Running import again finds the album already imported,
-// finishes it there, and removes the source.
+// before --move. Running import again finds the album already imported
+// and stops, leaving the rip.
 func TestImportCrashAfterMove(t *testing.T) {
 	e, _, src, target := importEnv(t)
 	e.crashAt(t, crash.AlbumMoved, "a\n", "import", "--move", src)
 	_, err := os.Stat(filepath.Join(target, "01. So What.flac"))
 	assert.NoError(t, err)
+
+	code, _, stderr := e.answer(t, "a\n", "import", "--move", src)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, src+": already imported to "+target+"/; nothing done")
 	_, err = os.Stat(filepath.Join(src, "01 song1.flac"))
 	assert.NoError(t, err, "the source is still there")
-
-	code, out, stderr := e.answer(t, "a\n", "import", "--move", src)
-	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
-	assert.Contains(t, squash(stderr), "[ OK ] cleanup 3 files from the rip\n")
 }
 
 // TestImportChooseAgain picks another release than the tags' from the
@@ -154,21 +153,25 @@ func TestImportMoveConfig(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "import.move removes the copied files")
 }
 
-// TestImportAlreadyImportedQuit quits fix's screen on an album already
-// imported: --move must leave the source alone.
-func TestImportAlreadyImportedQuit(t *testing.T) {
-	e, _, src, target := importEnv(t)
-	code, _, stderr := e.answer(t, "a\n", "import", src)
+// TestImportAlreadyImported finds a rip already in the library where its
+// own tags put it, before asking for a release, and leaves the rip.
+func TestImportAlreadyImported(t *testing.T) {
+	e := newEnv(t)
+	src := e.rip(t, "a", 2)
+	code, _, stderr := e.answer(t, "a\n", "import", "--local", src)
 	assert.Equal(t, exitOK, code, stderr)
-	// Something for fix's screen to show.
-	assert.NoError(t, os.WriteFile(filepath.Join(target, "cover.jpg"), []byte("not an image"), 0o644))
+	target := filepath.Join(e.root, "Artist", "Album (2000)")
 
-	code, out, stderr := e.answer(t, "q\n", "import", "--move", src)
-	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "already imported to "+target+"/; finishing there")
-	assert.NotContains(t, stderr, "cleanup")
+	// No release in the tags, and no terminal to ask on: found anyway.
+	code, _, stderr = e.cmd(t, "import", "--move", src)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, src+": already imported to "+target+"/; nothing done")
 	_, err := os.Stat(filepath.Join(src, "01 song1.flac"))
-	assert.NoError(t, err, "the source is still there")
+	assert.NoError(t, err, "the rip is left alone")
+
+	code, _, stderr = e.cmd(t, "import", filepath.Join(e.dir, "rips", "missing"))
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, filepath.Join(e.dir, "rips", "missing")+": no such file or directory")
 }
 
 // TestImportCrashInStaging kills import after the copy is staged. -n

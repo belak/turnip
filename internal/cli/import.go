@@ -11,6 +11,7 @@ import (
 
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/importer"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 )
@@ -43,7 +44,8 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"the rip's cover file included, as with art --refresh; the rip's cover\n" +
 			"files and that image are not copied. --move, or import.move unless\n" +
 			"--copy, then removes what was copied, and what art used, from SRC. An\n" +
-			"album already at its target is finished in place. Like fix, it\n" +
+			"album whose audio is already at its target, or where its tags would\n" +
+			"put it, is an error, and SRC is left alone. Like fix, it\n" +
 			"compresses the copy with helpers.flac_args unless --no-compress.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
@@ -78,6 +80,18 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	}
 	staging := importer.Staging(root, src)
 
+	// Before asking for a release: where the rip's own tags put it may
+	// already hold its audio.
+	r, err := paths.New(s.cfg.Paths)
+	if err != nil {
+		return usageErr(err)
+	}
+	if guess := importer.TagTarget(s.album, r, root); guess != "" {
+		if already, err := importer.Existing(ctx, guess, s.album, s.flac); err == nil && already {
+			return alreadyImported(src, guess)
+		}
+	}
+
 	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
 	if err != nil {
 		return err
@@ -91,7 +105,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if already, err := importer.Existing(ctx, target, s.album, s.flac); err != nil {
 		return failureErr(err)
 	} else if already {
-		return a.alreadyImported(ctx, s, target, o, fp.plan.Art.Uses)
+		return alreadyImported(src, target)
 	}
 
 	// What the copy takes and leaves follows the plan, since an edit can
@@ -172,28 +186,10 @@ func (a *app) planCopy(ctx context.Context, fp *fixPlanner, staging string) (*fi
 	return &fixPlanner{s: &s, tp: &tagPlanner{s: &s, in: in, plan: plan.Tag}, env: env, plan: plan}, nil
 }
 
-// alreadyImported finishes an import whose album is already at its
-// target: fix runs there, then --move. Quitting or skipping fix returns
-// its error, so the source stays.
-func (a *app) alreadyImported(ctx context.Context, s *session, target string, o importOpts, artUses []string) error {
-	fmt.Fprintf(a.stdout, "%s: already imported to %s/; finishing there\n", s.album.Dir, target)
-	fo := o.fixOpts
-	fo.keep = ""
-	if err := a.fixAlbum(ctx, target, fo); err != nil {
-		return err
-	}
-	if o.dryRun || !o.move {
-		return nil
-	}
-	copied, left := importer.Select(s.album, s.cfg.Import, artUses)
-	err := a.withProgress(func(p *progress) error {
-		return removeSource(p, s.album.Dir, append(copied, artUses...))
-	})
-	if err != nil {
-		return err
-	}
-	a.leftInRip(left)
-	return nil
+// alreadyImported refuses an import whose album is already at its
+// target: nothing is written, and the rip is left as it is.
+func alreadyImported(src, target string) error {
+	return failureErr(fmt.Errorf("%s: already imported to %s/; nothing done", src, target))
 }
 
 // removeSource is --move's step: it removes the files import took from

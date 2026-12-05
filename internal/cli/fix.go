@@ -8,7 +8,6 @@ import (
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/paths"
-	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/rsgain"
 )
 
@@ -118,51 +117,6 @@ func (a *app) chooseAgainFix(ctx context.Context, fp *fixPlanner) error {
 		return err
 	}
 	return fp.compose(ctx)
-}
-
-// fixAlbum is fix on one album, with tag's release prompt and editor, as
-// import finishes an album already at its target.
-func (a *app) fixAlbum(ctx context.Context, arg string, o fixOpts) error {
-	req, err := o.request()
-	if err != nil {
-		return err
-	}
-	s, err := a.open(ctx, arg)
-	if err != nil {
-		return err
-	}
-	root, err := s.root(o.root)
-	if err != nil {
-		return err
-	}
-	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
-	if err != nil {
-		return err
-	}
-	fp, err := s.newFixPlanner(ctx, tp, root, fix.Standalone, o.compress(s))
-	if err != nil {
-		return err
-	}
-	return a.runReview(ctx, &reviewLoop{
-		plan:      func() (*review.Album, bool) { return &fp.plan.Screen, fp.plan.Changes() },
-		proposed:  func() []byte { return fp.tp.plan.Proposed },
-		replan:    fp.replan,
-		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },
-		canChoose: tp.canChoose,
-		apply: func(ctx context.Context) error {
-			var n int
-			err := a.withProgress(func(p *progress) (err error) {
-				n, err = a.fixExecutor(s, p).Apply(ctx, fp.plan)
-				return err
-			})
-			if err != nil {
-				return err
-			}
-			a.applied(fp.plan.Tag.Dir, fp.plan.Tag.Intent != nil, n)
-			a.renamed(fp.plan.Rename)
-			return nil
-		},
-	}, o.dryRun)
 }
 
 func (a *app) fixExecutor(s *session, p *progress) *fix.Executor {
