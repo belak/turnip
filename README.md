@@ -48,8 +48,8 @@ those, beets is the better fit.
 ## Getting started
 
 Build with `just build` (to `tmp/turnip`) or `nix build`. Turnip runs
-`flac` and `rsgain`, so they need to be on `PATH`; `turnip doctor` checks
-them and the config. Then tell Turnip where the library is:
+`flac`, `rsgain`, and `lame`, so they need to be on `PATH`; `turnip doctor`
+checks them and the config. Then tell Turnip where the library is:
 
 ```toml
 # ~/.config/turnip/config.toml
@@ -102,7 +102,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   it in every file, removing other pictures. Without one, it picks the
   largest of the album's images, the embedded covers, and the Cover Art
   Archive's.
-- `doctor` checks the config and that `flac` and `rsgain` run.
+- `doctor` checks the config and that `flac`, `rsgain`, and `lame` run.
 
 ## turnip.toml
 
@@ -167,7 +167,8 @@ Every flag also reads `TURNIP_<FLAG>` from the environment.
 
 ## Development
 
-The Nix dev shell (loaded by direnv) provides Go, `flac`, and `rsgain`.
+The Nix dev shell (loaded by direnv) provides Go, `flac`, `rsgain`, and
+`lame`.
 
 ```sh
 just build   # tmp/turnip

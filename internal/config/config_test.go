@@ -38,7 +38,7 @@ func TestDefault(t *testing.T) {
 		Contact:           "https://forgejo.elwert.cloud/belak/turnip",
 		DurationTolerance: config.Duration(3 * time.Second),
 	}, cfg.MB)
-	assert.Equal(t, config.Helpers{FLAC: "flac", RSGain: "rsgain"}, cfg.Helpers)
+	assert.Equal(t, config.Helpers{FLAC: "flac", RSGain: "rsgain", LAME: "lame"}, cfg.Helpers)
 	assert.Equal(t, config.Import{IncludeSidecars: []string{"**"}, ExcludeSidecars: []string{"*.m3u", "*.m3u8"}}, cfg.Import)
 }
 

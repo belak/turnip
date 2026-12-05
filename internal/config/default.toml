@@ -127,6 +127,7 @@ duration_tolerance = "3s"
 [helpers]
 flac = "flac"
 rsgain = "rsgain"
+lame = "lame"
 
 [import]
 # Remove what import copied from the rip once the album is in place;

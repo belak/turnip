@@ -11,6 +11,7 @@ func TestDoctor(t *testing.T) {
 	code, out, stderr := e.cmd(t, "doctor")
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, squash(out), "helper flac")
+	assert.Contains(t, squash(out), "helper lame")
 
 	e.writeConfig(t, "[helpers]\nrsgain = \"/nonexistent/rsgain\"\n")
 	code, out, _ = e.cmd(t, "doctor")

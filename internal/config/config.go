@@ -109,6 +109,7 @@ func (d *Duration) UnmarshalText(b []byte) error {
 type Helpers struct {
 	FLAC   string `toml:"flac"`
 	RSGain string `toml:"rsgain"`
+	LAME   string `toml:"lame"`
 }
 
 // Import is how import treats a rip: whether it removes what it copied
@@ -284,6 +285,9 @@ func (c *Config) validate() error {
 	}
 	if c.Helpers.RSGain == "" {
 		add("helpers.rsgain: must not be empty")
+	}
+	if c.Helpers.LAME == "" {
+		add("helpers.lame: must not be empty")
 	}
 
 	globs("import.include_sidecars", c.Import.IncludeSidecars)

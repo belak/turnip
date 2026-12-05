@@ -17,8 +17,8 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 		Name:      "doctor",
 		Usage:     "turnip doctor",
 		ShortHelp: "check the config and the helpers turnip runs",
-		LongHelp: "Checks that the config loads, and that flac and rsgain (as\n" +
-			"[helpers] names them) run, and reports their versions.",
+		LongHelp: "Checks that the config loads, and that flac, rsgain, and lame\n" +
+			"(as [helpers] names them) run, and reports their versions.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {
@@ -38,6 +38,7 @@ func (a *app) doctor(ctx context.Context) error {
 		{Kind: "config", Name: path, Detail: "valid"},
 		doctor.Helper(ctx, "flac", cfg.Helpers.FLAC),
 		doctor.Helper(ctx, "rsgain", cfg.Helpers.RSGain),
+		doctor.Helper(ctx, "lame", cfg.Helpers.LAME),
 	}
 	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	failed := 0

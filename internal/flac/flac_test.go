@@ -53,6 +53,34 @@ func TestAudioIdentity(t *testing.T) {
 	assert.Error(t, Helper{}.Verify(ctx, other, stream))
 }
 
+func TestReadStreamInfo(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []fixture.FLAC{
+		{},
+		{SampleRate: 96000, BitDepth: 24, Frames: 12345},
+		{SampleRate: 22050, Channels: 1, Frames: 100},
+		{SampleRate: 48000, BitDepth: 32, Channels: 6, Frames: 4800},
+	} {
+		path := filepath.Join(dir, "a.flac")
+		f.Write(t, path)
+		info, err := ReadStreamInfo(path)
+		assert.NoError(t, err)
+		md5, err := StreamMD5(path)
+		assert.NoError(t, err)
+		want := StreamInfo{SampleRate: 44100, Channels: 2, BitDepth: 16, Samples: 44100 * 4 / 10, MD5: md5}
+		if f.SampleRate != 0 {
+			want.SampleRate, want.Samples = f.SampleRate, int64(f.Frames)
+		}
+		if f.BitDepth != 0 {
+			want.BitDepth = f.BitDepth
+		}
+		if f.Channels != 0 {
+			want.Channels = f.Channels
+		}
+		assert.Equal(t, want, info)
+	}
+}
+
 func TestCorrupt(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "a.flac")

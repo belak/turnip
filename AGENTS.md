@@ -86,8 +86,9 @@ planning again changes nothing.
   rename where the filesystem lacks a no-replace one, as NFS does)
 - `internal/art` - the art stage: the cover file, candidates, embedding,
   track mode; the image policy; the Cover Art Archive through the cache
-- `internal/flac`, `internal/rsgain` - helper wrappers (rsgain in album
-  or track mode, scan only)
+- `internal/flac`, `internal/rsgain`, `internal/lame` - helper wrappers
+  (rsgain in album or track mode, scan only; lame encoding raw PCM from
+  flac, and the formats it takes)
 - `internal/mp3` - an MP3's audio identity: the hash of its MPEG frames
 - `internal/crash` - crash points for hard-kill tests
 - `internal/tags` - TagLib reader and writer, including the selective
