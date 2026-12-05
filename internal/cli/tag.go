@@ -70,19 +70,17 @@ func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "tag",
 		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [--init] [-n] DIR",
-		ShortHelp: "make an album's tags match its release and turnip.toml",
-		LongHelp: "DIR is an album directory, or a file in one. The release is\n" +
-			"--release, else mb_release in turnip.toml, else the MUSICBRAINZ_ALBUMID\n" +
-			"every file has, else asked for. Each file's text tags become its\n" +
-			"effective fields: its own [track] value in turnip.toml, else the\n" +
-			"[album] value, else MusicBrainz's. Tags outside tags.fields are\n" +
-			"removed; ReplayGain tags and pictures are left alone. A released\n" +
-			"album gets a turnip.toml only when --keep seeds overrides.\n\n" +
-			"--init only writes a new turnip.toml, with a table for every track,\n" +
-			"for the release the flags or tags name, without asking.\n\n" +
-			"The change screen waits for approval: [a] apply, [e] edit the\n" +
-			"proposed turnip.toml, [r] choose the release again (while there is\n" +
-			"no turnip.toml), [q] quit, [v] show all.",
+		ShortHelp: "choose an album's release and make its tags match",
+		LongHelp: "Chooses an album's release and makes its tags match it, plus the\n" +
+			"overrides in turnip.toml. The release is --release, else the one\n" +
+			"turnip.toml or the tags name, else a MusicBrainz search. --local tags\n" +
+			"without a release: turnip.toml holds every value.\n" +
+			"\n" +
+			"Each tag comes from the track's table in turnip.toml, else [album],\n" +
+			"else MusicBrainz. Tags outside tags.fields are removed; ReplayGain\n" +
+			"tags and pictures are left alone. A released album gets a\n" +
+			"turnip.toml only when there are overrides to keep, or when you save\n" +
+			"one from the editor.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

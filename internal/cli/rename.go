@@ -29,11 +29,11 @@ func (a *app) renameCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "rename",
 		Usage:     "turnip rename [--root R] [-n] DIR",
-		ShortHelp: "rename an album's files and move it to its template path",
-		LongHelp: "Renames the audio files to the track template and moves the album\n" +
-			"directory to its template path under the root, from the tags as\n" +
-			"they are. Other files travel with the directory. Nothing is ever\n" +
-			"replaced: any conflict is an error before anything moves.",
+		ShortHelp: "move an album and its files to their template paths",
+		LongHelp: "Moves the album to its path under the root and renames its files, as\n" +
+			"paths.album renders them from the tags as they are now. Other files\n" +
+			"move with the directory. Nothing is overwritten: any conflict stops\n" +
+			"the rename before anything moves.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

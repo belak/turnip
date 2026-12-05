@@ -24,16 +24,13 @@ func (a *app) inspectCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "inspect",
 		Usage:     "turnip inspect DIR|FILE",
-		ShortHelp: "print each audio file's format, audio ID, tags, and pictures",
-		LongHelp: "Prints what turnip reads from an album's audio files, or from one\n" +
-			"file: the format, the audio ID that keys its turnip.toml table, every\n" +
-			"tag, and the embedded pictures, as comments. After them comes a\n" +
-			"[track] table holding the file's tags.fields values, to paste into\n" +
-			"turnip.toml. For a directory, tags every file shares are listed once\n" +
-			"at the top. Values the album's [album] table already gives are left\n" +
-			"out of the tables; without a turnip.toml, the album fields every file\n" +
-			"shares form an [album] table at the top, as tag --local would write\n" +
-			"it. Nothing is written.",
+		ShortHelp: "print an album's files as turnip reads them",
+		LongHelp: "Prints what turnip reads from each audio file, or from one: its\n" +
+			"format, audio ID, tags, and pictures, as comments, then a [track]\n" +
+			"table of its values to paste into turnip.toml. For a directory, what\n" +
+			"every file shares comes first, as an [album] table when there is no\n" +
+			"turnip.toml. Values the album's [album] already sets are left out.\n" +
+			"Nothing is written.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

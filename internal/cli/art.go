@@ -20,13 +20,13 @@ func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "art",
 		Usage:     "turnip art [--refresh] [-n] DIR",
-		ShortHelp: "choose the cover file and embed it in the album's files",
-		LongHelp: "cover.jpg or cover.png in the album directory is the cover. It is\n" +
-			"embedded in every file as a baseline JPEG of at most art.embed_max on\n" +
-			"a side, replacing every other picture. With no cover file, the\n" +
-			"largest of the art.cover_names images, the files' embedded fronts,\n" +
-			"and the Cover Art Archive's front becomes cover.jpg or cover.png.\n" +
-			"With art = \"track\" in turnip.toml, each file keeps its own front.",
+		ShortHelp: "choose an album's cover and embed it",
+		LongHelp: "Makes cover.jpg or cover.png the album's cover and embeds it in every\n" +
+			"file, at most art.embed_max on a side, replacing their other pictures.\n" +
+			"With no cover file, the largest of the album's images, the files'\n" +
+			"embedded covers, and the Cover Art Archive's front becomes the cover\n" +
+			"file. With art = \"track\" in turnip.toml, each file keeps its own\n" +
+			"cover instead.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

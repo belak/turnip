@@ -39,23 +39,18 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 		Name:      "mirror",
 		Usage:     "turnip mirror [--mirror NAME] [--init | -n | -y] [--full] [--reencode] [--jobs N]",
 		ShortHelp: "keep an MP3 copy of the library in sync",
-		LongHelp: "Syncs a mirror ([mirrors.NAME] in the config, mirrors.default unless\n" +
-			"--mirror names another): an MP3 for each FLAC in the library, at the\n" +
-			"same path under the mirror's root, with the same tags and\n" +
-			"ReplayGain, and the cover embedded or as cover.jpg. Each MP3 records\n" +
-			"the audio it came from and its lame settings, so a sync encodes only\n" +
-			"new audio or new settings: a tag change is a retag, a rename or a\n" +
-			"moved album a move. Mirror directories whose album is gone are\n" +
-			"removed. Files the mirror did not write are left alone, and so are\n" +
-			"hidden directories.\n\n" +
-			"The root must exist and hold a .turnip-mirror naming the mirror, so\n" +
-			"an unmounted share, which leaves an empty directory, is an error\n" +
-			"rather than a new mirror. --init writes it, once, before the first\n" +
-			"sync.\n\n" +
-			"An album whose files and mirror directory have the same size, mtime,\n" +
-			"ctime, and inode as when they were last in sync is not read again;\n" +
-			"--full reads every album. That record is a cache, under\n" +
-			"$XDG_CACHE_HOME/turnip/mirror.",
+		LongHelp: "Syncs a mirror: an MP3 for each FLAC in the library, at the same path\n" +
+			"under the mirror's root, with the same tags, ReplayGain, and cover.\n" +
+			"Only new audio, or audio with new lame settings, is encoded; a tag\n" +
+			"change is a retag and a moved album a move. Albums gone from the\n" +
+			"library are removed from the mirror, and files the mirror did not\n" +
+			"write are left alone.\n" +
+			"\n" +
+			"Mirrors are the config's [mirrors.NAME] tables; --mirror picks one.\n" +
+			"Before the first sync, --init marks the mirror's root, so an\n" +
+			"unmounted share is an error rather than an empty new mirror. Albums\n" +
+			"unchanged since the last sync are not read again; --full reads them\n" +
+			"all.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {

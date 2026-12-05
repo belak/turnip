@@ -43,21 +43,16 @@ func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "fix",
 		Usage:     "turnip fix [-n] [-y] [--refresh] [--full] [--no-compress] [--jobs N] [--root R] [PATH...]",
-		ShortHelp: "bring albums up to date: tag, art, gain, compress, and rename, with one approval",
-		LongHelp: "Fixes every album under the root, or under the PATHs: each PATH is an\n" +
-			"album directory, or a directory whose albums are all fixed. An album\n" +
-			"outside the root is moved into it.\n\n" +
-			"Each album is planned as tag, rename, gain, art, and compress\n" +
-			"together, against the release its turnip.toml or tags name; an album\n" +
-			"with none is left out, for turnip tag to choose one. One screen lists\n" +
-			"every album with changes, and v shows each album's own. On approval\n" +
-			"each album is planned again and, if its plan is the one shown,\n" +
-			"applied: turnip.toml, ReplayGain measured if the cache lacks it, each\n" +
-			"file written once with its text tags, pictures, and gain tags,\n" +
-			"compression with helpers.flac_args unless --no-compress, and the\n" +
-			"renames last.\n\n" +
-			"An album whose files have the same size, mtime, ctime, and inode as\n" +
-			"when fix last left it is not read again; --full reads every album.",
+		ShortHelp: "bring albums in the library up to date",
+		LongHelp: "Brings albums up to date by running tag, art, gain, compress, and\n" +
+			"rename on each, with one change screen for all of them. With no PATH\n" +
+			"it covers every album under the root; each PATH is an album directory\n" +
+			"or a directory of albums. An album outside the root is moved into it.\n" +
+			"\n" +
+			"fix uses the release an album's turnip.toml or tags name. An album\n" +
+			"with none is left out; run turnip tag on it to choose one. Albums\n" +
+			"unchanged since the last fix are not read again; --full reads them\n" +
+			"all.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			return a.fixLibrary(ctx, args, o)

@@ -19,11 +19,10 @@ func (a *app) doctorCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "doctor",
 		Usage:     "turnip doctor",
-		ShortHelp: "check the config and the helpers turnip runs",
+		ShortHelp: "check the config, the helpers, and the roots",
 		LongHelp: "Checks that the config loads, that flac, rsgain, and lame (as\n" +
-			"[helpers] names them) run, and reports their versions. Then checks\n" +
-			"that the library root and each mirror's root hold their markers; a\n" +
-			"mirror root that is not mounted is only noted.",
+			"[helpers] names them) run, and that the library and mirror roots are\n" +
+			"marked. A mirror root that is not mounted is only noted.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {

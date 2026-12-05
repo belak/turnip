@@ -25,14 +25,11 @@ func (a *app) compressCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "compress",
 		Usage:     "turnip compress [-n] [-y] [--jobs N] DIR",
-		ShortHelp: "encode an album's FLAC files again with helpers.flac_args",
-		LongHelp: "Encodes each file again with flac and helpers.flac_args (default\n" +
-			"-8), verifies the copy has the same audio, tags, and pictures, and\n" +
-			"keeps it only if its audio is smaller. FLAC does not record how it\n" +
-			"was compressed, so the size each file settles on is cached by its\n" +
-			"audio: a file is encoded again only when its audio, or its audio's\n" +
-			"size, changes. A retag never costs an encode. -y applies without\n" +
-			"asking; fix compresses the whole library.",
+		ShortHelp: "encode an album's FLAC files again, smaller",
+		LongHelp: "Encodes each FLAC file again with helpers.flac_args (default -8) and\n" +
+			"keeps the result only if it is smaller and holds the same audio, tags,\n" +
+			"and pictures. The result is cached by the audio, so a file is encoded\n" +
+			"again only when its audio or its size changes, never for a retag.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

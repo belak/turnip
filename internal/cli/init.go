@@ -17,11 +17,11 @@ func (a *app) initCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "init",
 		Usage:     "turnip init [--root R]",
-		ShortHelp: "mark a directory as the library root",
-		LongHelp: "Writes .turnip-library in the library root, which import, rename,\n" +
-			"fix, and mirror need before they use it. An unmounted share leaves\n" +
-			"an empty directory that looks like a new library; without the\n" +
-			"marker, turnip refuses to write into it. Run it once per library.",
+		ShortHelp: "mark the library root",
+		LongHelp: "Marks the library root (paths.root, or --root) with .turnip-library.\n" +
+			"Commands that write into the library refuse a root without it, so an\n" +
+			"unmounted share is an error rather than an empty new library. Run it\n" +
+			"once per library.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {

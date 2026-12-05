@@ -19,12 +19,11 @@ func (a *app) gainCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "gain",
 		Usage:     "turnip gain [-n] DIR",
-		ShortHelp: "measure ReplayGain with rsgain and write the REPLAYGAIN_* tags",
-		LongHelp: "With gain = \"album\" in turnip.toml (the default), measures the\n" +
-			"album and writes track and album gain; with gain = \"track\", each\n" +
-			"file alone, and album tags are removed. Measurements are cached by\n" +
-			"audio identity, so an album is measured again only when its audio\n" +
-			"changes.",
+		ShortHelp: "measure ReplayGain and write its tags",
+		LongHelp: "Measures ReplayGain with rsgain and writes the REPLAYGAIN_* tags:\n" +
+			"track and album gain, or only track gain with gain = \"track\" in\n" +
+			"turnip.toml. Measurements are cached by the audio, so a retag or a\n" +
+			"rename never measures again.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

@@ -24,8 +24,8 @@ func TestHelp(t *testing.T) {
 	e := newEnv(t)
 	code, out, stderr := e.cmd(t, "--help")
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, "ALBUMS\n  import     copy an album")
-	assert.Contains(t, out, "BUILDING BLOCKS\n  art        choose")
+	assert.Contains(t, out, "EVERYDAY\n  import     bring a new rip")
+	assert.Contains(t, out, "BUILDING BLOCKS\n  tag   art   gain   compress   rename\n")
 	assert.NotContains(t, out, "SUBCOMMANDS")
 
 	code, out, _ = e.cmd(t, "tag", "--help")

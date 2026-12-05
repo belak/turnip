@@ -180,12 +180,9 @@ func (a *app) rootCommand() *ff.Command {
 
 	return &ff.Command{
 		Name:      "turnip",
-		Usage:     "turnip [FLAGS] <SUBCOMMAND> ...",
-		ShortHelp: "tag, name, and tidy FLAC albums one directory at a time",
-		LongHelp: "Start with import for a new rip, and fix for albums already in the\n" +
-			"library; tag chooses an album's release. The building blocks each\n" +
-			"do one part of fix, on one album.",
-		Flags: rootFlags,
+		Usage:     "turnip [FLAGS] COMMAND [ARGS]",
+		ShortHelp: "tag, name, and tidy a FLAC library",
+		Flags:     rootFlags,
 		Subcommands: []*ff.Command{
 			a.initCommand(rootFlags),
 			a.tagCommand(rootFlags),
@@ -203,15 +200,16 @@ func (a *app) rootCommand() *ff.Command {
 	}
 }
 
-// commandGroups sorts the root help's subcommands, most used first.
+// commandGroups sorts the root help's subcommands, most used first. A
+// brief group lists only the names.
 var commandGroups = []struct {
 	title string
 	names []string
+	brief bool
 }{
-	{"ALBUMS", []string{"import", "fix", "tag"}},
-	{"LIBRARY", []string{"mirror"}},
-	{"BUILDING BLOCKS", []string{"art", "gain", "compress", "rename"}},
-	{"SETUP AND DEBUGGING", []string{"init", "doctor", "inspect", "version"}},
+	{"EVERYDAY", []string{"import", "fix", "mirror"}, false},
+	{"BUILDING BLOCKS", []string{"tag", "art", "gain", "compress", "rename"}, true},
+	{"SETUP AND DEBUGGING", []string{"init", "doctor", "inspect", "version"}, false},
 }
 
 // help is a command's help, with the root's subcommands in commandGroups
@@ -233,6 +231,11 @@ func help(cmd *ff.Command) ffhelp.Help {
 		}
 		for _, g := range commandGroups {
 			sec := ffhelp.NewSection(g.title)
+			if g.brief {
+				sec.Lines = []string{strings.Join(g.names, "   ")}
+				out = append(out, sec)
+				continue
+			}
 			for _, name := range g.names {
 				for _, c := range cmd.Subcommands {
 					if c.Name == name {
@@ -243,7 +246,7 @@ func help(cmd *ff.Command) ffhelp.Help {
 			out = append(out, sec)
 		}
 	}
-	return out
+	return append(out, ffhelp.NewUntitledSection("Run 'turnip COMMAND --help' for more about a command."))
 }
 
 // report prints a command's error on stderr, unless it is quiet, and

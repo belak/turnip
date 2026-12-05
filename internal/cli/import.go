@@ -34,19 +34,18 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	return &ff.Command{
 		Name:      "import",
 		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move | --copy] [--no-compress] [--root R] [-n] SRC",
-		ShortHelp: "copy an album into the root and fix the copy",
-		LongHelp: "Plans fix on SRC, which is only read, and shows the change screen.\n" +
-			"On approval SRC is copied through verified copies into a staging\n" +
-			"directory under the root (import.include_sidecars and\n" +
-			"import.exclude_sidecars filter the non-audio files; turnip.toml always\n" +
-			"travels), planned again from the copy, fixed there, and moved to its\n" +
-			"template path. The cover is written from the largest image art finds,\n" +
-			"the rip's cover file included, as with art --refresh; the rip's cover\n" +
-			"files and that image are not copied. --move, or import.move unless\n" +
-			"--copy, then removes what was copied, and what art used, from SRC. An\n" +
-			"album whose audio is already at its target, or where its tags would\n" +
-			"put it, is an error, and SRC is left alone. Like fix, it\n" +
-			"compresses the copy with helpers.flac_args unless --no-compress.",
+		ShortHelp: "bring a new rip into the library",
+		LongHelp: "Brings a rip into the library: plans fix on SRC and shows the change\n" +
+			"screen, then on approval copies SRC into the library, fixes the copy,\n" +
+			"and moves it to its path. SRC itself is only read. Use --release or\n" +
+			"--local when the rip's tags name no release and you would rather not\n" +
+			"search.\n" +
+			"\n" +
+			"The copy holds the audio, turnip.toml, and the other files that\n" +
+			"import.include_sidecars and import.exclude_sidecars let through. With\n" +
+			"--move, or import.move unless --copy, what was copied is then removed\n" +
+			"from SRC. An album already in the library is an error, and SRC is left\n" +
+			"alone; running import again finishes one that was interrupted.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
