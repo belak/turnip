@@ -39,10 +39,11 @@ care about:
   keyed by each track's audio, so it survives renames and retags, and
   deleting a line follows MusicBrainz again.
 - **One binary and a shell.** Turnip is a single Go binary that works on
-  one album; many albums is a shell loop.
+  one album; many albums is a shell loop. The exception is `mirror`, which
+  keeps an MP3 copy of the whole library for a player.
 
-What it does not do: formats other than FLAC, metadata sources other than
-MusicBrainz, queries, playlists, plugins, or transcoding. If you need
+What it does not do: formats other than FLAC in the library, metadata
+sources other than MusicBrainz, queries, playlists, or plugins. If you need
 those, beets is the better fit.
 
 ## Getting started
@@ -66,9 +67,11 @@ turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds i
 
 # Adopt a library already under the root.
 for d in ~/music/*/*/; do turnip fix "$d"; done
+
+turnip mirror                                  # sync the MP3 copy for a player
 ```
 
-Every command takes one album directory, or any file in one. On a
+Every command but `mirror` takes one album directory, or any file in one. On a
 terminal it shows the change screen and waits: `a` applies, `e` edits the
 proposed `turnip.toml` and plans again, `r` picks another release, `v`
 shows every tag, and `q` quits with nothing written. `-n` shows the
@@ -102,6 +105,13 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   it in every file, removing other pictures. Without one, it picks the
   largest of the album's images, the embedded covers, and the Cover Art
   Archive's.
+- `mirror` keeps a mirror in sync: an MP3 (lame `-V 0` by default) for
+  each FLAC in the library, at the same path under the mirror's root, with
+  the same tags and ReplayGain, and the cover embedded or as `cover.jpg`.
+  It only encodes new audio or new settings: a tag change is a retag, a
+  renamed file or moved album a move. Directories whose album is gone are
+  removed, and files the mirror did not write are left alone. `-y` applies
+  without asking, for cron; `--mirror NAME` syncs another mirror.
 - `doctor` checks the config and that `flac`, `rsgain`, and `lame` run.
 
 ## turnip.toml
@@ -161,6 +171,16 @@ exclude_sidecars = ["*.m3u", "*.m3u8", "*.cue"]  # non-audio files import leaves
 
 [musicbrainz]
 duration_tolerance = "10s"  # flag tracks this far off the release; default "3s"
+
+[mirrors.default]         # what `turnip mirror` syncs
+root = "/mnt/player/Music"  # must exist: an unmounted player is an error
+lame = ["-V", "0"]        # lame's arguments
+art = "embed"             # "file" for cover.jpg, "both", or "none"
+art_max = 500             # the cover's longest side
+
+[mirrors.car]             # turnip mirror --mirror car
+root = "/mnt/usb/Music"
+lame = ["-V", "2"]
 ```
 
 Every flag also reads `TURNIP_<FLAG>` from the environment.

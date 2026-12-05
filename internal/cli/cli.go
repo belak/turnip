@@ -168,6 +168,7 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 			a.artCommand(rootFlags),
 			a.fixCommand(rootFlags),
 			a.importCommand(rootFlags),
+			a.mirrorCommand(rootFlags),
 			a.doctorCommand(rootFlags),
 			a.versionCommand(rootFlags),
 		},

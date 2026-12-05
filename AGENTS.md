@@ -20,8 +20,8 @@ without migrations. Do not edit anything under `~/Code/ai-research` or
 `~/.dotfiles`.
 
 There is no database, lock, or registry: every command works on one album
-directory. The v1 mirror, encode, and MP3 frame-hash code is in git
-history (before the v2 slices) for a later mirror tool.
+directory, except `mirror`, which syncs an MP3 copy of the whole library
+and keeps what it needs to know in the MP3s' own tags.
 
 Architecture: stages are pure functions of values
 (`inspect.Album`, `intent.Intent`, `mb.Release`, `config.Config`) that

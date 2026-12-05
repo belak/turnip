@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/belak/turnip/internal/crash"
@@ -22,7 +23,10 @@ import (
 // the release prompt and plans again; it is offered while canChoose
 // reports true.
 type reviewLoop struct {
-	plan      func() (screen *review.Album, changes bool)
+	plan func() (screen *review.Album, changes bool)
+	// view, when set, replaces plan with another screen, such as mirror's
+	// over the library.
+	view      func() (s screen, changes bool)
 	proposed  func() []byte
 	replan    func(ctx context.Context, text []byte) error
 	choose    func(ctx context.Context) error
@@ -30,12 +34,57 @@ type reviewLoop struct {
 	apply     func(ctx context.Context) error
 	// editFile is the editor's file, kept when the user quits.
 	editFile string
+	// yes applies without asking, and yesFlag says the command offers it.
+	yes, yesFlag bool
+}
+
+// screen is what the review loop shows.
+type screen interface {
+	render(b *strings.Builder, o review.Options)
+	// problems are the errors that stop the apply and the warnings that
+	// do not.
+	problems() (errors, warnings []string)
+	// place names what is up to date when there is nothing to do.
+	place() string
+}
+
+type albumScreen struct{ *review.Album }
+
+func (s albumScreen) render(b *strings.Builder, o review.Options) { review.Render(b, s.Album, o) }
+func (s albumScreen) problems() ([]string, []string)              { return s.Errors, s.Warnings }
+func (s albumScreen) place() string                               { return s.From }
+
+type libraryScreen struct{ *review.Library }
+
+func (s libraryScreen) render(b *strings.Builder, o review.Options) {
+	review.RenderLibrary(b, s.Library, o)
+}
+
+// problems has no errors: an album's leave it out of the sync, and are
+// warnings when nothing else is to be done.
+func (s libraryScreen) problems() ([]string, []string) {
+	warnings := slices.Clone(s.Warnings)
+	for _, a := range s.Albums {
+		for _, e := range a.Errors {
+			warnings = append(warnings, a.Name+": "+e+"; not synced")
+		}
+	}
+	return nil, warnings
+}
+func (s libraryScreen) place() string { return s.To }
+
+func (l *reviewLoop) screen() (screen, bool) {
+	if l.view != nil {
+		return l.view()
+	}
+	s, changes := l.plan()
+	return albumScreen{s}, changes
 }
 
 // show prints the screen, with every field when all is set.
-func (a *app) show(s *review.Album, all bool) {
+func (a *app) show(s screen, all bool) {
 	var b strings.Builder
-	review.Render(&b, s, review.Options{All: all, Color: a.color})
+	s.render(&b, review.Options{All: all, Color: a.color})
 	fmt.Fprint(a.stdout, b.String())
 }
 
@@ -43,12 +92,14 @@ func (a *app) show(s *review.Album, all bool) {
 // -n shows and stops, without a terminal nothing is applied, and on one
 // the user picks apply, edit, release, quit (errQuit), or show all.
 func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
-	if s, changes := l.plan(); !changes && len(s.Errors) == 0 {
-		fmt.Fprintf(a.stdout, "%s: up to date\n", s.From)
-		for _, w := range s.Warnings {
-			fmt.Fprintln(a.stdout, review.Options{Color: a.color}.Warning(w))
+	if s, changes := l.screen(); !changes {
+		if errs, warnings := s.problems(); len(errs) == 0 {
+			fmt.Fprintf(a.stdout, "%s: up to date\n", s.place())
+			for _, w := range warnings {
+				fmt.Fprintln(a.stdout, review.Options{Color: a.color}.Warning(w))
+			}
+			return nil
 		}
-		return nil
 	}
 	defer func() {
 		if l.editFile != "" && ctx.Err() == nil {
@@ -57,16 +108,24 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 	}()
 	all := false
 	for {
-		s, changes := l.plan()
-		hasErrors := len(s.Errors) > 0
+		s, changes := l.screen()
+		errs, _ := s.problems()
+		hasErrors := len(errs) > 0
 		a.show(s, all)
 		switch {
-		case hasErrors && (dryRun || !a.tty):
+		case hasErrors && (dryRun || !a.tty || l.yes):
 			return errShown
 		case dryRun && changes:
 			return errPending
 		case dryRun:
 			return nil
+		case l.yes:
+			if err := l.apply(ctx); err != nil {
+				return failureErr(err)
+			}
+			return nil
+		case !a.tty && l.yesFlag:
+			return failureErr(errors.New("approving a change needs a terminal; use -n to preview, or -y to apply"))
 		case !a.tty:
 			return failureErr(errors.New("approving a change needs a terminal; use -n to preview"))
 		}

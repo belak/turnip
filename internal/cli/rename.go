@@ -44,10 +44,14 @@ func (a *app) renameCommand(parent *ff.FlagSet) *ff.Command {
 }
 
 // root resolves --root, else paths.root.
-func (s *session) root(flag string) (string, error) {
+func (s *session) root(flag string) (string, error) { return libraryRoot(flag, s.cfg.Paths.Root) }
+
+// libraryRoot resolves --root, else paths.root: an existing directory,
+// absolute and free of symlinks.
+func libraryRoot(flag, configured string) (string, error) {
 	path := flag
 	if path == "" {
-		path = s.cfg.Paths.Root
+		path = configured
 	}
 	if path == "" {
 		return "", usageErr(errors.New("no root: pass --root or set paths.root"))
