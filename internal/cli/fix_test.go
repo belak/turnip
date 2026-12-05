@@ -45,9 +45,14 @@ func TestFix(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "fix", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	// On a terminal the step updates in place, then ends as an ok line.
-	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  fix       1/1  "+dir)
-	assert.Contains(t, squash(stderr), "[ OK ] fix 1 album\n")
+	// One album shows its own steps. On a terminal each updates in place,
+	// then ends as an ok line.
+	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  write     1/2  01 song1.flac")
+	for _, step := range []string{"[ OK ] measure replaygain for 2 tracks", "[ OK ] write cover.jpg", "[ OK ] write 2 files",
+		"[ OK ] compress 2 files with flac -8", "[ OK ] rename 2 files", "[ OK ] move album"} {
+		assert.Contains(t, squash(stderr), step+"\n")
+	}
+	assert.NotContains(t, stderr, "fix 1 album")
 	assert.Contains(t, out, e.root+": 1 album fixed")
 	f, err := tags.Read(filepath.Join(target, "02. Blue in Green.flac"))
 	assert.NoError(t, err)

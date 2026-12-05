@@ -137,13 +137,20 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 			var failed []error
 			fixed := 0
 			err := a.withProgress(func(p *progress) error {
-				p.Step("fix", plural(len(targets), "album", "albums"), len(targets))
+				// One album shows its own steps; several, a line each.
+				var steps retag.Progress = p
+				if len(targets) > 1 {
+					p.Step("fix", plural(len(targets), "album", "albums"), len(targets))
+					steps = nil
+				}
 				for _, t := range targets {
 					if ctx.Err() != nil {
 						return retag.ErrInterrupted
 					}
-					p.Item(t.name)
-					to, err := a.applyFixAlbum(ctx, base, t, root, compress, o.jobs)
+					if steps == nil {
+						p.Item(t.name)
+					}
+					to, err := a.applyFixAlbum(ctx, base, t, root, compress, o.jobs, steps)
 					if errors.Is(err, retag.ErrInterrupted) || ctx.Err() != nil {
 						return retag.ErrInterrupted
 					}
@@ -262,8 +269,9 @@ func (a *app) planFixAlbum(ctx context.Context, base *session, dir, root string,
 }
 
 // applyFixAlbum plans an album again and applies the plan if its screen
-// is the one approved, returning where the album ends up.
-func (a *app) applyFixAlbum(ctx context.Context, base *session, t fixTarget, root string, compress []string, jobs int) (string, error) {
+// is the one approved, returning where the album ends up. steps, when
+// set, hears the apply's steps.
+func (a *app) applyFixAlbum(ctx context.Context, base *session, t fixTarget, root string, compress []string, jobs int, steps retag.Progress) (string, error) {
 	fp, err := a.planFixAlbum(ctx, base, t.dir, root, false, compress)
 	if err != nil {
 		return "", err
@@ -272,7 +280,7 @@ func (a *app) applyFixAlbum(ctx context.Context, base *session, t fixTarget, roo
 		return "", errors.New("changed since it was reviewed; nothing was applied, run fix again")
 	}
 	ex := &fix.Executor{
-		Writer: &retag.Writer{FLAC: fp.s.flac},
+		Writer: &retag.Writer{FLAC: fp.s.flac, Progress: steps},
 		Cache:  fp.s.cache,
 		RSGain: rsgain.Helper{Path: fp.s.cfg.Helpers.RSGain},
 		Jobs:   jobs,
