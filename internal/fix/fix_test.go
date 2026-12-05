@@ -12,6 +12,7 @@ import (
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/cache"
+	"github.com/belak/turnip/internal/compress"
 	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/fixture"
@@ -68,7 +69,8 @@ func (w world) plan(t *testing.T, dir string) *fix.Plan {
 	tp, err := tag.Make(in)
 	assert.NoError(t, err)
 
-	env := fix.Env{Cache: w.cache, CoverArt: testkit.NoCoverArt{}, Paths: renderer(t), Policy: art.FromConfig(config.Default().Art), Root: w.root}
+	env := fix.Env{Cache: w.cache, CoverArt: testkit.NoCoverArt{}, Paths: renderer(t), Policy: art.FromConfig(config.Default().Art), Root: w.root,
+		Compress: []string{"-8"}}
 	inputs, err := fix.Load(ctx, env, a, tp)
 	assert.NoError(t, err)
 	return fix.Make(tp, inputs)
@@ -116,6 +118,7 @@ func TestIdempotent(t *testing.T) {
 	assert.True(t, p.Changes())
 	assert.Equal(t, 1, len(p.Gain.Measure))
 	assert.Equal(t, 2, len(p.Edits), "one write per file")
+	assert.Equal(t, 2, len(p.Compress.Jobs))
 	var b strings.Builder
 	review.Render(&b, &p.Screen, review.Options{})
 	testkit.Golden(t, "screen.golden", strings.ReplaceAll(b.String(), filepath.Dir(w.root), "/tmp"))
@@ -133,8 +136,8 @@ func TestIdempotent(t *testing.T) {
 	assert.Equal(t, 1, len(got.Images))
 
 	again := w.plan(t, target)
-	assert.False(t, again.Changes(), "tag %v rename %v gain %v art %v",
-		again.Tag.Changes(), again.Rename.Changes(), again.Gain.Changes(), again.Art.Changes())
+	assert.False(t, again.Changes(), "tag %v rename %v gain %v art %v compress %v",
+		again.Tag.Changes(), again.Rename.Changes(), again.Gain.Changes(), again.Art.Changes(), again.Compress.Changes())
 }
 
 // TestStandaloneLaw checks that fix's plan is what the standalone tools
@@ -170,6 +173,17 @@ func TestStandaloneLaw(t *testing.T) {
 	artAlone := art.Make(ain)
 	assert.Equal(t, p.Art.Lines, artAlone.Lines)
 	assert.Equal(t, changes(p.Art.Edits), changes(artAlone.Edits))
+
+	cin, err := compress.Load(w.cache, compress.Input{Album: a, Args: []string{"-8"}})
+	assert.NoError(t, err)
+	var names, aloneNames []string
+	for _, j := range p.Compress.Jobs {
+		names = append(names, j.Name)
+	}
+	for _, j := range compress.Make(cin).Jobs {
+		aloneNames = append(aloneNames, j.Name)
+	}
+	assert.Equal(t, names, aloneNames)
 }
 
 func changes(edits []retag.Edit) map[string]tags.Change {
@@ -186,9 +200,9 @@ func TestComposeErrors(t *testing.T) {
 	tp := &tag.Plan{Errors: []string{"02.flac maps to no track on the release"}}
 	rp := &rename.Plan{Errors: []string{"02.flac: component 3 is empty"}}
 	ap := &art.Plan{Errors: []string{"art error"}}
-	p := fix.Compose(tp, rp, &gain.Plan{}, ap)
+	p := fix.Compose(tp, rp, &gain.Plan{}, ap, &compress.Plan{})
 	assert.Equal(t, []string{"02.flac maps to no track on the release", "art error"}, p.Errors)
 
-	p = fix.Compose(&tag.Plan{}, rp, &gain.Plan{}, ap)
+	p = fix.Compose(&tag.Plan{}, rp, &gain.Plan{}, ap, &compress.Plan{})
 	assert.Equal(t, []string{"02.flac: component 3 is empty", "art error"}, p.Errors)
 }

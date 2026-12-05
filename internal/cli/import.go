@@ -26,12 +26,13 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	var o importOpts
 	o.flags(flags)
 	o.keepFlag(flags)
+	o.compressFlag(flags)
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
 	flags.BoolVar(&o.move, 0, "move", "remove what was copied from the rip once the import is done (default import.move)")
 	flags.BoolVar(&o.copy, 0, "copy", "leave the rip as it is, whatever import.move says")
 	return &ff.Command{
 		Name:      "import",
-		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move | --copy] [--root R] [-n] SRC",
+		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move | --copy] [--no-compress] [--root R] [-n] SRC",
 		ShortHelp: "copy an album into the root and fix the copy",
 		LongHelp: "Plans fix on SRC, which is only read, and shows the change screen.\n" +
 			"On approval SRC is copied through verified copies into a staging\n" +
@@ -42,7 +43,8 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"the rip's cover file included, as with art --refresh; the rip's cover\n" +
 			"files and that image are not copied. --move, or import.move unless\n" +
 			"--copy, then removes what was copied, and what art used, from SRC. An\n" +
-			"album already at its target is finished in place.",
+			"album already at its target is finished in place. Like fix, it\n" +
+			"compresses the copy with helpers.flac_args unless --no-compress.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
@@ -80,7 +82,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if err != nil {
 		return err
 	}
-	fp, err := s.newFixPlanner(ctx, tp, root, fix.ImportRip)
+	fp, err := s.newFixPlanner(ctx, tp, root, fix.ImportRip, o.compress(s))
 	if err != nil {
 		return err
 	}

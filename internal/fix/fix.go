@@ -1,6 +1,7 @@
-// Package fix composes the tag, rename, gain, and art stages into one plan
-// for one album: one screen, one approval, and one staged write per file
-// carrying the text tags, the ReplayGain tags, and the pictures together.
+// Package fix composes the tag, rename, gain, art, and compress stages
+// into one plan for one album: one screen, one approval, and one staged
+// write per file carrying the text tags, the ReplayGain tags, and the
+// pictures together, then compression, then the renames.
 // Load reads what the stages need after tag; Make and Compose are pure;
 // Executor applies a plan.
 package fix
@@ -12,6 +13,7 @@ import (
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/cache"
+	"github.com/belak/turnip/internal/compress"
 	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/paths"
@@ -21,12 +23,13 @@ import (
 	"github.com/belak/turnip/internal/tag"
 )
 
-// Plan is the four stages' plans for one album, composed.
+// Plan is the stages' plans for one album, composed.
 type Plan struct {
-	Tag    *tag.Plan
-	Rename *rename.Plan
-	Gain   *gain.Plan
-	Art    *art.Plan
+	Tag      *tag.Plan
+	Rename   *rename.Plan
+	Gain     *gain.Plan
+	Art      *art.Plan
+	Compress *compress.Plan
 	// Edits merges the stages' file writes, one per file.
 	Edits  []retag.Edit
 	Errors []string
@@ -42,6 +45,9 @@ type Env struct {
 	// Root is the absolute, symlink-free root the album moves under.
 	Root  string
 	Phase Phase
+	// Compress is the flac arguments compress encodes with; nil leaves
+	// compression out.
+	Compress []string
 	// Rip, for ImportCopy, is what the rip's art plan found (see
 	// art.Input).
 	Rip *art.Rip
@@ -59,11 +65,13 @@ const (
 	ImportCopy
 )
 
-// Inputs are the rename, gain, and art inputs that follow a tag plan.
+// Inputs are the rename, gain, art, and compress inputs that follow a
+// tag plan. Compress is nil when compression is left out.
 type Inputs struct {
-	Rename rename.Input
-	Gain   gain.Input
-	Art    art.Input
+	Rename   rename.Input
+	Gain     gain.Input
+	Art      art.Input
+	Compress *compress.Input
 }
 
 // Load reads what rename, gain, and art need to plan after t. They take
@@ -86,12 +94,23 @@ func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, 
 	if in.Art, err = art.Load(ctx, env.Cache, env.CoverArt, ai); err != nil {
 		return in, err
 	}
+	if env.Compress != nil {
+		c, err := compress.Load(env.Cache, compress.Input{Album: a, Args: env.Compress})
+		if err != nil {
+			return in, err
+		}
+		in.Compress = &c
+	}
 	return in, nil
 }
 
-// Make plans rename, gain, and art and composes them with t.
+// Make plans rename, gain, art, and compress and composes them with t.
 func Make(t *tag.Plan, in Inputs) *Plan {
-	return Compose(t, rename.Make(in.Rename), gain.Make(in.Gain), art.Make(in.Art))
+	c := &compress.Plan{Dir: t.Dir}
+	if in.Compress != nil {
+		c = compress.Make(*in.Compress)
+	}
+	return Compose(t, rename.Make(in.Rename), gain.Make(in.Gain), art.Make(in.Art), c)
 }
 
 // Compose merges the stage plans. Two stages writing the same family of
@@ -99,8 +118,8 @@ func Make(t *tag.Plan, in Inputs) *Plan {
 // errors are left out when tag has some: rename plans from tag's fields,
 // so a file tag cannot map has an empty path that only repeats tag's
 // error.
-func Compose(t *tag.Plan, r *rename.Plan, g *gain.Plan, a *art.Plan) *Plan {
-	p := &Plan{Tag: t, Rename: r, Gain: g, Art: a}
+func Compose(t *tag.Plan, r *rename.Plan, g *gain.Plan, a *art.Plan, c *compress.Plan) *Plan {
+	p := &Plan{Tag: t, Rename: r, Gain: g, Art: a, Compress: c}
 	p.Errors = slices.Clone(t.Errors)
 	if len(t.Errors) == 0 {
 		p.Errors = append(p.Errors, r.Errors...)
@@ -117,12 +136,13 @@ func Compose(t *tag.Plan, r *rename.Plan, g *gain.Plan, a *art.Plan) *Plan {
 
 // Changes reports whether applying the plan does anything.
 func (p *Plan) Changes() bool {
-	return p.Tag.Changes() || p.Rename.Changes() || p.Gain.Changes() || p.Art.Changes()
+	return p.Tag.Changes() || p.Rename.Changes() || p.Gain.Changes() || p.Art.Changes() || p.Compress.Changes()
 }
 
 // screen is tag's screen with rename's names and art's ART section, and
 // the steps in the order Executor takes them: turnip.toml, ReplayGain
-// measured, the cover file, one write per file, then rename's.
+// measured, the cover file, one write per file, compression, then
+// rename's.
 func (p *Plan) screen() {
 	s := p.Tag.Screen
 	s.Tracks = slices.Clone(s.Tracks)
@@ -142,7 +162,7 @@ func (p *Plan) screen() {
 	if len(p.Art.Lines) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: review.ArtSection, Lines: p.Art.Lines})
 	}
-	s.Steps = slices.Concat(p.Tag.IntentSteps(), p.Gain.MeasureSteps(), p.Art.CoverSteps(), p.writeSteps(), p.Rename.Screen.Steps)
+	s.Steps = slices.Concat(p.Tag.IntentSteps(), p.Gain.MeasureSteps(), p.Art.CoverSteps(), p.writeSteps(), p.Compress.Steps(), p.Rename.Screen.Steps)
 	p.Screen = s
 }
 

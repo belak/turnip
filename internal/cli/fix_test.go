@@ -33,6 +33,8 @@ func TestFix(t *testing.T) {
 			"  measure  replaygain for 2 tracks (album)\n" +
 			"  write    cover.jpg\n" +
 			"  write    2 files: tags, ids, cover, replaygain\n" +
+			"  encode   2 files with flac -8\n" +
+			"           each replaced only if smaller\n" +
 			"  rename   2 files\n" +
 			"  move     album to " + target + "/\n" +
 			"           with: rip.log\n",
@@ -45,7 +47,7 @@ func TestFix(t *testing.T) {
 	// On a terminal each step updates in place, then ends as a ok line.
 	assert.Contains(t, stderr, "\r\x1b[K[ .... ]  write    1/2  01 song1.flac")
 	for _, step := range []string{"[ OK ] measure replaygain for 2 tracks", "[ OK ] write cover.jpg", "[ OK ] write 2 files",
-		"[ OK ] rename 2 files", "[ OK ] move album"} {
+		"[ OK ] encode 2 files with flac -8", "[ OK ] rename 2 files", "[ OK ] move album"} {
 		assert.Contains(t, squash(stderr), step+"\n")
 	}
 	assert.Contains(t, out, ": 2 files written")
@@ -64,7 +66,7 @@ func TestFix(t *testing.T) {
 	code, out, _ = e.cmd(t, "fix", target)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, target+": up to date\n", out)
-	for _, tool := range []string{"tag", "art", "gain", "rename"} {
+	for _, tool := range []string{"tag", "art", "gain", "rename", "compress"} {
 		code, out, _ = e.cmd(t, tool, target)
 		assert.Equal(t, exitOK, code, tool)
 		assert.Equal(t, target+": up to date\n", out, tool)

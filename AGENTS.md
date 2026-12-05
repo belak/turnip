@@ -50,12 +50,12 @@ planning again changes nothing.
   applies a plan; goldens in `testdata/plans.golden`
 - `internal/gain` - the gain stage: cache keys from audio identities,
   measurement jobs, REPLAYGAIN_* tags; `Executor` measures and writes
-- `internal/fix` - composes the four stages into one plan and screen
-  (`Load` reads what rename, gain, and art need after tag's plan, `Make`
-  plans them), merges their edits into one write per file; `Executor`
-  applies in order (turnip.toml, ReplayGain measured, cover, one write
-  per file, renames); tests for idempotence and that fix's plan equals the
-  standalone stages'
+- `internal/fix` - composes the five stages into one plan and screen
+  (`Load` reads what rename, gain, art, and compress need after tag's
+  plan, `Make` plans them), merges their edits into one write per file;
+  `Executor` applies in order (turnip.toml, ReplayGain measured, cover,
+  one write per file, compression, renames); tests for idempotence and
+  that fix's plan equals the standalone stages'
 - `internal/compress` - the compress stage: encodes FLAC files again
   with `helpers.flac_args`, keeping a copy only if its audio is smaller;
   the size each settles on is cached by audio identity and arguments;

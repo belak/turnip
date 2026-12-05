@@ -7,6 +7,7 @@ import (
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/cache"
+	"github.com/belak/turnip/internal/compress"
 	"github.com/belak/turnip/internal/gain"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/rename"
@@ -19,12 +20,14 @@ type Executor struct {
 	Writer *retag.Writer
 	Cache  cache.Cache
 	RSGain gain.Measurer
+	// Jobs is how many files compress encodes at once; 0 is one per CPU.
+	Jobs int
 }
 
 // Apply writes a plan in order: turnip.toml, then ReplayGain measured
 // (read-only) when the cache lacks it, the cover file, one staged write
-// per file, and last the renames. It returns how many audio files it
-// wrote.
+// per file, compression, and last the renames. It returns how many audio
+// files it wrote, compression aside.
 func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	if len(p.Errors) > 0 {
 		return 0, errors.New(strings.Join(p.Errors, "; "))
@@ -40,7 +43,7 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		p = Compose(p.Tag, p.Rename, g, p.Art)
+		p = Compose(p.Tag, p.Rename, g, p.Art, p.Compress)
 		if len(p.Errors) > 0 {
 			return 0, errors.New(strings.Join(p.Errors, "; "))
 		}
@@ -57,6 +60,17 @@ func (e *Executor) Apply(ctx context.Context, p *Plan) (int, error) {
 	}
 	if ctx.Err() != nil {
 		return n, retag.ErrInterrupted
+	}
+	if p.Compress.Changes() {
+		// The writes changed the files' stat; flac keeps the tags they
+		// wrote.
+		if err := p.Compress.Restat(); err != nil {
+			return n, err
+		}
+		ce := &compress.Executor{FLAC: e.Writer.FLAC, Cache: e.Cache, Progress: e.Writer.Progress, Jobs: e.Jobs}
+		if _, err := ce.Apply(ctx, p.Compress); err != nil {
+			return n, err
+		}
 	}
 	return n, rename.Executor{Progress: e.Writer}.Apply(ctx, p.Rename)
 }

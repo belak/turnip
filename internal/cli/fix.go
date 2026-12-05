@@ -15,23 +15,40 @@ import (
 
 type fixOpts struct {
 	tagOpts
-	root string
+	root       string
+	noCompress bool
+}
+
+// compressFlag adds --no-compress.
+func (o *fixOpts) compressFlag(flags *ff.FlagSet) {
+	flags.BoolVar(&o.noCompress, 0, "no-compress", "leave the files compressed as they are, rather than with helpers.flac_args")
+}
+
+// compress is the flac arguments fix compresses with, nil for none.
+func (o fixOpts) compress(s *session) []string {
+	if o.noCompress {
+		return nil
+	}
+	return s.cfg.Helpers.FLACArgs
 }
 
 func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("fix").SetParent(parent)
 	var o fixOpts
 	o.flags(flags)
+	o.compressFlag(flags)
 	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
 	return &ff.Command{
 		Name:      "fix",
 		Usage:     "turnip fix [--release ID] [--local] [--refresh] [--root R] [-n] DIR",
-		ShortHelp: "run tag, art, gain, and rename on an album, with one approval",
-		LongHelp: "Plans tag, rename, gain, and art together and shows one change\n" +
-			"screen: the tag changes and renames, plus a line each for the cover\n" +
-			"and ReplayGain. On approval it writes turnip.toml, measures\n" +
-			"ReplayGain if the cache lacks it, writes each file once with its\n" +
-			"text tags, pictures, and gain tags together, and renames last.",
+		ShortHelp: "run tag, art, gain, compress, and rename on an album, with one approval",
+		LongHelp: "Plans tag, rename, gain, art, and compress together and shows one\n" +
+			"change screen: the tag changes and renames, plus a line each for the\n" +
+			"cover, ReplayGain, and compression. On approval it writes\n" +
+			"turnip.toml, measures ReplayGain if the cache lacks it, writes each\n" +
+			"file once with its text tags, pictures, and gain tags together,\n" +
+			"compresses with helpers.flac_args unless --no-compress, and renames\n" +
+			"last.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
@@ -51,17 +68,18 @@ type fixPlanner struct {
 }
 
 // fixEnv is what fix reads besides the album.
-func (s *session) fixEnv(root string, phase fix.Phase) (fix.Env, error) {
+func (s *session) fixEnv(root string, phase fix.Phase, compress []string) (fix.Env, error) {
 	r, err := paths.New(s.cfg.Paths)
 	if err != nil {
 		return fix.Env{}, usageErr(err)
 	}
-	return fix.Env{Cache: s.cache, CoverArt: s.mb, Paths: r, Policy: art.FromConfig(s.cfg.Art), Root: root, Phase: phase}, nil
+	return fix.Env{Cache: s.cache, CoverArt: s.mb, Paths: r, Policy: art.FromConfig(s.cfg.Art), Root: root, Phase: phase, Compress: compress}, nil
 }
 
-// newFixPlanner plans fix after tp's tag plan.
-func (s *session) newFixPlanner(ctx context.Context, tp *tagPlanner, root string, phase fix.Phase) (*fixPlanner, error) {
-	env, err := s.fixEnv(root, phase)
+// newFixPlanner plans fix after tp's tag plan, compressing with the flac
+// arguments compress, nil for none.
+func (s *session) newFixPlanner(ctx context.Context, tp *tagPlanner, root string, phase fix.Phase, compress []string) (*fixPlanner, error) {
+	env, err := s.fixEnv(root, phase, compress)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +130,7 @@ func (a *app) fix(ctx context.Context, arg string, o fixOpts) error {
 	if err != nil {
 		return err
 	}
-	fp, err := s.newFixPlanner(ctx, tp, root, fix.Standalone)
+	fp, err := s.newFixPlanner(ctx, tp, root, fix.Standalone, o.compress(s))
 	if err != nil {
 		return err
 	}

@@ -156,13 +156,39 @@ func screen(in Input, p *Plan) {
 	}
 	if len(lines) > 0 {
 		s.Sections = append(s.Sections, review.Section{Title: "COMPRESS", Lines: lines})
-		s.Steps = append(s.Steps, review.Step{
-			Phase:  "encode",
-			Action: retag.Files(len(p.Jobs)) + " with " + Settings(in.Args),
-			Lines:  []string{"each replaced only if smaller"},
-		})
 	}
+	s.Steps = p.Steps()
 	p.Screen = s
+}
+
+// Steps is the step that encodes the files again, if there are any.
+func (p *Plan) Steps() []review.Step {
+	if len(p.Jobs) == 0 {
+		return nil
+	}
+	return []review.Step{{
+		Phase:  "encode",
+		Action: retag.Files(len(p.Jobs)) + " with " + Settings(p.Args),
+		Lines:  []string{"each replaced only if smaller"},
+	}}
+}
+
+// Restat takes each job's file stat again, for a plan applied after
+// another write to the files, as fix's.
+func (p *Plan) Restat() error {
+	for i, j := range p.Jobs {
+		path := filepath.Join(p.Dir, j.Name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		size, err := audioSize(path)
+		if err != nil {
+			return err
+		}
+		p.Jobs[i].Size, p.Jobs[i].ModTime, p.Jobs[i].AudioSize = info.Size(), info.ModTime().UnixNano(), size
+	}
+	return nil
 }
 
 // Bytes formats a size in decimal units: "512 B", "3.4 MB", "1.2 GB".

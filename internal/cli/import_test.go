@@ -245,3 +245,22 @@ func TestImportRipChanged(t *testing.T) {
 	assert.True(t, os.IsNotExist(err))
 	assert.Equal(t, []string{marker.Library}, dirNames(t, e.root), "the staged copy is removed")
 }
+
+// TestImportCompress compresses the copy, unless --no-compress.
+func TestImportCompress(t *testing.T) {
+	e := newEnv(t)
+	src := e.rip(t, "a", 2)
+	code, out, stderr := e.cmd(t, "import", "-n", "--local", src)
+	assert.Equal(t, exitPending, code, stderr)
+	assert.Contains(t, out, "  encode   2 files with flac -8\n")
+	code, out, stderr = e.cmd(t, "import", "-n", "--local", "--no-compress", src)
+	assert.Equal(t, exitPending, code, stderr)
+	assert.NotContains(t, out, "encode")
+
+	code, _, stderr = e.answer(t, "a\n", "import", "--local", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, squash(stderr), "[ OK ] encode 2 files with flac -8")
+	code, out, _ = e.cmd(t, "compress", filepath.Join(e.root, "Artist", "Album (2000)"))
+	assert.Equal(t, exitOK, code)
+	assert.Contains(t, out, "up to date", "the copy was compressed")
+}

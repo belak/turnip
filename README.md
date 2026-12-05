@@ -93,12 +93,14 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
 - `import SRC` plans `fix` on a rip outside the library, copies it into
   the library with verified copies, checks the copy still matches what
   you approved, then fixes it and moves it into place. `--move` removes
-  the rip afterwards. Running it again finishes an interrupted import.
+  the rip afterwards, and `--no-compress` leaves the copy compressed as
+  the rip was. Running it again finishes an interrupted import.
   Its change screen also lists the album-wide tags that stay as they are,
   and each track's title and, when it differs from the album artist, its
   artist, so nothing looks missing when nothing changes.
-- `fix DIR` runs `tag`, `art`, `gain`, and `rename` together, with one
-  change screen and one write per file.
+- `fix DIR` runs `tag`, `art`, `gain`, `compress`, and `rename`
+  together, with one change screen and one write per file before
+  compressing. `--no-compress` leaves compression out.
 - `tag DIR` makes the tags match the release, plus any overrides in
   `turnip.toml`. The release is `--release`, else the one `turnip.toml` or
   the tags name, else a MusicBrainz search. Tags outside `tags.fields`
