@@ -225,17 +225,36 @@ func SplitFeatured(credits []Credit) (main, featured []Credit) {
 	return credits, nil
 }
 
+// specialPurpose are MusicBrainz's special purpose artists, whose own
+// names ("[theatre]") are placeholders: a credit names them as the release
+// printed them ("Company"). Various Artists is not one of them here, since
+// its own name is the one compilations are filed under.
+var specialPurpose = map[string]bool{
+	"66ea0139-149f-4a0c-8fbf-5ea9ec4a6e49": true, // [Disney]
+	"f731ccc4-e22a-43af-a747-64213329e088": true, // [anonymous]
+	"90068d37-bae7-4292-be4a-704c145bd616": true, // [church chimes]
+	"33cf029c-63b0-41a0-9855-be2a3665fb3b": true, // [data]
+	"314e1c25-dde7-4e4d-b2f4-0a7b9f7c56dc": true, // [dialogue]
+	"80a8851f-444c-4539-892b-ad2a49292aa9": true, // [language instruction]
+	"eec63d3c-3b81-4ad4-b1e4-7c147d4d2b61": true, // [no artist]
+	"a0ef7e1d-44ff-4039-9435-7d5fefdeecc9": true, // [theatre]
+	"9be7f096-97ec-4615-8957-8d40b5dcbc41": true, // [traditional]
+	"459a4aa6-b6b7-4c89-a42b-03acddbe1f80": true, // [unknown animal]
+	"125ec42a-7229-4250-afc5-e057484327fe": true, // [unknown]
+}
+
 // Flatten joins an artist credit the way beets did: each artist's own
-// name (not the credited name) followed by its join phrase. It also
-// returns the sort names joined the same way and the artist IDs.
+// name (not the credited name) followed by its join phrase, except that a
+// special purpose artist takes its credited name. It also returns the sort
+// names joined the same way and the artist IDs.
 func Flatten(credits []Credit) (name, sort string, ids []string) {
 	var n, s strings.Builder
 	for _, c := range credits {
 		artist := c.Artist.Name
-		if artist == "" {
-			artist = c.Name
-		}
 		sortName := c.Artist.SortName
+		if artist == "" || specialPurpose[c.Artist.ID] && c.Name != "" {
+			artist, sortName = c.Name, c.Name
+		}
 		if sortName == "" {
 			sortName = artist
 		}

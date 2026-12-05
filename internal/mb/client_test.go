@@ -166,6 +166,23 @@ func TestSearchQuery(t *testing.T) {
 	assert.Equal(t, 2, rs[0].TotalTracks())
 }
 
+// TestFlattenSpecialPurpose names a special purpose artist as credited,
+// and every other artist by its own name.
+func TestFlattenSpecialPurpose(t *testing.T) {
+	credits := []Credit{
+		{Name: "Kristin", JoinPhrase: " & ", Artist: Artist{ID: "c4e83a7a-24ba-4a5b-b9b5-8a9b9b3b0f58", Name: "Kristin Chenoweth", SortName: "Chenoweth, Kristin"}},
+		{Name: "Company", Artist: Artist{ID: "a0ef7e1d-44ff-4039-9435-7d5fefdeecc9", Name: "[theatre]", SortName: "[theatre]"}},
+	}
+	name, sort, ids := Flatten(credits)
+	assert.Equal(t, "Kristin Chenoweth & Company", name)
+	assert.Equal(t, "Chenoweth, Kristin & Company", sort)
+	assert.Equal(t, []string{"c4e83a7a-24ba-4a5b-b9b5-8a9b9b3b0f58", "a0ef7e1d-44ff-4039-9435-7d5fefdeecc9"}, ids)
+
+	credits[1].Name = ""
+	name, _, _ = Flatten(credits)
+	assert.Equal(t, "Kristin Chenoweth & [theatre]", name, "no credited name to use")
+}
+
 func TestSplitFeatured(t *testing.T) {
 	credit := func(parts ...string) []Credit {
 		var out []Credit
