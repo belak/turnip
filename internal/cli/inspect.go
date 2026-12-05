@@ -64,6 +64,7 @@ func (a *app) inspect(ctx context.Context, arg string) error {
 		}
 	}
 	fields := s.cfg.Tags.Fields
+	labels := intent.Labels(intent.Files(s.album), s.album.Values())
 	w := &errWriter{w: a.stdout}
 
 	// A broken turnip.toml is reported, not fatal: inspect is for
@@ -134,7 +135,7 @@ func (a *app) inspect(ctx context.Context, arg string) error {
 			}
 			set[name] = slices.Clone(v)
 		}
-		w.write(intent.RenderTable(fields, intent.Table{Key: f.AudioID, Comment: f.Name, Set: set}))
+		w.write(intent.RenderTable(fields, intent.Table{Key: f.AudioID, Comment: labels[i], Set: set}))
 	}
 	return w.err
 }

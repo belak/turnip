@@ -24,7 +24,7 @@ func TestInspect(t *testing.T) {
 		"[album]\nalbum       = \"Album\"\nalbumartist = \"Artist\"\n")
 	assert.Contains(t, out, "# file: 01 song1.flac\n# format: FLAC, ")
 	assert.Contains(t, out, "# tags:\n#   DATE = 2001\n#   TITLE = Song 1\n#   TRACKNUMBER = 1\n")
-	assert.Contains(t, out, "]   # 01 song1.flac\ndate   = \"2001\"\ntitle  = \"Song 1\"\nartist = \"Artist\"\nnumber = 1\n")
+	assert.Contains(t, out, "]   # 1. Song 1\ndate   = \"2001\"\ntitle  = \"Song 1\"\nartist = \"Artist\"\nnumber = 1\n")
 	assert.Contains(t, out, "# file: 02 song2.flac\n")
 	assert.Equal(t, before, hashTree(t, dir))
 
@@ -41,7 +41,7 @@ func TestInspect(t *testing.T) {
 	assert.NotContains(t, out, "# album:")
 	assert.NotContains(t, out, "turnip.toml has this table")
 	assert.Contains(t, out, "# tags:\n#   ALBUM = Album\n")
-	assert.Contains(t, out, "]   # 03 new.flac\ndate  = \"2010\"\ntitle = \"New\"\n")
+	assert.Contains(t, out, "]   # New\ndate  = \"2010\"\ntitle = \"New\"\n")
 
 	code, out, _ = e.cmd(t, "inspect", filepath.Join(dir, "01 song1.flac"))
 	assert.Equal(t, exitOK, code)

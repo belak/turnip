@@ -159,6 +159,32 @@ func Render(d Doc) []byte {
 	return []byte(b.String())
 }
 
+// Labels name each file's track for its table's heading comment: "3.
+// Title", or "1-3. Title" on a multi-disc album, from values aligned
+// with files, falling back to the file name without a title.
+func Labels(files []File, values []meta.Values) []string {
+	discs := 0
+	for _, v := range values {
+		discs = max(discs, v.Int("disc"))
+	}
+	out := make([]string, len(values))
+	for i, v := range values {
+		label := v.Get("title")
+		if label == "" {
+			label = files[i].Name
+		}
+		if v.Has("number") {
+			pos := strconv.Itoa(v.Int("number"))
+			if discs > 1 {
+				pos = strconv.Itoa(v.Int("disc")) + "-" + pos
+			}
+			label = pos + ". " + label
+		}
+		out[i] = label
+	}
+	return out
+}
+
 // RenderAlbum writes an [album] table as Render does, to paste into a
 // turnip.toml.
 func RenderAlbum(fields []string, l meta.Layer) []byte {

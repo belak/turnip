@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/belak/turnip/internal/intent"
@@ -296,31 +295,6 @@ func (pl *planner) editable(v meta.Values) meta.Values {
 	return out
 }
 
-// comments name each file's track after its table heading: "3. Title", or
-// "1-3. Title" on a multi-disc album, from values aligned with the files.
-func (pl *planner) comments(values []meta.Values) []string {
-	discs := 0
-	for _, v := range values {
-		discs = max(discs, v.Int("disc"))
-	}
-	out := make([]string, len(values))
-	for i, v := range values {
-		label := v.Get("title")
-		if label == "" {
-			label = pl.files[i].Name
-		}
-		if v.Has("number") {
-			pos := strconv.Itoa(v.Int("number"))
-			if discs > 1 {
-				pos = strconv.Itoa(v.Int("disc")) + "-" + pos
-			}
-			label = pos + ". " + label
-		}
-		out[i] = label
-	}
-	return out
-}
-
 // finish computes the effective fields and the tags they give, the
 // turnip.toml to write, and the screen.
 func (pl *planner) finish() {
@@ -372,11 +346,11 @@ func (pl *planner) finish() {
 
 	switch {
 	case pl.creating() && pl.in.Target.Local:
-		d := intent.Local(pl.files, pl.localValues(), pl.comments(p.Effective), pl.in.Fields)
+		d := intent.Local(pl.files, pl.localValues(), intent.Labels(pl.files, p.Effective), pl.in.Fields)
 		p.Proposed = intent.Render(d)
 		p.Intent = p.Proposed
 	case pl.creating():
-		d := intent.Released(pl.in.Release.ID, pl.files, pl.comments(p.Effective), pl.in.Fields)
+		d := intent.Released(pl.in.Release.ID, pl.files, intent.Labels(pl.files, p.Effective), pl.in.Fields)
 		d.Album = pl.album
 		for i := range d.Tables {
 			for j, f := range pl.files {
