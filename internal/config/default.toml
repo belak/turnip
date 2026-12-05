@@ -22,7 +22,7 @@ album = [
   'albumartist != "" ? albumartist : "Unknown Artist"',
   '(album != "" ? album : "Unknown Album") + (year > 0 ? " (" + pad(year, 4) + ")" : "")',
   '''(has_number ? (discs > 1 ? string(disc) + "." : "") + pad(number, 2) + ". " : "") + title +
-     (compilation ? " (" + artist + ")" : "")''',
+     (compilation && artist != "" ? " (" + artist + ")" : "")''',
 ]
 
 # ascii transliterates each path component to ASCII before the replacements

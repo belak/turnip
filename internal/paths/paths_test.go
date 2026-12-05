@@ -76,6 +76,8 @@ func goldenCases() []goldenCase {
 		{name: "compilation flag without Various Artists", album: compFlag},
 		{name: "Various Artists without MusicBrainz", album: album("Various Artists", "Tagged Only", "",
 			"1.1 Song // Someone")},
+		{name: "compilation track without an artist", album: album("Various Artists", "Sampler", "2015",
+			"1.1 Song // ", "1.2 Other // Someone")},
 		{name: "missing year", album: album("Artist", "Undated", "", "1.1 Song")},
 		{name: "unknown artist and album", album: album("", "", "", "1.1 Song")},
 		{name: "non-album bucket without numbers or year", album: album("OVERWERK", "[Non-Album Tracks]", "",
