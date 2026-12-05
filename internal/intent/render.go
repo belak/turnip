@@ -67,13 +67,11 @@ func Local(files []File, values []meta.Values, comments []string, fields []strin
 			d.Tables = append(d.Tables, Table{Key: g.key, Comment: g.comment, Set: meta.Layer{}})
 		}
 	}
+	shared := Shared(fields, values)
 	for _, f := range editable(fields) {
-		shared := f.Album && len(values) > 0 && !slices.ContainsFunc(values, func(v meta.Values) bool {
-			return !slices.Equal(v[f.Name], values[0][f.Name])
-		})
-		if shared {
-			if v := values[0][f.Name]; len(v) > 0 {
-				d.Album[f.Name] = slices.Clone(v)
+		if v, ok := shared[f.Name]; ok {
+			if len(v) > 0 {
+				d.Album[f.Name] = v
 			}
 			continue
 		}
@@ -84,6 +82,25 @@ func Local(files []File, values []meta.Values, comments []string, fields []strin
 		}
 	}
 	return d
+}
+
+// Shared returns the album-level editable fields in fields that hold the
+// same values on every file (aligned with values), empty ones included:
+// the fields a local album's turnip.toml sets under [album].
+func Shared(fields []string, values []meta.Values) meta.Layer {
+	out := meta.Layer{}
+	if len(values) == 0 {
+		return out
+	}
+	for _, f := range editable(fields) {
+		same := !slices.ContainsFunc(values, func(v meta.Values) bool {
+			return !slices.Equal(v[f.Name], values[0][f.Name])
+		})
+		if f.Album && same {
+			out[f.Name] = slices.Clone(values[0][f.Name])
+		}
+	}
+	return out
 }
 
 type group struct {
@@ -139,6 +156,24 @@ func Render(d Doc) []byte {
 		b.WriteString("\n" + heading(t.Key, t.Comment) + "\n")
 		writeLayer(&b, d.Fields, t.Set)
 	}
+	return []byte(b.String())
+}
+
+// RenderAlbum writes an [album] table as Render does, to paste into a
+// turnip.toml.
+func RenderAlbum(fields []string, l meta.Layer) []byte {
+	var b strings.Builder
+	b.WriteString("[album]\n")
+	writeLayer(&b, fields, l)
+	return []byte(b.String())
+}
+
+// RenderTable writes one [track] table as Render does, to paste into a
+// turnip.toml.
+func RenderTable(fields []string, t Table) []byte {
+	var b strings.Builder
+	b.WriteString(heading(t.Key, t.Comment) + "\n")
+	writeLayer(&b, fields, t.Set)
 	return []byte(b.String())
 }
 

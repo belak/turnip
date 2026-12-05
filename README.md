@@ -141,6 +141,9 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   whose files are as they were at the last sync is not read again
   (`--full` reads it). `-y` applies without asking, for cron; `--mirror
   NAME` syncs another mirror; `--init` marks a new mirror's root.
+- `inspect DIR|FILE` prints each audio file's format, audio ID, tags,
+  and pictures, then a `[track]` table of its values to paste into
+  `turnip.toml`. For a directory, what every file shares comes first.
 - `doctor` checks the config, that `flac`, `rsgain`, and `lame` run, and
   that the roots hold their markers.
 
@@ -178,8 +181,10 @@ duration_tolerance = "10s"
 ```
 
 A local album (`mb_release = ""`, from `tag --local`) has no release, and
-its `turnip.toml` holds every value. `gain = "track"` and `art = "track"`
-switch those tools from album to per-track mode.
+its `turnip.toml` holds every value. A file added later keeps its own
+tags until it has a table; `turnip inspect FILE` prints one to paste in.
+`gain = "track"` and `art = "track"` switch those tools from album to
+per-track mode.
 
 ## Configuration
 
