@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -29,6 +30,18 @@ func TestMain(m *testing.M) {
 		os.Exit(testEditor(os.Args[2], os.Args[3]))
 	}
 	if os.Getenv("TURNIP_TEST_MAIN") == "1" {
+		// As cmd/turnip does, so an interrupt cancels the run.
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if point := os.Getenv("TURNIP_TEST_INTERRUPT"); point != "" {
+			crash.SetHook(func(p string) {
+				if p == point {
+					_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+					// Let the interrupt land before going on.
+					<-ctx.Done()
+				}
+			})
+		}
 		if point := os.Getenv("TURNIP_TEST_CRASH"); point != "" {
 			crash.SetHook(func(p string) {
 				if p == point {
@@ -39,7 +52,7 @@ func TestMain(m *testing.M) {
 				}
 			})
 		}
-		os.Exit(Run(context.Background(), os.Args[1:], IO{
+		os.Exit(Run(ctx, os.Args[1:], IO{
 			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
 			TTY: os.Getenv("TURNIP_TEST_TTY") == "1",
 			MusicBrainz: &MusicBrainz{
@@ -116,6 +129,24 @@ func (e *env) crashAt(t *testing.T, point, input string, args ...string) string 
 	status, _ := exit.Sys().(syscall.WaitStatus)
 	assert.True(t, status.Signaled() && status.Signal() == syscall.SIGKILL, "turnip did not die at %s: %v\n%s", point, err, out)
 	return string(out)
+}
+
+// interruptAt runs turnip in a subprocess on a terminal that gets SIGINT,
+// as from ^C, at a point, and returns its exit code and output.
+func (e *env) interruptAt(t *testing.T, point, input string, args ...string) (int, string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"--config", e.config}, args...)...)
+	cmd.Env = append(os.Environ(), "TURNIP_TEST_MAIN=1", "TURNIP_TEST_INTERRUPT="+point, "TURNIP_TEST_TTY=1",
+		"TURNIP_TEST_MB_URL="+mbService.URL, "TURNIP_TEST_CAA_URL="+mbService.CoverArtURL)
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.CombinedOutput()
+	code := 0
+	if exit, ok := err.(*exec.ExitError); ok {
+		code = exit.ExitCode()
+	} else {
+		assert.NoError(t, err)
+	}
+	return code, string(out)
 }
 
 // rip writes an album of n tracks under dir/rips/rel and returns its

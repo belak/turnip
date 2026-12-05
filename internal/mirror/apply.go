@@ -164,7 +164,7 @@ func (e *Executor) Apply(ctx context.Context, plans []*Plan) (Result, error) {
 		}
 	}
 
-	if err := e.encodeAll(ctx, albums, &res, fail); err != nil {
+	if err := e.encodeAll(ctx, albums, &res); err != nil {
 		return res, err
 	}
 	return res, nil
@@ -310,8 +310,10 @@ func (e *Executor) prune(dir string) error {
 }
 
 // encodeAll encodes every album's files, e.Jobs at a time, calling Done
-// for each album as its last file is in place.
-func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Result, fail func(*albumState, error)) error {
+// for each album as its last file is in place. When ctx is cancelled the
+// failures are not reported: on a terminal, ^C reaches flac and lame too,
+// which can fail before the cancel is seen.
+func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Result) error {
 	type task struct {
 		a *albumState
 		j Job
@@ -366,18 +368,24 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 				results <- result{t.a, errSkipped}
 				continue
 			}
-			e.item(path.Join(t.a.p.Rel, t.j.To))
-			tasks <- t
+			select {
+			case tasks <- t:
+				e.item(path.Join(t.a.p.Rel, t.j.To))
+			case <-ctx.Done():
+				return
+			}
 		}
 	}()
+	var failures []error
 	for r := range results {
 		mu.Lock()
 		r.a.encoding--
 		switch {
 		case r.err == nil:
 			res.Encoded++
-		case r.err != errSkipped && ctx.Err() == nil:
-			fail(r.a, r.err)
+		case r.err != errSkipped && r.a.err == nil:
+			r.a.err = r.err
+			failures = append(failures, fmt.Errorf("%s: %w", r.a.p.Rel, r.err))
 		}
 		done := r.a.err == nil && r.a.encoding == 0 && ctx.Err() == nil
 		mu.Unlock()
@@ -388,6 +396,7 @@ func (e *Executor) encodeAll(ctx context.Context, albums []*albumState, res *Res
 	if ctx.Err() != nil {
 		return retag.ErrInterrupted
 	}
+	res.Failed = append(res.Failed, failures...)
 	return nil
 }
 

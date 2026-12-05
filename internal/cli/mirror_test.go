@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -88,6 +89,32 @@ func TestMirrorCrash(t *testing.T) {
 		names = append(names, e.Name())
 	}
 	assert.Equal(t, []string{"01 song1.mp3", "02 song2.mp3"}, names, "the staging is cleared")
+}
+
+// TestMirrorInterrupted stops a sync with ^C after its first file is in
+// place: the file is complete, nothing else is left, and the next sync
+// encodes only the rest.
+func TestMirrorInterrupted(t *testing.T) {
+	e, mp3 := mirrorEnv(t)
+	writeAlbum(t, filepath.Join(e.root, "Artist", "Other"), 2)
+	code, out := e.interruptAt(t, crash.Encoded, "a\n", "mirror", "--jobs", "1")
+	assert.Equal(t, exitFailure, code, out)
+	assert.Contains(t, out, "turnip: interrupted")
+	assert.NotContains(t, out, "not synced")
+	var names []string
+	err := filepath.WalkDir(mp3, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && p != mp3 {
+			rel, _ := filepath.Rel(mp3, p)
+			names = append(names, rel)
+		}
+		return err
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"Artist", "Artist/Album", "Artist/Album/01 song1.mp3", "Artist/Other"}, names, "no staging left")
+
+	code, out, stderr := e.cmd(t, "mirror", "-y")
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, mp3+": 3 files encoded")
 }
 
 // TestMirrorSkipsAlbum syncs the albums it can; one it cannot is shown,
