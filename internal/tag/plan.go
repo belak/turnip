@@ -363,6 +363,7 @@ func (pl *planner) finish() {
 				want[tag] = v
 			}
 		}
+		want = tags.Storable(f.Name, want)
 		pl.want[i] = want
 		if !tags.SameTags(textTags(f.Tags), want) {
 			p.Edits = append(p.Edits, retag.For(f, tags.Change{Text: want}))

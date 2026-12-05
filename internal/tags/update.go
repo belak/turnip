@@ -3,6 +3,7 @@ package tags
 import (
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -115,6 +116,23 @@ func Update(path string, c Change) error {
 		}
 	}
 	return nil
+}
+
+// Storable returns the text tags as a file of this name holds them once
+// written. TagLib writes no ID3v2 track number of 0, so an MP3's pregap
+// track has none; a FLAC holds every tag.
+func Storable(name string, t map[string][]string) map[string][]string {
+	v := t["TRACKNUMBER"]
+	if !strings.EqualFold(filepath.Ext(name), ".mp3") || len(v) == 0 {
+		return t
+	}
+	// "0", "00", or "0/12".
+	if n, _, _ := strings.Cut(v[0], "/"); strings.Trim(n, "0") != "" {
+		return t
+	}
+	out := maps.Clone(t)
+	delete(out, "TRACKNUMBER")
+	return out
 }
 
 // SameTags reports whether two tag maps hold the same tags and values.

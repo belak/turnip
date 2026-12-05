@@ -324,3 +324,18 @@ func TestSyncCopiesLossy(t *testing.T) {
 	assert.Equal(t, mirror.Result{Written: 1}, res)
 	assert.Equal(t, []string{"Bonus Track"}, readMP3(t, dst).Tags["TITLE"])
 }
+
+// TestSyncPregap mirrors a pregap track, number 0, which an MP3 holds no
+// track number for.
+func TestSyncPregap(t *testing.T) {
+	w := newWorld(t)
+	fixture.FLAC{
+		Tags: fixture.Tags("TITLE", "Intro", "TRACKNUMBER", "0", "TRACKTOTAL", "2", "ALBUM", "Album", "ALBUMARTIST", "Artist"),
+		Tone: 1200,
+	}.Write(t, filepath.Join(w.library, "Artist", "Album", "00. Intro.flac"))
+	res := w.sync(t)
+	assert.Equal(t, 3, res.Encoded)
+	f := readMP3(t, filepath.Join(w.root, "Artist", "Album", "00. Intro.mp3"))
+	assert.Equal(t, []string{"Intro"}, f.Tags["TITLE"])
+	assert.Zero(t, f.Tags["TRACKNUMBER"])
+}

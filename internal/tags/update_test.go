@@ -91,3 +91,22 @@ func TestApply(t *testing.T) {
 	got := tags.Change{Text: map[string][]string{"ALBUM": {"b"}, "REPLAYGAIN_X": {"ignored"}}}.Apply(cur)
 	assert.Equal(t, map[string][]string{"ALBUM": {"b"}, "REPLAYGAIN_ALBUM_GAIN": {"1"}}, got)
 }
+
+// TestStorable matches what an MP3 holds once written: no track number
+// of 0, as TagLib writes none.
+func TestStorable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "00. Intro.mp3")
+	fixture.FLAC{}.WriteMP3(t, path)
+	for _, want := range []map[string][]string{
+		{"TITLE": {"Intro"}, "TRACKNUMBER": {"0/12"}, "DISCNUMBER": {"1/2"}},
+		{"TITLE": {"Intro"}, "TRACKNUMBER": {"00"}, "DISCNUMBER": {"0"}},
+		{"TITLE": {"One"}, "TRACKNUMBER": {"1/12"}},
+	} {
+		assert.NoError(t, tags.Update(path, tags.Change{Text: want}))
+		f, err := tags.Read(path)
+		assert.NoError(t, err)
+		assert.Equal(t, tags.Storable(path, want), f.Tags, "%v", want)
+	}
+	flac := map[string][]string{"TRACKNUMBER": {"0"}}
+	assert.Equal(t, flac, tags.Storable("00. Intro.flac", flac), "a FLAC holds it")
+}

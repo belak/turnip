@@ -283,7 +283,7 @@ func Tags(f inspect.File, encoder string) map[string][]string {
 	}
 	out[SourceTag] = []string{f.AudioID}
 	out[EncoderTag] = []string{encoder}
-	return out
+	return tags.Storable(Name(f.Name), out)
 }
 
 // Hash is the hex SHA-256 of data, as Dest records the covers.
