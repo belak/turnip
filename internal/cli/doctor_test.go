@@ -24,7 +24,7 @@ func TestDoctor(t *testing.T) {
 	assert.NoError(t, os.Mkdir(player, 0o755))
 	code, out, _ = e.cmd(t, "doctor")
 	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, squash(out), "FAIL mirror default "+player+" no .turnip-mirror; turnip mirror --init --mirror default marks it")
+	assert.Contains(t, squash(out), "FAIL mirror default "+player+" no .turnip-mirror; turnip init --mirror default marks it")
 
 	e.writeConfig(t, "[helpers]\nrsgain = \"/nonexistent/rsgain\"\n")
 	code, out, _ = e.cmd(t, "doctor")

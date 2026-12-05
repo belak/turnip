@@ -139,7 +139,7 @@ type Plan struct {
 	// text the user saved in the editor. Nil leaves the file alone.
 	Intent  []byte
 	Created bool
-	// Proposed is the turnip.toml the editor opens and tag --init
+	// Proposed is the turnip.toml the editor opens and tag --write-toml
 	// writes: the file on disk or saved, else the one turnip would
 	// create, written or not.
 	Proposed []byte

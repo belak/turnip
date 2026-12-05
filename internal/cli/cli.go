@@ -216,6 +216,13 @@ var commandGroups = []struct {
 // in place of one list, aligned across the groups.
 func help(cmd *ff.Command) ffhelp.Help {
 	h := ffhelp.Command(cmd)
+	// ff takes a flag's placeholder from `backticks` in its usage, and
+	// leaves them in.
+	for i := range h {
+		for j, line := range h[i].Lines {
+			h[i].Lines[j] = strings.ReplaceAll(line, "`", "")
+		}
+	}
 	if cmd.GetParent() != nil {
 		return h
 	}

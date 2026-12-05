@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/peterbourgon/ff/v4"
+
 	"github.com/belak/turnip/internal/crash"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/review"
@@ -34,8 +36,23 @@ type reviewLoop struct {
 	apply     func(ctx context.Context) error
 	// editFile is the editor's file, kept when the user quits.
 	editFile string
-	// yes applies without asking, and yesFlag says the command offers it.
-	yes, yesFlag bool
+}
+
+// describedFlag adds a flag whose usage says what its default means, which
+// ff would otherwise print as "(default: 0)".
+func describedFlag(fs *ff.FlagSet, cfg ff.FlagConfig) {
+	cfg.NoDefault = true
+	if _, err := fs.AddFlag(cfg); err != nil {
+		panic(err)
+	}
+}
+
+// approval is -n and -y, which every command with a change screen takes.
+type approval struct{ dryRun, yes bool }
+
+func (o *approval) approvalFlags(fs *ff.FlagSet) {
+	fs.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	fs.BoolVar(&o.yes, 'y', "yes", "apply without asking, on a terminal or not")
 }
 
 // screen is what the review loop shows.
@@ -97,7 +114,7 @@ func (a *app) show(s screen, all bool) {
 // runReview drives the loop: a plan with nothing to do is up to date,
 // -n shows and stops, without a terminal nothing is applied, and on one
 // the user picks apply, edit, release, quit (errQuit), or show all.
-func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
+func (a *app) runReview(ctx context.Context, l *reviewLoop, ap approval) error {
 	if s, changes := l.screen(); !changes {
 		if errs, warnings := s.problems(); len(errs) == 0 {
 			fmt.Fprintf(a.stdout, "%s: up to date\n", s.place())
@@ -119,21 +136,19 @@ func (a *app) runReview(ctx context.Context, l *reviewLoop, dryRun bool) error {
 		hasErrors := len(errs) > 0
 		a.show(s, all)
 		switch {
-		case hasErrors && (dryRun || !a.tty || l.yes):
+		case hasErrors && (ap.dryRun || !a.tty || ap.yes):
 			return errShown
-		case dryRun && changes:
+		case ap.dryRun && changes:
 			return errPending
-		case dryRun:
+		case ap.dryRun:
 			return nil
-		case l.yes:
+		case ap.yes:
 			if err := l.apply(ctx); err != nil {
 				return failureErr(err)
 			}
 			return nil
-		case !a.tty && l.yesFlag:
-			return failureErr(errors.New("approving a change needs a terminal; use -n to preview, or -y to apply"))
 		case !a.tty:
-			return failureErr(errors.New("approving a change needs a terminal; use -n to preview"))
+			return failureErr(errors.New("approving a change needs a terminal; use -n to preview, or -y to apply"))
 		}
 		var choices []choice
 		if !hasErrors {

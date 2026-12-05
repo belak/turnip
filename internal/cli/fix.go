@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/peterbourgon/ff/v4"
+	"github.com/peterbourgon/ff/v4/ffval"
 
 	"github.com/belak/turnip/internal/art"
 	"github.com/belak/turnip/internal/fix"
@@ -33,16 +34,15 @@ func (o fixOpts) compress(s *session) []string {
 func (a *app) fixCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("fix").SetParent(parent)
 	var o fixLibOpts
-	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
-	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
-	flags.BoolVar(&o.yes, 'y', "yes", "apply without asking, on a terminal or not")
+	flags.StringVar(&o.root, 0, "root", "", "use `ROOT` as the library root (default paths.root)")
+	o.approvalFlags(flags)
 	flags.BoolVar(&o.refresh, 0, "refresh", "fetch each release again and show what MusicBrainz changed")
 	flags.BoolVar(&o.full, 0, "full", "read every album, even those unchanged since the last fix")
 	flags.BoolVar(&o.noCompress, 0, "no-compress", "leave the files compressed as they are, rather than with helpers.flac_args")
-	flags.IntVar(&o.jobs, 0, "jobs", 0, "compress `N` files at once (default one per CPU)")
+	describedFlag(flags, ff.FlagConfig{LongName: "jobs", Placeholder: "N", Value: ffval.NewValue(&o.jobs), Usage: "compress N files at once (default one per CPU)"})
 	return &ff.Command{
 		Name:      "fix",
-		Usage:     "turnip fix [-n] [-y] [--refresh] [--full] [--no-compress] [--jobs N] [--root R] [PATH...]",
+		Usage:     "turnip fix [FLAGS] [PATH...]",
 		ShortHelp: "bring albums in the library up to date",
 		LongHelp: "Brings albums up to date by running tag, art, gain, compress, and\n" +
 			"rename on each, with one change screen for all of them. With no PATH\n" +

@@ -70,7 +70,7 @@ func TestTagReleaseAndLocal(t *testing.T) {
 
 	// With turnip.toml, it settles the release: another one, or local, is
 	// refused with what to do instead.
-	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	code, _, stderr = e.cmd(t, "tag", "--write-toml", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	code, _, stderr = e.cmd(t, "tag", "-n", "--release", testkit.MBID(2), dir)
 	assert.Equal(t, exitUsage, code)
@@ -226,7 +226,7 @@ func TestTagRefresh(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
 	code, _, stderr := e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	code, _, stderr = e.cmd(t, "tag", "--write-toml", dir)
 	assert.Equal(t, exitOK, code, stderr)
 
 	code, out, _ := e.cmd(t, "tag", "--refresh", "-n", dir)
@@ -387,12 +387,12 @@ func TestTagInit(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "GENRE", "Rock")
 	before := hashTree(t, dir)
 
-	code, out, stderr := e.cmd(t, "tag", "--init", "-n", dir)
+	code, out, stderr := e.cmd(t, "tag", "--write-toml", "-n", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, `mb_release = "`+testkit.MBID(1)+`"`)
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
 
-	code, out, stderr = e.cmd(t, "tag", "--init", "--keep", "genre", dir)
+	code, out, stderr = e.cmd(t, "tag", "--write-toml", "--keep", "genre", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, dir+": turnip.toml written\n", out)
 	text := readFile(t, filepath.Join(dir, "turnip.toml"))
@@ -400,15 +400,15 @@ func TestTagInit(t *testing.T) {
 	assert.Contains(t, text, "[album]\ngenre = \"Rock\"\n")
 	assert.Equal(t, []string{"Song 1"}, readTags(t, filepath.Join(dir, "01 song1.flac"))["TITLE"], "no tags written")
 
-	code, _, stderr = e.cmd(t, "tag", "--init", dir)
+	code, _, stderr = e.cmd(t, "tag", "--write-toml", dir)
 	assert.Equal(t, exitUsage, code)
 	assert.Contains(t, stderr, "already has turnip.toml")
 
 	other := e.rip(t, "b", 2)
-	code, _, stderr = e.answer(t, "", "tag", "--init", other)
+	code, _, stderr = e.answer(t, "", "tag", "--write-toml", other)
 	assert.Equal(t, exitUsage, code, "no prompt, even on a terminal")
 	assert.Contains(t, stderr, "no release in the tags; pass --release ID or --local")
-	code, _, stderr = e.cmd(t, "tag", "--init", "--local", other)
+	code, _, stderr = e.cmd(t, "tag", "--write-toml", "--local", other)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, readFile(t, filepath.Join(other, "turnip.toml")), `mb_release = ""`)
 }

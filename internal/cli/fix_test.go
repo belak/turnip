@@ -180,7 +180,7 @@ func TestFixMixed(t *testing.T) {
 	player := filepath.Join(e.dir, "player")
 	assert.NoError(t, os.Mkdir(player, 0o755))
 	e.writeConfig(t, "[mirrors.default]\nroot = \""+player+"\"\n")
-	code, _, stderr = e.cmd(t, "mirror", "--init")
+	code, _, stderr = e.cmd(t, "init", "--mirror", "default")
 	assert.Equal(t, exitOK, code, stderr)
 	code, out, stderr = e.cmd(t, "mirror", "-y")
 	assert.Equal(t, exitOK, code, stderr)

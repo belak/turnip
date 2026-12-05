@@ -28,9 +28,10 @@ import (
 const fixSnapshotVersion = 2
 
 type fixLibOpts struct {
-	root                                   string
-	jobs                                   int
-	refresh, dryRun, yes, full, noCompress bool
+	root                      string
+	jobs                      int
+	refresh, full, noCompress bool
+	approval
 }
 
 // fixTarget is one album of a library-wide fix: where it is, the name the
@@ -130,9 +131,7 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 		at, _ = inspect.Dir(args[0])
 	}
 	err = a.runReview(ctx, &reviewLoop{
-		view:    func() (screen, bool) { return libraryScreen{&lib, at, "not fixed"}, len(targets) > 0 },
-		yes:     o.yes,
-		yesFlag: true,
+		view: func() (screen, bool) { return libraryScreen{&lib, at, "not fixed"}, len(targets) > 0 },
 		apply: func(ctx context.Context) error {
 			var failed []error
 			fixed := 0
@@ -181,7 +180,7 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 			}
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 	// Albums left out for errors fail the run, once the others are done.
 	skipped := 0
 	for _, al := range lib.Albums {

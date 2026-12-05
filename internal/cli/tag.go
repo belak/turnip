@@ -16,12 +16,12 @@ import (
 )
 
 type tagOpts struct {
-	release string
-	local   bool
-	refresh bool
-	keep    string
-	init    bool
-	dryRun  bool
+	release   string
+	local     bool
+	refresh   bool
+	keep      string
+	writeTOML bool
+	approval
 }
 
 func (o tagOpts) request() (tag.Request, error) {
@@ -48,7 +48,7 @@ func (o *tagOpts) flags(fs *ff.FlagSet) {
 	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release `ID`")
 	fs.BoolVar(&o.local, 0, "local", "tag without a release: turnip.toml holds every value")
 	fs.BoolVar(&o.refresh, 0, "refresh", "fetch the release again and show what MusicBrainz changed")
-	fs.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	o.approvalFlags(fs)
 }
 
 // keepFlag adds --keep, which fix does not take.
@@ -56,9 +56,9 @@ func (o *tagOpts) keepFlag(fs *ff.FlagSet) {
 	fs.StringVar(&o.keep, 0, "keep", "", "seed `FIELDS` (comma-separated) as overrides from the current tags")
 }
 
-// initFlag adds --init, which only tag takes.
-func (o *tagOpts) initFlag(fs *ff.FlagSet) {
-	fs.BoolVar(&o.init, 0, "init", "only write a new turnip.toml, without asking; -n prints it")
+// writeTOMLFlag adds --write-toml, which only tag takes.
+func (o *tagOpts) writeTOMLFlag(fs *ff.FlagSet) {
+	fs.BoolVar(&o.writeTOML, 0, "write-toml", "only write a new turnip.toml, without asking; -n prints it")
 }
 
 func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
@@ -66,10 +66,10 @@ func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 	var o tagOpts
 	o.flags(flags)
 	o.keepFlag(flags)
-	o.initFlag(flags)
+	o.writeTOMLFlag(flags)
 	return &ff.Command{
 		Name:      "tag",
-		Usage:     "turnip tag [--release ID] [--local] [--refresh] [--keep FIELDS] [--init] [-n] DIR",
+		Usage:     "turnip tag [FLAGS] DIR",
 		ShortHelp: "choose an album's release and make its tags match",
 		LongHelp: "Chooses an album's release and makes its tags match it, plus the\n" +
 			"overrides in turnip.toml. The release is --release, else the one\n" +
@@ -100,7 +100,7 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	if err != nil {
 		return err
 	}
-	if o.init {
+	if o.writeTOML {
 		return a.initIntent(ctx, s, req, o)
 	}
 	tp, err := a.newTagPlanner(ctx, s, req, o.refresh)
@@ -125,7 +125,7 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 			a.applied(tp.plan.Dir, tp.plan.Intent != nil, n)
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 }
 
 // initIntent writes the turnip.toml tag would create, without the

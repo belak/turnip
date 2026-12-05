@@ -14,11 +14,11 @@ import (
 
 func (a *app) gainCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("gain").SetParent(parent)
-	var dryRun bool
-	flags.BoolVar(&dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	var ap approval
+	ap.approvalFlags(flags)
 	return &ff.Command{
 		Name:      "gain",
-		Usage:     "turnip gain [-n] DIR",
+		Usage:     "turnip gain [FLAGS] DIR",
 		ShortHelp: "measure ReplayGain and write its tags",
 		LongHelp: "Measures ReplayGain with rsgain and writes the REPLAYGAIN_* tags:\n" +
 			"track and album gain, or only track gain with gain = \"track\" in\n" +
@@ -29,12 +29,12 @@ func (a *app) gainCommand(parent *ff.FlagSet) *ff.Command {
 			if len(args) != 1 {
 				return usageErr(errors.New("gain needs one DIR"))
 			}
-			return a.gain(ctx, args[0], dryRun)
+			return a.gain(ctx, args[0], ap)
 		},
 	}
 }
 
-func (a *app) gain(ctx context.Context, arg string, dryRun bool) error {
+func (a *app) gain(ctx context.Context, arg string, ap approval) error {
 	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
@@ -62,5 +62,5 @@ func (a *app) gain(ctx context.Context, arg string, dryRun bool) error {
 			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(n, "file", "files"))
 			return nil
 		},
-	}, dryRun)
+	}, ap)
 }

@@ -20,7 +20,7 @@ featured_artists = "artist"
 # wrap(before, x, after) is x between the two or "" when x is empty or
 # zero, paren(x) is wrap(" (", x, ")"), and pad(n, width) zero-pads. root
 # is where rename, fix, and import put albums; ~ expands. It has no
-# default, and `turnip init` marks it as the library.
+# default, and `turnip init --library` marks it as the library.
 [paths]
 root = ""
 album = [
@@ -148,7 +148,7 @@ exclude_sidecars = ["*.m3u", "*.m3u8"]
 
 # Mirrors are converted copies of the library, by name, with its layout:
 # `turnip mirror` keeps mirrors.default in sync, and --mirror NAME another.
-# A mirror needs a root, marked with `turnip mirror --init`; the keys it
+# A mirror needs a root, marked with `turnip init --mirror NAME`; the keys it
 # leaves out are as shown.
 #
 # [mirrors.default]

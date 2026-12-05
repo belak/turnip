@@ -21,7 +21,7 @@ func mirrorEnv(t *testing.T) (*env, string) {
 	mp3 := filepath.Join(e.dir, "player")
 	assert.NoError(t, os.MkdirAll(mp3, 0o755))
 	e.writeConfig(t, "[mirrors.default]\nroot = \""+mp3+"\"\n")
-	code, out, stderr := e.cmd(t, "mirror", "--init")
+	code, out, stderr := e.cmd(t, "init", "--mirror", "default")
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, mp3+": marked as mirror default\n", out)
 	return e, mp3
@@ -78,28 +78,30 @@ func TestMirrorUsage(t *testing.T) {
 // share leaves it, or with another mirror's.
 func TestMirrorMarker(t *testing.T) {
 	e, mp3 := mirrorEnv(t)
-	code, out, _ := e.cmd(t, "mirror", "--init")
+	code, out, _ := e.cmd(t, "init", "--mirror", "default")
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, mp3+": already marked as mirror default\n", out)
 
 	assert.NoError(t, os.Remove(filepath.Join(mp3, marker.Mirror)))
 	code, _, stderr := e.cmd(t, "mirror", "-n")
 	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stderr, "mirror default: no .turnip-mirror in "+mp3+"; is it mounted? (turnip mirror --init marks a new mirror)")
+	assert.Contains(t, stderr, "mirror default: no .turnip-mirror in "+mp3+"; is it mounted? (turnip init --mirror default marks a new mirror)")
 
 	e.writeConfig(t, "[mirrors.default]\nroot = \""+mp3+"\"\n[mirrors.car]\nroot = \""+mp3+"\"\n")
-	code, _, _ = e.cmd(t, "mirror", "--init", "--mirror", "car")
+	code, _, _ = e.cmd(t, "init", "--mirror", "car")
 	assert.Equal(t, exitOK, code)
 	code, _, stderr = e.cmd(t, "mirror", "-n")
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, `is marked "car", not "default"`)
-	code, _, stderr = e.cmd(t, "mirror", "--init")
+	code, _, stderr = e.cmd(t, "init", "--mirror", "default")
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, `is marked "car", not "default"`)
 
-	code, _, stderr = e.cmd(t, "mirror", "--init", "-y")
-	assert.Equal(t, exitUsage, code)
-	assert.Contains(t, stderr, "--init only marks")
+	for _, args := range [][]string{{"init"}, {"init", "--library", "--mirror", "car"}} {
+		code, _, stderr = e.cmd(t, args...)
+		assert.Equal(t, exitUsage, code)
+		assert.Contains(t, stderr, "init needs one of --library, --root ROOT, or --mirror NAME")
+	}
 }
 
 // TestMirrorCrash kills a sync after its first file is in place; the next

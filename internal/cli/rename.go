@@ -17,18 +17,18 @@ import (
 )
 
 type renameOpts struct {
-	root   string
-	dryRun bool
+	root string
+	approval
 }
 
 func (a *app) renameCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("rename").SetParent(parent)
 	var o renameOpts
-	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
-	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	flags.StringVar(&o.root, 0, "root", "", "use `ROOT` as the library root (default paths.root)")
+	o.approvalFlags(flags)
 	return &ff.Command{
 		Name:      "rename",
-		Usage:     "turnip rename [--root R] [-n] DIR",
+		Usage:     "turnip rename [FLAGS] DIR",
 		ShortHelp: "move an album and its files to their template paths",
 		LongHelp: "Moves the album to its path under the root and renames its files, as\n" +
 			"paths.album renders them from the tags as they are now. Other files\n" +
@@ -56,7 +56,7 @@ func libraryRoot(flag, configured string) (string, error) {
 	}
 	if err := marker.Check(root, marker.Library, marker.LibraryContent); err != nil {
 		if errors.Is(err, marker.ErrMissing) {
-			return "", failureErr(fmt.Errorf("no %s in %s; is it mounted? (turnip init marks a new library)", marker.Library, root))
+			return "", failureErr(fmt.Errorf("no %s in %s; is it mounted? (turnip init --library marks a new library)", marker.Library, root))
 		}
 		return "", failureErr(err)
 	}
@@ -116,7 +116,7 @@ func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
 			a.renamed(p)
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 }
 
 func (a *app) renamed(p *rename.Plan) {

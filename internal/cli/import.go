@@ -28,12 +28,12 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	o.flags(flags)
 	o.keepFlag(flags)
 	o.compressFlag(flags)
-	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
+	flags.StringVar(&o.root, 0, "root", "", "use `ROOT` as the library root (default paths.root)")
 	flags.BoolVar(&o.move, 0, "move", "remove what was copied from the rip once the import is done (default import.move)")
 	flags.BoolVar(&o.copy, 0, "copy", "leave the rip as it is, whatever import.move says")
 	return &ff.Command{
 		Name:      "import",
-		Usage:     "turnip import [--release ID] [--local] [--keep FIELDS] [--move | --copy] [--no-compress] [--root R] [-n] SRC",
+		Usage:     "turnip import [FLAGS] SRC",
 		ShortHelp: "bring a new rip into the library",
 		LongHelp: "Brings a rip into the library: plans fix on SRC and shows the change\n" +
 			"screen, then on approval copies SRC into the library, fixes the copy,\n" +
@@ -163,7 +163,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			}
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 }
 
 // planCopy plans fix again on the staged copy, as fp was planned on the

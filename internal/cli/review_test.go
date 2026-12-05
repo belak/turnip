@@ -57,54 +57,58 @@ func newStage() *stage {
 
 // review runs the stage's loop with input on stdin, on a terminal unless
 // tty is false, and returns the exit code and what was printed.
-func (s *stage) review(t *testing.T, input string, tty, dryRun bool) (code int, stdout, stderr string) {
+func (s *stage) review(t *testing.T, input string, tty bool, ap approval) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errs bytes.Buffer
 	a := &app{
 		stdin:  newLineReader(strings.NewReader(input)),
 		stdout: &out, stderr: &errs, tty: tty,
 	}
-	code = report(&errs, a.runReview(context.Background(), s.loop(), dryRun))
+	code = report(&errs, a.runReview(context.Background(), s.loop(), ap))
 	return code, out.String(), errs.String()
 }
 
 func TestReviewDryRun(t *testing.T) {
 	changes := newStage()
-	code, out, _ := changes.review(t, "", false, true)
+	code, out, _ := changes.review(t, "", false, approval{dryRun: true})
 	assert.Equal(t, exitPending, code)
 	assert.Contains(t, out, "HEADER")
 	assert.Equal(t, 0, changes.applied)
 
 	none := newStage()
 	none.changes = false
-	code, out, _ = none.review(t, "", false, true)
+	code, out, _ = none.review(t, "", false, approval{dryRun: true})
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, "/a: up to date\n", out)
 
 	failing := newStage()
 	failing.screen.Errors = []string{"bad"}
-	code, out, _ = failing.review(t, "", false, true)
+	code, out, _ = failing.review(t, "", false, approval{dryRun: true})
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, out, "bad")
 }
 
 func TestReviewNeedsTerminal(t *testing.T) {
 	s := newStage()
-	code, _, stderr := s.review(t, "a\n", false, false)
+	code, _, stderr := s.review(t, "a\n", false, approval{})
 	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stderr, "needs a terminal")
+	assert.Contains(t, stderr, "needs a terminal; use -n to preview, or -y to apply")
 	assert.Equal(t, 0, s.applied)
+
+	code, _, stderr = s.review(t, "", false, approval{yes: true})
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, 1, s.applied)
 }
 
 func TestReviewApply(t *testing.T) {
 	s := newStage()
-	code, _, stderr := s.review(t, "a\n", true, false)
+	code, _, stderr := s.review(t, "a\n", true, approval{})
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, 1, s.applied)
 
 	s = newStage()
 	s.applyErr = []error{errors.New("disk full")}
-	code, _, stderr = s.review(t, "a\n", true, false)
+	code, _, stderr = s.review(t, "a\n", true, approval{})
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, "disk full")
 }
@@ -112,7 +116,7 @@ func TestReviewApply(t *testing.T) {
 func TestReviewQuit(t *testing.T) {
 	for _, input := range []string{"q\n", ""} {
 		s := newStage()
-		code, _, stderr := s.review(t, input, true, false)
+		code, _, stderr := s.review(t, input, true, approval{})
 		assert.Equal(t, exitOK, code, "%q", input)
 		assert.Contains(t, stderr, "nothing written")
 		assert.Equal(t, 0, s.applied, "%q", input)
@@ -121,7 +125,7 @@ func TestReviewQuit(t *testing.T) {
 
 func TestReviewShowAll(t *testing.T) {
 	s := newStage()
-	_, out, _ := s.review(t, "v\nq\n", true, false)
+	_, out, _ := s.review(t, "v\nq\n", true, approval{})
 	assert.Equal(t, 2, strings.Count(out, "HEADER"), "v shows the screen again")
 }
 
@@ -130,14 +134,14 @@ func TestReviewShowAll(t *testing.T) {
 func TestReviewOffersOnlyWhatApplies(t *testing.T) {
 	s := newStage()
 	s.screen.Errors = []string{"bad"}
-	code, _, stderr := s.review(t, "a\nq\n", true, false)
+	code, _, stderr := s.review(t, "a\nq\n", true, approval{})
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, 0, s.applied)
 	assert.Contains(t, stderr, "answer one of")
 	assert.NotContains(t, stderr, "[a] apply")
 
 	s = newStage()
-	_, _, stderr = s.review(t, "e\nq\n", true, false)
+	_, _, stderr = s.review(t, "e\nq\n", true, approval{})
 	assert.Contains(t, stderr, "answer one of")
 	assert.NotContains(t, stderr, "[e] edit")
 }
@@ -146,7 +150,7 @@ func TestReviewEdit(t *testing.T) {
 	s := newStage()
 	s.text = []byte("name = \"one\"\n")
 	seen := editor(t, replace(`"one"`, `"two"`))
-	code, _, stderr := s.review(t, "e\na\n", true, false)
+	code, _, stderr := s.review(t, "e\na\n", true, approval{})
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, `name = "one"`+"\n", seen(0))
 	assert.Equal(t, []string{"name = \"two\"\n"}, s.replans)
@@ -158,7 +162,7 @@ func TestReviewEditUnchanged(t *testing.T) {
 	s := newStage()
 	s.text = []byte("name = \"one\"\n")
 	editor(t)
-	_, _, stderr := s.review(t, "e\nq\n", true, false)
+	_, _, stderr := s.review(t, "e\nq\n", true, approval{})
 	assert.Contains(t, stderr, "no changes")
 	assert.Equal(t, 0, len(s.replans))
 }
@@ -175,7 +179,7 @@ func TestReviewEditProblems(t *testing.T) {
 		return editProblems{"name is wrong"}
 	}
 	seen := editor(t, replace(`"one"`, `"bad"`), replace(`"bad"`, `"fixed"`))
-	code, _, stderr := s.review(t, "e\na\n", true, false)
+	code, _, stderr := s.review(t, "e\na\n", true, approval{})
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, seen(1), "# error: name is wrong")
 	assert.Equal(t, 2, len(s.replans))
@@ -185,7 +189,7 @@ func TestReviewEditProblems(t *testing.T) {
 	s.text = []byte("name = \"one\"\n")
 	s.replan = func([]byte) error { return editProblems{"name is wrong"} }
 	seen = editor(t, replace(`"one"`, `"bad"`))
-	_, _, stderr = s.review(t, "e\nq\n", true, false)
+	_, _, stderr = s.review(t, "e\nq\n", true, approval{})
 	assert.Equal(t, 1, len(s.replans), "saved as it was reopened: given up")
 	assert.Contains(t, stderr, "no changes")
 	assert.NotZero(t, seen(1))
@@ -197,7 +201,7 @@ func TestReviewEditFailure(t *testing.T) {
 	s.text = []byte("name = \"one\"\n")
 	s.replan = func([]byte) error { return errors.New("no network") }
 	editor(t, replace(`"one"`, `"two"`))
-	code, _, stderr := s.review(t, "e\n", true, false)
+	code, _, stderr := s.review(t, "e\n", true, approval{})
 	assert.Equal(t, exitFailure, code)
 	assert.Contains(t, stderr, "no network")
 }
@@ -207,7 +211,7 @@ func TestReviewQuitKeepsEdits(t *testing.T) {
 	s := newStage()
 	s.text = []byte("name = \"one\"\n")
 	editor(t, replace(`"one"`, `"two"`))
-	code, _, stderr := s.review(t, "e\nq\n", true, false)
+	code, _, stderr := s.review(t, "e\nq\n", true, approval{})
 	assert.Equal(t, exitOK, code)
 	_, path, ok := strings.Cut(stderr, "your edits are in ")
 	assert.True(t, ok, stderr)
@@ -220,6 +224,6 @@ func TestReviewQuitKeepsEdits(t *testing.T) {
 	s = newStage()
 	s.text = []byte("name = \"one\"\n")
 	editor(t, replace(`"one"`, `"two"`))
-	_, _, stderr = s.review(t, "e\na\n", true, false)
+	_, _, stderr = s.review(t, "e\na\n", true, approval{})
 	assert.NotContains(t, stderr, "your edits")
 }

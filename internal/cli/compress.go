@@ -6,25 +6,25 @@ import (
 	"fmt"
 
 	"github.com/peterbourgon/ff/v4"
+	"github.com/peterbourgon/ff/v4/ffval"
 
 	"github.com/belak/turnip/internal/compress"
 	"github.com/belak/turnip/internal/review"
 )
 
 type compressOpts struct {
-	dryRun, yes bool
-	jobs        int
+	approval
+	jobs int
 }
 
 func (a *app) compressCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("compress").SetParent(parent)
 	var o compressOpts
-	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
-	flags.BoolVar(&o.yes, 'y', "yes", "apply without asking, on a terminal or not")
-	flags.IntVar(&o.jobs, 0, "jobs", 0, "encode `N` files at once (default one per CPU)")
+	o.approvalFlags(flags)
+	describedFlag(flags, ff.FlagConfig{LongName: "jobs", Placeholder: "N", Value: ffval.NewValue(&o.jobs), Usage: "encode N files at once (default one per CPU)"})
 	return &ff.Command{
 		Name:      "compress",
-		Usage:     "turnip compress [-n] [-y] [--jobs N] DIR",
+		Usage:     "turnip compress [FLAGS] DIR",
 		ShortHelp: "encode an album's FLAC files again, smaller",
 		LongHelp: "Encodes each FLAC file again with helpers.flac_args (default -8) and\n" +
 			"keeps the result only if it is smaller and holds the same audio, tags,\n" +
@@ -51,9 +51,7 @@ func (a *app) compress(ctx context.Context, arg string, o compressOpts) error {
 	}
 	p := compress.Make(in)
 	return a.runReview(ctx, &reviewLoop{
-		plan:    func() (*review.Album, bool) { return &p.Screen, p.Changes() },
-		yes:     o.yes,
-		yesFlag: true,
+		plan: func() (*review.Album, bool) { return &p.Screen, p.Changes() },
 		apply: func(ctx context.Context) error {
 			var res compress.Result
 			err := a.withProgress(func(pr *progress) (err error) {
@@ -65,5 +63,5 @@ func (a *app) compress(ctx context.Context, arg string, o compressOpts) error {
 				p.Dir, plural(res.Checked, "file", "files"), res.Replaced, compress.Bytes(res.Saved))
 			return err
 		},
-	}, o.dryRun)
+	}, o.approval)
 }

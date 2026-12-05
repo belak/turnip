@@ -15,11 +15,11 @@ import (
 func (a *app) artCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("art").SetParent(parent)
 	var o artOpts
-	flags.BoolVar(&o.refresh, 0, "refresh", "choose the cover again even though a cover file exists")
-	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
+	flags.BoolVar(&o.refresh, 0, "refresh", "fetch the Cover Art Archive's front again and choose the cover anew, even with a cover file")
+	o.approvalFlags(flags)
 	return &ff.Command{
 		Name:      "art",
-		Usage:     "turnip art [--refresh] [-n] DIR",
+		Usage:     "turnip art [FLAGS] DIR",
 		ShortHelp: "choose an album's cover and embed it",
 		LongHelp: "Makes cover.jpg or cover.png the album's cover and embeds it in every\n" +
 			"file, at most art.embed_max on a side, replacing their other pictures.\n" +
@@ -48,7 +48,7 @@ func (s *session) albumRelease() string {
 
 type artOpts struct {
 	refresh bool
-	dryRun  bool
+	approval
 }
 
 func (a *app) art(ctx context.Context, arg string, o artOpts) error {
@@ -81,5 +81,5 @@ func (a *app) art(ctx context.Context, arg string, o artOpts) error {
 			fmt.Fprintf(a.stdout, "%s: %s written\n", p.Dir, plural(n, "file", "files"))
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 }

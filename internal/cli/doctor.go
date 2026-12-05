@@ -45,10 +45,10 @@ func (a *app) doctor(ctx context.Context) error {
 		doctor.Helper(ctx, "lame", cfg.Helpers.LAME),
 	}
 	if cfg.Paths.Root != "" {
-		checks = append(checks, doctor.Root("library", cfg.Paths.Root, marker.Library, marker.LibraryContent, "turnip init", doctor.Fail))
+		checks = append(checks, doctor.Root("library", cfg.Paths.Root, marker.Library, marker.LibraryContent, "turnip init --library", doctor.Fail))
 	}
 	for _, name := range slices.Sorted(maps.Keys(cfg.Mirrors)) {
-		checks = append(checks, doctor.Root("mirror "+name, cfg.Mirrors[name].Root, marker.Mirror, name, "turnip mirror --init --mirror "+name, doctor.Info))
+		checks = append(checks, doctor.Root("mirror "+name, cfg.Mirrors[name].Root, marker.Mirror, name, "turnip init --mirror "+name, doctor.Info))
 	}
 	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	failed := 0

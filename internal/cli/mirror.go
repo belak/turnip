@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/peterbourgon/ff/v4"
+	"github.com/peterbourgon/ff/v4/ffval"
 
 	"github.com/belak/turnip/internal/cache"
 	"github.com/belak/turnip/internal/config"
@@ -19,25 +20,24 @@ import (
 )
 
 type mirrorOpts struct {
-	root, name                        string
-	jobs                              int
-	dryRun, yes, reencode, full, init bool
+	root, name     string
+	jobs           int
+	reencode, full bool
+	approval
 }
 
 func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 	flags := ff.NewFlagSet("mirror").SetParent(parent)
 	var o mirrorOpts
-	flags.StringVar(&o.name, 0, "mirror", config.DefaultMirror, "sync the mirror called `NAME`")
-	flags.StringVar(&o.root, 0, "root", "", "the library `root` (default paths.root)")
-	flags.BoolVar(&o.dryRun, 'n', "dry-run", "show the change screen and stop; exit 3 when there are changes")
-	flags.BoolVar(&o.yes, 'y', "yes", "apply without asking, on a terminal or not")
+	describedFlag(flags, ff.FlagConfig{LongName: "mirror", Placeholder: "NAME", Value: ffval.NewValueDefault(&o.name, config.DefaultMirror), Usage: "sync the mirror called NAME (default mirrors.default)"})
+	flags.StringVar(&o.root, 0, "root", "", "use `ROOT` as the library root (default paths.root)")
+	o.approvalFlags(flags)
 	flags.BoolVar(&o.reencode, 0, "reencode", "encode every file again, whatever settings it was encoded with")
-	flags.IntVar(&o.jobs, 0, "jobs", 0, "encode `N` files at once (default one per CPU)")
+	describedFlag(flags, ff.FlagConfig{LongName: "jobs", Placeholder: "N", Value: ffval.NewValue(&o.jobs), Usage: "encode N files at once (default one per CPU)"})
 	flags.BoolVar(&o.full, 0, "full", "read every album, even those unchanged since the last sync")
-	flags.BoolVar(&o.init, 0, "init", "only mark the mirror's root as this mirror's, for its first sync")
 	return &ff.Command{
 		Name:      "mirror",
-		Usage:     "turnip mirror [--mirror NAME] [--init | -n | -y] [--full] [--reencode] [--jobs N]",
+		Usage:     "turnip mirror [FLAGS]",
 		ShortHelp: "keep an MP3 copy of the library in sync",
 		LongHelp: "Syncs a mirror: an MP3 for each FLAC in the library, at the same path\n" +
 			"under the mirror's root, with the same tags, ReplayGain, and cover.\n" +
@@ -47,10 +47,9 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 			"write are left alone.\n" +
 			"\n" +
 			"Mirrors are the config's [mirrors.NAME] tables; --mirror picks one.\n" +
-			"Before the first sync, --init marks the mirror's root, so an\n" +
-			"unmounted share is an error rather than an empty new mirror. Albums\n" +
-			"unchanged since the last sync are not read again; --full reads them\n" +
-			"all.",
+			"Before the first sync, turnip init --mirror NAME marks the mirror's\n" +
+			"root. Albums unchanged since the last sync are not read again;\n" +
+			"--full reads them all.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) > 0 {
@@ -62,9 +61,6 @@ func (a *app) mirrorCommand(parent *ff.FlagSet) *ff.Command {
 }
 
 func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
-	if o.init && (o.dryRun || o.yes || o.reencode || o.full) {
-		return usageErr(errors.New("--init only marks the mirror's root; sync with another run"))
-	}
 	cfg, _, err := a.loadConfig()
 	if err != nil {
 		return err
@@ -80,12 +76,9 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 	if err != nil {
 		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
 	}
-	if o.init {
-		return a.initMirror(o, root, cfg.Paths.Root)
-	}
 	if err := marker.Check(root, marker.Mirror, o.name); err != nil {
 		if errors.Is(err, marker.ErrMissing) {
-			return failureErr(fmt.Errorf("mirror %s: no %s in %s; is it mounted? (turnip mirror --init marks a new mirror)", o.name, marker.Mirror, root))
+			return failureErr(fmt.Errorf("mirror %s: no %s in %s; is it mounted? (turnip init --mirror %s marks a new mirror)", o.name, marker.Mirror, root, o.name))
 		}
 		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
 	}
@@ -125,9 +118,7 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 	}
 
 	return a.runReview(ctx, &reviewLoop{
-		view:    func() (screen, bool) { return libraryScreen{&sync.Screen, s.Root, "not synced"}, sync.Changes() },
-		yes:     o.yes,
-		yesFlag: true,
+		view: func() (screen, bool) { return libraryScreen{&sync.Screen, s.Root, "not synced"}, sync.Changes() },
 		apply: func(ctx context.Context) error {
 			var res mirror.Result
 			err := a.withProgress(func(p *progress) (err error) {
@@ -154,27 +145,11 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 			}
 			return nil
 		},
-	}, o.dryRun)
+	}, o.approval)
 }
 
 // initMirror marks a mirror's root, refusing one that overlaps the
 // library.
-func (a *app) initMirror(o mirrorOpts, root, configured string) error {
-	if library, err := rootDir(o.root, configured); err == nil && overlaps(root, library) {
-		return usageErr(fmt.Errorf("mirror %s: %s overlaps the library at %s", o.name, root, library))
-	}
-	wrote, err := marker.Write(root, marker.Mirror, o.name)
-	if err != nil {
-		return failureErr(fmt.Errorf("mirror %s: %w", o.name, err))
-	}
-	if !wrote {
-		fmt.Fprintf(a.stdout, "%s: already marked as mirror %s\n", root, o.name)
-		return nil
-	}
-	fmt.Fprintf(a.stdout, "%s: marked as mirror %s\n", root, o.name)
-	return nil
-}
-
 // overlaps reports whether either path is the other or inside it.
 func overlaps(a, b string) bool {
 	return a == b || strings.HasPrefix(a, b+string(os.PathSeparator)) || strings.HasPrefix(b, a+string(os.PathSeparator))

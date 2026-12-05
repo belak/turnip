@@ -51,7 +51,7 @@ func TestRenameRoot(t *testing.T) {
 	assert.NoError(t, os.Mkdir(other, 0o755))
 	code, _, stderr = e.cmd(t, "rename", "-n", "--root", other, dir)
 	assert.Equal(t, exitFailure, code)
-	assert.Contains(t, stderr, "no .turnip-library in "+other+"; is it mounted? (turnip init marks a new library)")
+	assert.Contains(t, stderr, "no .turnip-library in "+other+"; is it mounted? (turnip init --library marks a new library)")
 
 	code, out, stderr := e.cmd(t, "init", "--root", other)
 	assert.Equal(t, exitOK, code, stderr)

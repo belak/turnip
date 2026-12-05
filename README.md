@@ -60,22 +60,23 @@ root = "~/music"
 ```
 
 ```sh
-turnip init                                    # mark ~/music as the library, once
+turnip init --library                          # mark ~/music as the library, once
 turnip import ~/rips/kind-of-blue              # pick the release, review, copy in
 turnip import --release ID --move ~/rips/x     # skip the prompt, remove the rip after
 turnip fix                                     # bring every album up to date
 turnip fix ~/music/Artist                      # just the albums under a folder
-turnip tag --init ~/music/Artist/Album         # start a turnip.toml to override fields
+turnip tag --write-toml ~/music/Artist/Album   # start a turnip.toml to override fields
 turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
 
-turnip mirror --init                           # mark a new mirror's root, once
+turnip init --mirror default                   # mark a new mirror's root, once
 turnip mirror                                  # sync the MP3 copy for a player
 ```
 
-`init` writes a hidden `.turnip-library` in the root, and `mirror --init`
-a `.turnip-mirror` in the mirror's. Commands that use a root refuse one
-without its marker: an unmounted share leaves an empty directory, which
-would otherwise look like a new library or mirror.
+`init --library` writes a hidden `.turnip-library` in the root, and
+`init --mirror NAME` a `.turnip-mirror` in the mirror's. Commands that
+use a root refuse one without its marker: an unmounted share leaves an
+empty directory, which would otherwise look like a new library or
+mirror.
 
 The tools (`tag`, `art`, `gain`, `compress`, `rename`) take one album
 directory, or any file in one; `fix` and `mirror` work on the whole
@@ -83,14 +84,15 @@ library. On a terminal each shows the change screen and waits: `a`
 applies, `e` edits the proposed `turnip.toml` and plans again, `r` picks
 another release, `v` shows every tag (or, for `fix` and `mirror`, every
 album's screen), and `q` quits with nothing written. `-n` shows the
-screen and stops, exiting 3 if there are changes. Without a terminal, a
-command with changes exits 1 rather than apply them. `turnip COMMAND
+screen and stops, exiting 3 if there are changes, and `-y` applies
+without asking. Without a terminal and without `-y`, a command with
+changes exits 1 rather than apply them. `turnip COMMAND
 --help` has the details.
 
 ## Commands
 
-- `init` marks the library root, which `import`, `rename`, `fix`, and
-  `mirror` need.
+- `init --library` marks the library root, which `import`, `rename`,
+  `fix`, and `mirror` need; `init --mirror NAME` marks a mirror's.
 - `import SRC` plans `fix` on a rip outside the library, copies it into
   the library with verified copies, checks the copy still matches what
   you approved, then fixes it and moves it into place. `--move` removes
@@ -105,8 +107,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   up to date: `tag`, `art`, `gain`, `compress`, and `rename` together,
   with one write per file before compressing. Albums are tagged against
   the release their `turnip.toml` or tags name; one with none is left out
-  for `tag` to choose one. One screen lists every album with changes, and
-  `-y` applies without asking. An album unchanged since fix last left it
+  for `tag` to choose one. One screen lists every album with changes. An album unchanged since fix last left it
   is not read again (`--full` reads it). An album outside the root is
   moved into it. `--no-compress` leaves compression out.
 - `tag DIR` makes the tags match the release, plus any overrides in
@@ -115,7 +116,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   names, except its placeholders such as `[theatre]` or `[unknown]`, which
   get the name the release credits ("Company"). Tags outside
   `tags.fields` are removed. `--local` tags without a release, `--keep FIELDS` keeps
-  current values as overrides, and `--init` only writes a new
+  current values as overrides, and `--write-toml` only writes a new
   `turnip.toml` to edit.
 - `rename DIR` renames the files and moves the album to its path under
   the library root. Every conflict is found before anything moves.
@@ -139,8 +140,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   renamed file or moved album a move. Directories whose album is gone are
   removed, and files the mirror did not write are left alone. An album
   whose files are as they were at the last sync is not read again
-  (`--full` reads it). `-y` applies without asking, for cron; `--mirror
-  NAME` syncs another mirror; `--init` marks a new mirror's root.
+  (`--full` reads it). `--mirror NAME` syncs another mirror.
 - `inspect DIR|FILE` prints each audio file's format, audio ID, tags,
   and pictures, then a `[track]` table of its values to paste into
   `turnip.toml`. For a directory, what every file shares comes first.
@@ -150,7 +150,7 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
 ## turnip.toml
 
 A released album needs no `turnip.toml` until you want to override
-MusicBrainz: its tags already name the release. `tag --init` writes one
+MusicBrainz: its tags already name the release. `tag --write-toml` writes one
 with a table for every track. Set a field under `[album]` or a track's
 table to override it, and delete the line to follow MusicBrainz again.
 
@@ -209,7 +209,7 @@ exclude_sidecars = ["*.m3u", "*.m3u8", "*.cue"]  # non-audio files import leaves
 duration_tolerance = "10s"  # flag tracks this far off the release; default "3s"
 
 [mirrors.default]         # what `turnip mirror` syncs
-root = "/mnt/player/Music"  # must exist and be marked, with mirror --init
+root = "/mnt/player/Music"  # must exist and be marked, with init --mirror
 lame = ["-V", "0"]        # lame's arguments
 art = "embed"             # "file" for cover.jpg, "both", or "none"
 art_max = 500             # the cover's longest side

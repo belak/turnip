@@ -48,7 +48,7 @@ func make_(t *testing.T, in tag.Input) *tag.Plan {
 	return p
 }
 
-// tagged is the rip after its first tag, with the turnip.toml tag --init
+// tagged is the rip after its first tag, with the turnip.toml tag --write-toml
 // writes.
 func tagged(t *testing.T) (*inspect.Album, []byte) {
 	t.Helper()
