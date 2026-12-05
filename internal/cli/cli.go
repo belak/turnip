@@ -151,16 +151,41 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 		stdin: newLineReader(stdin), stdout: stdout, stderr: stderr, tty: stdio.TTY, color: stdio.Color, width: stdio.Width,
 		editorIn: stdio.EditorIn, editorOut: stdio.EditorOut, mbService: stdio.MusicBrainz,
 	}
+	root := a.rootCommand()
 
+	err := root.Parse(args, ff.WithEnvVarPrefix("TURNIP"))
+	switch {
+	case errors.Is(err, ff.ErrHelp):
+		fmt.Fprint(stdout, help(root.GetSelected()))
+		return exitOK
+	case err != nil:
+		fmt.Fprintf(stderr, "turnip: %v\n", err)
+		fmt.Fprint(stderr, help(root.GetSelected()))
+		return exitUsage
+	}
+
+	err = root.Run(ctx)
+	if errors.Is(err, ff.ErrNoExec) {
+		fmt.Fprint(stderr, help(root.GetSelected()))
+		return exitUsage
+	}
+	return report(stderr, err)
+}
+
+// rootCommand is the turnip command, with every subcommand.
+func (a *app) rootCommand() *ff.Command {
 	rootFlags := ff.NewFlagSet("turnip")
 	rootFlags.StringVar(&a.configPath, 0, "config", "", "config file (default $XDG_CONFIG_HOME/turnip/config.toml)")
 	rootFlags.BoolVar(&a.verbose, 'v', "verbose", "print every file as it is copied or written, as a log")
 
-	root := &ff.Command{
+	return &ff.Command{
 		Name:      "turnip",
 		Usage:     "turnip [FLAGS] <SUBCOMMAND> ...",
 		ShortHelp: "tag, name, and tidy FLAC albums one directory at a time",
-		Flags:     rootFlags,
+		LongHelp: "Start with import for a new rip, and fix for albums already in the\n" +
+			"library; tag chooses an album's release. The building blocks each\n" +
+			"do one part of fix, on one album.",
+		Flags: rootFlags,
 		Subcommands: []*ff.Command{
 			a.initCommand(rootFlags),
 			a.tagCommand(rootFlags),
@@ -176,24 +201,49 @@ func Run(ctx context.Context, args []string, stdio IO) int {
 			a.versionCommand(rootFlags),
 		},
 	}
+}
 
-	err := root.Parse(args, ff.WithEnvVarPrefix("TURNIP"))
-	switch {
-	case errors.Is(err, ff.ErrHelp):
-		fmt.Fprint(stdout, ffhelp.Command(root.GetSelected()))
-		return exitOK
-	case err != nil:
-		fmt.Fprintf(stderr, "turnip: %v\n", err)
-		fmt.Fprint(stderr, ffhelp.Command(root.GetSelected()))
-		return exitUsage
-	}
+// commandGroups sorts the root help's subcommands, most used first.
+var commandGroups = []struct {
+	title string
+	names []string
+}{
+	{"ALBUMS", []string{"import", "fix", "tag"}},
+	{"LIBRARY", []string{"mirror"}},
+	{"BUILDING BLOCKS", []string{"art", "gain", "compress", "rename"}},
+	{"SETUP AND DEBUGGING", []string{"init", "doctor", "inspect", "version"}},
+}
 
-	err = root.Run(ctx)
-	if errors.Is(err, ff.ErrNoExec) {
-		fmt.Fprint(stderr, ffhelp.Command(root.GetSelected()))
-		return exitUsage
+// help is a command's help, with the root's subcommands in commandGroups
+// in place of one list, aligned across the groups.
+func help(cmd *ff.Command) ffhelp.Help {
+	h := ffhelp.Command(cmd)
+	if cmd.GetParent() != nil {
+		return h
 	}
-	return report(stderr, err)
+	width := 0
+	for _, c := range cmd.Subcommands {
+		width = max(width, len(c.Name))
+	}
+	var out ffhelp.Help
+	for _, s := range h {
+		if s.Title != "SUBCOMMANDS" {
+			out = append(out, s)
+			continue
+		}
+		for _, g := range commandGroups {
+			sec := ffhelp.NewSection(g.title)
+			for _, name := range g.names {
+				for _, c := range cmd.Subcommands {
+					if c.Name == name {
+						sec.Lines = append(sec.Lines, fmt.Sprintf("%-*s   %s", width, c.Name, c.ShortHelp))
+					}
+				}
+			}
+			out = append(out, sec)
+		}
+	}
+	return out
 }
 
 // report prints a command's error on stderr, unless it is quiet, and
