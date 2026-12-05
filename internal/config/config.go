@@ -18,6 +18,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/belak/turnip/internal/flac"
 	"github.com/belak/turnip/internal/glob"
 	"github.com/belak/turnip/internal/lame"
 	"github.com/belak/turnip/internal/meta"
@@ -155,10 +156,12 @@ func (d *Duration) UnmarshalText(b []byte) error {
 }
 
 // Helpers names the helper programs: a name looked up on PATH, or a path.
+// FLACArgs are the arguments recompress encodes FLAC files with.
 type Helpers struct {
-	FLAC   string `toml:"flac"`
-	RSGain string `toml:"rsgain"`
-	LAME   string `toml:"lame"`
+	FLAC     string   `toml:"flac"`
+	FLACArgs []string `toml:"flac_args"`
+	RSGain   string   `toml:"rsgain"`
+	LAME     string   `toml:"lame"`
 }
 
 // Import is how import treats a rip: whether it removes what it copied
@@ -381,6 +384,9 @@ func (c *Config) validate() error {
 	}
 	if c.Helpers.LAME == "" {
 		add("helpers.lame: must not be empty")
+	}
+	if err := flac.CheckArgs(c.Helpers.FLACArgs); err != nil {
+		add("helpers.flac_args: %w", err)
 	}
 
 	globs("import.include_sidecars", c.Import.IncludeSidecars)

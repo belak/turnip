@@ -100,6 +100,40 @@ func ReadStreamInfo(path string) (StreamInfo, error) {
 	}, nil
 }
 
+// AudioOffset returns where a FLAC file's audio frames start: after any
+// leading ID3v2 tag, the "fLaC" marker, and every metadata block. Only
+// the block headers are read, so a large picture costs nothing.
+func AudioOffset(path string) (int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	var off int64
+	var id3 [10]byte
+	if _, err := f.ReadAt(id3[:], 0); err != nil {
+		return 0, fmt.Errorf("%s: not a FLAC file", path)
+	}
+	if string(id3[:3]) == "ID3" {
+		off = 10 + (int64(id3[6])<<21 | int64(id3[7])<<14 | int64(id3[8])<<7 | int64(id3[9]))
+	}
+	var magic [4]byte
+	if _, err := f.ReadAt(magic[:], off); err != nil || string(magic[:]) != "fLaC" {
+		return 0, fmt.Errorf("%s: not a FLAC file", path)
+	}
+	off += 4
+	for {
+		var h [4]byte
+		if _, err := f.ReadAt(h[:], off); err != nil {
+			return 0, fmt.Errorf("%s: truncated metadata", path)
+		}
+		off += 4 + (int64(h[1])<<16 | int64(h[2])<<8 | int64(h[3]))
+		if h[0]&0x80 != 0 {
+			return off, nil
+		}
+	}
+}
+
 // zeroMD5 is an unset STREAMINFO MD5.
 var zeroMD5 = strings.Repeat("0", 32)
 
@@ -153,6 +187,46 @@ func (h Helper) Decode(ctx context.Context, path string, w io.Writer) error {
 	}
 	if copyErr != nil {
 		return fmt.Errorf("flac --decode %s: %w", path, copyErr)
+	}
+	return nil
+}
+
+// Encode encodes the FLAC file src again to a new file dst with the
+// encoder arguments args, such as ["-8"]. flac keeps the tags and
+// pictures, and the audio is the same.
+func (h Helper) Encode(ctx context.Context, src, dst string, args []string) error {
+	cmdArgs := append(append([]string{"--silent"}, args...), "-o", dst, "--", src)
+	cmd := exec.CommandContext(ctx, h.bin(), cmdArgs...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("flac %s: %w: %s", strings.Join(args, " "), err, trim(string(out)))
+	}
+	return nil
+}
+
+// owned are the flac options Encode sets itself or that would change what
+// it encodes: decoding, testing, where the output goes, and part of the
+// input.
+var owned = map[string]bool{
+	"-d": true, "--decode": true, "-t": true, "--test": true, "-a": true, "--analyze": true,
+	"-c": true, "--stdout": true, "-o": true, "--output-name": true, "--output-prefix": true,
+	"--delete-input-file": true, "--skip": true, "--until": true,
+}
+
+// CheckArgs rejects encoder arguments that set what Encode sets.
+func CheckArgs(args []string) error {
+	var bad []string
+	for _, a := range args {
+		name, _, _ := strings.Cut(a, "=")
+		if strings.HasPrefix(a, "-o") && !strings.HasPrefix(a, "--") {
+			name = "-o"
+		}
+		if owned[name] {
+			bad = append(bad, a)
+		}
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("%s: turnip sets what flac encodes, and where to", strings.Join(bad, ", "))
 	}
 	return nil
 }

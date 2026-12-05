@@ -38,7 +38,7 @@ func TestDefault(t *testing.T) {
 		Contact:           "https://forgejo.elwert.cloud/belak/turnip",
 		DurationTolerance: config.Duration(3 * time.Second),
 	}, cfg.MB)
-	assert.Equal(t, config.Helpers{FLAC: "flac", RSGain: "rsgain", LAME: "lame"}, cfg.Helpers)
+	assert.Equal(t, config.Helpers{FLAC: "flac", FLACArgs: []string{"-8"}, RSGain: "rsgain", LAME: "lame"}, cfg.Helpers)
 	assert.Equal(t, config.Import{IncludeSidecars: []string{"**"}, ExcludeSidecars: []string{"*.m3u", "*.m3u8"}}, cfg.Import)
 }
 
@@ -94,6 +94,7 @@ func TestParseErrors(t *testing.T) {
 		{"bad duration", "[musicbrainz]\nduration_tolerance = \"3\"\n", "missing unit in duration"},
 		{"negative duration", "[musicbrainz]\nduration_tolerance = \"-1s\"\n", "musicbrainz.duration_tolerance: must not be negative"},
 		{"empty helper", "[helpers]\nflac = \"\"\n", "helpers.flac: must not be empty"},
+		{"flac args", "[helpers]\nflac_args = [\"-8\", \"-o\", \"x\"]\n", "helpers.flac_args: -o: turnip sets"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

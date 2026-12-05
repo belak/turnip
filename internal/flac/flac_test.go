@@ -81,6 +81,43 @@ func TestReadStreamInfo(t *testing.T) {
 	}
 }
 
+// TestEncode encodes a file again at another level: the same audio, tags,
+// and pictures, and fewer audio bytes.
+func TestEncode(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "a.flac"), filepath.Join(dir, "b.flac")
+	fixture.FLAC{Tags: fixture.Tags("TITLE", "a"), CoverWidth: 64, Frames: 441000}.Write(t, src)
+	assert.NoError(t, Helper{}.Encode(ctx, src, dst, []string{"-0"}))
+	assert.NoError(t, Helper{}.Encode(ctx, dst, src+".8", []string{"-8"}))
+
+	id, err := Helper{}.AudioIdentity(ctx, src)
+	assert.NoError(t, err)
+	assert.NoError(t, Helper{}.Verify(ctx, dst, id))
+	assert.NoError(t, Helper{}.Verify(ctx, src+".8", id))
+
+	size := func(path string) int64 {
+		off, err := AudioOffset(path)
+		assert.NoError(t, err)
+		data, err := os.ReadFile(path)
+		assert.NoError(t, err)
+		assert.True(t, data[off] == 0xff && data[off+1]&0xfe == 0xf8, "a frame sync code starts the audio")
+		info, err := os.Stat(path)
+		assert.NoError(t, err)
+		return info.Size() - off
+	}
+	assert.True(t, size(src+".8") < size(dst), "-8 is smaller than -0")
+
+	_, err = AudioOffset(filepath.Join(dir, "missing.flac"))
+	assert.Error(t, err)
+}
+
+func TestCheckArgs(t *testing.T) {
+	assert.NoError(t, CheckArgs([]string{"-8", "-e", "-p", "--padding=4096", "-V"}))
+	assert.EqualError(t, CheckArgs([]string{"-8", "-ofoo.flac", "--skip=10", "-d"}),
+		"-ofoo.flac, --skip=10, -d: turnip sets what flac encodes, and where to")
+}
+
 func TestCorrupt(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "a.flac")
