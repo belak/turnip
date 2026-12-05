@@ -26,7 +26,11 @@ func TestRecompress(t *testing.T) {
 	assert.Equal(t, exitPending, code, stderr)
 	assert.Contains(t, out, "encode   2 files with flac -8")
 
-	code, out, stderr = e.answer(t, "a\n", "recompress", dir)
+	code, _, stderr = e.cmd(t, "recompress", dir)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, "use -n to preview, or -y to apply")
+
+	code, out, stderr = e.cmd(t, "recompress", "-y", dir)
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, dir+": 2 files checked, 2 replaced, ")
 	assert.Equal(t, before, readTags(t, filepath.Join(dir, "01 song1.flac")))

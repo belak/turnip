@@ -118,7 +118,8 @@ command with changes exits 1 rather than apply them. `turnip COMMAND
   `helpers.flac_args` (`-8` by default), keeping each copy only if its
   audio is smaller and its audio, tags, and pictures are the same. The
   size each file settles on is cached by its audio, so a file is only
-  encoded again when its audio changes.
+  encoded again when its audio changes. `-y` applies without asking, for
+  a loop over the library.
 - `mirror` keeps a mirror in sync: an MP3 (lame `-V 0` by default) for
   each FLAC in the library, at the same path under the mirror's root, with
   the same tags and ReplayGain, and the cover embedded or as `cover.jpg`.
