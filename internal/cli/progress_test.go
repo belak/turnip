@@ -29,6 +29,16 @@ func TestProgress(t *testing.T) {
 		assert.Equal(t, "\n[FAILED]  write    2/3  02.flac\n", b.String())
 	})
 
+	t.Run("no blank line above the steps when nothing came before", func(t *testing.T) {
+		var b strings.Builder
+		a := &app{stderr: &b}
+		assert.NoError(t, a.withFirstProgress(func(p *progress) error {
+			p.Step("read", "1 album", 1)
+			return nil
+		}))
+		assert.Equal(t, "[  OK  ]  read     1 album\n\n", b.String())
+	})
+
 	t.Run("a blank line after the steps, none without them", func(t *testing.T) {
 		var b strings.Builder
 		a := &app{stderr: &b}

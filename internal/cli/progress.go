@@ -13,7 +13,8 @@ import (
 // a terminal the running step updates in place with its item; elsewhere
 // only the finished lines are printed. Verbose adds a line for every
 // item, as a log. A blank line sets the steps apart from the
-// prompt before them and the results after. It is a retag.Progress.
+// prompt before them, unless nothing comes before them, and the results
+// after. It is a retag.Progress.
 type progress struct {
 	w       io.Writer
 	live    bool
@@ -23,12 +24,13 @@ type progress struct {
 	// unknown.
 	width int
 
-	// started is set once a step has been shown.
-	started       bool
-	open          bool
-	phase, detail string
-	items, n      int
-	item          string
+	// started is set once a step has been shown, and first when nothing
+	// was printed before the steps.
+	started, first bool
+	open           bool
+	phase, detail  string
+	items, n       int
+	item           string
 }
 
 func (a *app) newProgress() *progress {
@@ -38,7 +40,18 @@ func (a *app) newProgress() *progress {
 // withProgress runs an apply with a progress display, ending its last
 // step OK, or FAILED when the apply fails.
 func (a *app) withProgress(apply func(p *progress) error) error {
+	return a.runProgress(a.newProgress(), apply)
+}
+
+// withFirstProgress is withProgress for the first thing a command
+// prints, which needs no blank line above it.
+func (a *app) withFirstProgress(apply func(p *progress) error) error {
 	p := a.newProgress()
+	p.first = true
+	return a.runProgress(p, apply)
+}
+
+func (a *app) runProgress(p *progress, apply func(p *progress) error) error {
 	err := apply(p)
 	p.end(err == nil)
 	if p.started {
@@ -49,10 +62,10 @@ func (a *app) withProgress(apply func(p *progress) error) error {
 
 func (p *progress) Step(phase, detail string, items int) {
 	p.end(true)
-	if !p.started {
+	if !p.started && !p.first {
 		fmt.Fprintln(p.w)
-		p.started = true
 	}
+	p.started = true
 	p.open, p.phase, p.detail, p.items, p.n, p.item = true, phase, detail, items, 0, ""
 	p.draw()
 }

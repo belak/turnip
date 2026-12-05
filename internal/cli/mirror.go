@@ -103,7 +103,7 @@ func (a *app) mirror(ctx context.Context, o mirrorOpts) error {
 		y.Snapshots = &mirror.Snapshots{Cache: c, Settings: s, Library: library}
 	}
 	var sync *mirror.Sync
-	err = a.withProgress(func(p *progress) (err error) {
+	err = a.withFirstProgress(func(p *progress) (err error) {
 		y.Progress = p
 		sync, err = y.Plan(ctx)
 		return err
