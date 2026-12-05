@@ -3,7 +3,6 @@ package mirror
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
+	"github.com/belak/turnip/internal/snapshot"
 )
 
 // Sync is a whole mirror's plan: one plan for each album with work or
@@ -26,7 +26,7 @@ type Sync struct {
 
 	snapshots *Snapshots
 	// sources are the source stats each plan's snapshot is saved with.
-	sources map[string][]Entry
+	sources map[string][]snapshot.Entry
 }
 
 // Done saves the snapshot of a plan's album once it is applied, so the
@@ -57,68 +57,21 @@ type Syncer struct {
 	Progress retag.Progress
 }
 
-// Albums lists the album directories under root, relative to it with
-// forward slashes: every directory holding FLAC files. Hidden directories,
-// such as import's staging, are left out.
-func Albums(root string) ([]string, error) {
-	return dirs(root, func(names []string) bool { return slices.ContainsFunc(names, inspect.IsAudio) })
-}
-
 // MirrorDirs lists the directories under a mirror root that hold files
 // other than hidden ones, relative to it with forward slashes. Hidden
 // directories, such as a player's own, are left out.
 func MirrorDirs(root string) ([]string, error) {
-	return dirs(root, func(names []string) bool {
+	return inspect.Dirs(root, func(names []string) bool {
 		return slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 	})
-}
-
-// dirs walks root for the directories whose file names keep accepts.
-func dirs(root string, keep func(names []string) bool) ([]string, error) {
-	var out []string
-	var names []string
-	var cur string
-	flush := func() {
-		if cur != "" && keep(names) {
-			out = append(out, cur)
-		}
-		names = nil
-	}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if p != root && strings.HasPrefix(d.Name(), ".") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		dir, err := filepath.Rel(root, filepath.Dir(p))
-		if err != nil || dir == "." {
-			return err
-		}
-		if rel := filepath.ToSlash(dir); rel != cur {
-			flush()
-			cur = rel
-		}
-		names = append(names, d.Name())
-		return nil
-	})
-	flush()
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", root, err)
-	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
 }
 
 // Plan plans the sync: it reads the mirror directories whose album is gone
 // first, so a moved album's files can move with it, then each album.
 func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 	s := y.Settings
-	sync := &Sync{Settings: s, Library: y.Library, snapshots: y.Snapshots, sources: map[string][]Entry{}}
-	albums, err := Albums(y.Library)
+	sync := &Sync{Settings: s, Library: y.Library, snapshots: y.Snapshots, sources: map[string][]snapshot.Entry{}}
+	albums, err := inspect.Albums(y.Library)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +130,7 @@ func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 			sync.add(failed(s, rel, dir, fmt.Sprintf("%s differ only in case, which FAT file systems do not tell apart", strings.Join(same, " and "))))
 			continue
 		}
-		var source []Entry
+		var source []snapshot.Entry
 		if y.Snapshots != nil {
 			src, fresh, err := y.Snapshots.Check(rel)
 			if err != nil {

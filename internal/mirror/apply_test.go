@@ -200,15 +200,12 @@ func TestApplyInterrupted(t *testing.T) {
 	assert.Equal(t, 0, len(entries), "nothing half-written")
 }
 
-func TestAlbums(t *testing.T) {
+func TestMirrorDirs(t *testing.T) {
 	root := t.TempDir()
 	for _, p := range []string{"A/B/01.flac", "A/B/cover.jpg", "A/B/CD2/01.flac", "A/notes.txt", ".turnip-staging/x/01.flac", "C/.hidden/01.flac", "D/01.FLAC", "E/.DS_Store"} {
 		fixture.WriteFile(t, filepath.Join(root, p), nil)
 	}
-	got, err := mirror.Albums(root)
-	assert.NoError(t, err)
-	assert.Equal(t, []string{"A/B", "A/B/CD2", "D"}, got)
-	got, err = mirror.MirrorDirs(root)
+	got, err := mirror.MirrorDirs(root)
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"A", "A/B", "A/B/CD2", "D"}, got, "E holds only hidden files")
 }

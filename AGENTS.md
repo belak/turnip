@@ -70,8 +70,9 @@ planning again changes nothing.
   and encode settings, and plans encodes, retags, moves, removals, and
   the cover; `Syncer` plans the whole library, with the directories whose
   album is gone; `Executor` applies a sync step by step across albums,
-  encoding in parallel; `Snapshots` skip albums whose entries' stats are
-  as when last in sync; goldens in `testdata/plans.golden`
+  encoding in parallel; `Snapshots` (over `internal/snapshot`) skip
+  albums whose entries' stats are as when last in sync; goldens in
+  `testdata/plans.golden`
 - `internal/retag` - staged, verified selective writes to album files
 - `internal/cache` - `$XDG_CACHE_HOME/turnip`: releases, gain
   measurements, Cover Art Archive listings and images
@@ -106,7 +107,11 @@ planning again changes nothing.
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/inspect` - reads an album directory into an `Album`: audio
-  files with tags, audio identity, durations, and pictures
+  files with tags, audio identity, durations, and pictures; `Albums`
+  walks a root for album directories
+- `internal/snapshot` - the stat (size, mtime, ctime, inode) of
+  directories' entries when a command last left an album settled, cached
+  so a library-wide command skips untouched albums without reading them
 - `internal/doctor` - helper and root-marker checks
 - `internal/marker` - `.turnip-library` and `.turnip-mirror`, which mark
   the roots so an unmounted share is refused rather than written into

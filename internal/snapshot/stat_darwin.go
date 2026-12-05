@@ -1,4 +1,4 @@
-package mirror
+package snapshot
 
 import (
 	"io/fs"
@@ -12,5 +12,5 @@ func changeTime(info fs.FileInfo) (int64, uint64) {
 	if !ok {
 		return 0, 0
 	}
-	return st.Ctim.Nano(), st.Ino
+	return st.Ctimespec.Nano(), st.Ino
 }
