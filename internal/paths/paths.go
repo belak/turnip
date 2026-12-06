@@ -30,6 +30,9 @@ const (
 	MaxPathChars      = 240
 )
 
+// shorten ends a length error with how to resolve it.
+const shorten = "; override a field it renders from, such as title, in turnip.toml"
+
 // Env is the typed environment each path component is evaluated in.
 type Env struct {
 	Album           string `expr:"album"`
@@ -203,7 +206,7 @@ func (r *Renderer) Track(v meta.Values, ext string) (string, error) {
 		if n := len(comp); n > MaxComponentBytes {
 			return "", &Error{
 				Path:   filepath.Join(append(parts, comp)...),
-				Reason: fmt.Sprintf("component %d is %d bytes (limit %d)", i+1, n, MaxComponentBytes),
+				Reason: fmt.Sprintf("component %d is %d bytes (limit %d)%s", i+1, n, MaxComponentBytes, shorten),
 			}
 		}
 		parts = append(parts, comp)
@@ -211,7 +214,7 @@ func (r *Renderer) Track(v meta.Values, ext string) (string, error) {
 
 	rel := filepath.Join(parts...)
 	if n := utf8.RuneCountInString(rel); n > MaxPathChars {
-		return "", &Error{Path: rel, Reason: fmt.Sprintf("path is %d characters (limit %d)", n, MaxPathChars)}
+		return "", &Error{Path: rel, Reason: fmt.Sprintf("path is %d characters (limit %d)%s", n, MaxPathChars, shorten)}
 	}
 	return rel, nil
 }
