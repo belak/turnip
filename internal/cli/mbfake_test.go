@@ -16,7 +16,8 @@ import (
 
 // mbServer is a local MusicBrainz web service answering release lookups and
 // searches in the service's JSON format, plus Cover Art Archive front
-// covers.
+// covers. A search for rgid:ID finds that release group's releases; any
+// other finds every release.
 type mbServer struct {
 	mu       sync.Mutex
 	releases map[string]*mb.Release
@@ -68,8 +69,12 @@ func (s *mbServer) serve(w http.ResponseWriter, r *http.Request) {
 		var out struct {
 			Releases []mb.Release `json:"releases"`
 		}
+		group, byGroup := strings.CutPrefix(r.URL.Query().Get("query"), "rgid:")
 		for _, id := range slices.Sorted(maps.Keys(s.releases)) {
 			rel := *s.releases[id]
+			if byGroup && rel.ReleaseGroup.ID != group {
+				continue
+			}
 			rel.TrackCount, rel.Media, rel.Score = rel.TotalTracks(), nil, 100
 			out.Releases = append(out.Releases, rel)
 		}

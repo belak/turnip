@@ -80,8 +80,20 @@ func (c *Client) SearchReleases(ctx context.Context, title, artist string) ([]Re
 	if len(terms) == 0 {
 		return nil, errors.New("nothing to search for: no album title or artist")
 	}
+	return c.search(ctx, strings.Join(terms, " AND "))
+}
+
+// GroupReleases searches the releases in a release group.
+func (c *Client) GroupReleases(ctx context.Context, id string) ([]Release, error) {
+	if !IsMBID(id) {
+		return nil, fmt.Errorf("%q is not a MusicBrainz release group ID", id)
+	}
+	return c.search(ctx, "rgid:"+id)
+}
+
+func (c *Client) search(ctx context.Context, query string) ([]Release, error) {
 	q := url.Values{}
-	q.Set("query", strings.Join(terms, " AND "))
+	q.Set("query", query)
 	q.Set("limit", strconv.Itoa(SearchLimit))
 	body, err := c.fetch(ctx, "release?"+q.Encode())
 	if err != nil {

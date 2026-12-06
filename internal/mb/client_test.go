@@ -164,6 +164,11 @@ func TestSearchQuery(t *testing.T) {
 	assert.Equal(t, `release:"Say \"Hi\"" AND artist:"A\\B"`, query)
 	assert.Equal(t, 1, len(rs))
 	assert.Equal(t, 2, rs[0].TotalTracks())
+
+	rs, err = c.GroupReleases(context.Background(), "dcbb0d02-9d95-3234-8389-44e15e8e955e")
+	assert.NoError(t, err)
+	assert.Equal(t, "rgid:dcbb0d02-9d95-3234-8389-44e15e8e955e", query)
+	assert.Equal(t, 1, len(rs))
 }
 
 // TestFlattenSpecialPurpose names a special purpose artist as credited,

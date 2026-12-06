@@ -201,16 +201,29 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 	if err := tag.CheckKeep(req.Keep, s.cfg.Tags.Fields); err != nil {
 		return nil, usageErr(err)
 	}
-	in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
-		Keep: req.Keep, FeaturedArtists: s.cfg.Tags.FeaturedArtists,
-		Tolerance: time.Duration(s.cfg.MB.DurationTolerance)}
-	if err := tp.make(ctx, in); err != nil {
-		if _, ok := errors.AsType[*tag.RequestError](err); ok {
-			return nil, usageErr(err)
+	for {
+		in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
+			Keep: req.Keep, FeaturedArtists: s.cfg.Tags.FeaturedArtists,
+			Tolerance: time.Duration(s.cfg.MB.DurationTolerance)}
+		err := tp.make(ctx, in)
+		if err == nil {
+			return tp, nil
 		}
-		return nil, failureErr(err)
+		// A release chosen at the prompt that cannot be planned, such as
+		// a pasted ID that is not a release's, asks again.
+		if from != tag.FromPrompt || ctx.Err() != nil {
+			if _, ok := errors.AsType[*tag.RequestError](err); ok {
+				return nil, usageErr(err)
+			}
+			return nil, failureErr(err)
+		}
+		a.warn("%v", err)
+		a.groupReleases(ctx, s, &tp.search, target, err)
+		if target, ok = a.chooseRelease(ctx, s, &tp.search, "skip"); !ok {
+			fmt.Fprintf(a.stdout, "%s: skipped\n", s.album.Dir)
+			return nil, errSkipped
+		}
 	}
-	return tp, nil
 }
 
 // make plans from in, loading the release its target names. On an error
@@ -275,7 +288,37 @@ func (a *app) chooseAgain(ctx context.Context, tp *tagPlanner) error {
 			return err
 		}
 		a.warn("%v", err)
+		a.groupReleases(ctx, tp.s, &tp.search, target, err)
 	}
+}
+
+// groupReleases answers a chosen ID MusicBrainz has no release for: when
+// it is a release group's, its releases become the prompt's candidates.
+func (a *app) groupReleases(ctx context.Context, s *session, rs *releaseSearch, target tag.Target, err error) {
+	if target.Release == "" || !errors.Is(err, mb.ErrNotFound) {
+		return
+	}
+	results, err := s.mb.GroupReleases(ctx, target.Release)
+	if err != nil {
+		a.warn("search: %v", err)
+		return
+	}
+	if len(results) == 0 {
+		return
+	}
+	rs.cands, rs.done = a.candidates(ctx, s, results), true
+	fmt.Fprintf(a.stderr, "%s is a release group; its releases:\n", target.Release)
+}
+
+// candidates ranks search results against the album.
+func (a *app) candidates(ctx context.Context, s *session, results []mb.Release) []tag.Candidate {
+	full := map[string]*mb.Release{}
+	for _, id := range tag.NeedFull(s.album, results) {
+		if r, err := s.releases.Get(ctx, id, false); err == nil {
+			full[id] = r.Release
+		}
+	}
+	return tag.Candidates(s.album, results, full, time.Duration(s.cfg.MB.DurationTolerance))
 }
 
 // releaseSearch is the release prompt's query and the candidates it last
@@ -302,13 +345,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 			a.warn("search: %v", err)
 			return
 		}
-		full := map[string]*mb.Release{}
-		for _, id := range tag.NeedFull(s.album, results) {
-			if r, err := s.releases.Get(ctx, id, false); err == nil {
-				full[id] = r.Release
-			}
-		}
-		rs.cands = tag.Candidates(s.album, results, full, time.Duration(s.cfg.MB.DurationTolerance))
+		rs.cands = a.candidates(ctx, s, results)
 		if len(rs.cands) == 0 {
 			fmt.Fprintf(a.stderr, "no releases found for %q by %q\n", rs.title, rs.artist)
 		}
