@@ -51,7 +51,7 @@ func rip(t *testing.T, dir string) {
 	for i := 1; i <= 2; i++ {
 		fixture.FLAC{
 			Tags: fixture.Tags("ALBUM", "kind of blue", "ALBUMARTIST", "Miles Davis", "TITLE", fmt.Sprintf("track %d", i),
-				"TRACKNUMBER", strconv.Itoa(i), "MUSICBRAINZ_ALBUMID", releaseID, "COMMENT", "rip"),
+				"TRACKNUMBER", strconv.Itoa(i), "MUSICBRAINZ_ALBUMID", releaseID, "ENCODEDBY", "rip"),
 			Tone: 300 + 100*i, CoverWidth: 200,
 		}.Write(t, filepath.Join(dir, fmt.Sprintf("0%d x.flac", i)))
 	}

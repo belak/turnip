@@ -24,7 +24,7 @@ func kindOfBlue() *mb.Release {
 // in the wrong case, and tags MusicBrainz does not supply.
 func rip() *inspect.Album {
 	common := []string{"ALBUM", "Kind Of Blue", "ALBUMARTIST", "Miles Davis", "MUSICBRAINZ_ALBUMID", testkit.MBID(1),
-		"GENRE", "Jazz", "COMMENT", "EAC rip", "REPLAYGAIN_TRACK_GAIN", "-6.00 dB"}
+		"GENRE", "Jazz", "ENCODEDBY", "EAC rip", "REPLAYGAIN_TRACK_GAIN", "-6.00 dB"}
 	f := func(name, n, title string) inspect.File {
 		return testkit.File(name, append([]string{"TITLE", title, "TRACKNUMBER", n, "MUSICBRAINZ_RELEASETRACKID", "rt-1-" + n}, common...)...)
 	}
@@ -144,6 +144,18 @@ func TestScreens(t *testing.T) {
 		assert.Zero(t, p.Intent, "the file is left alone")
 		assert.Equal(t, 1, len(p.Edits))
 		assert.Equal(t, []string{"Bill Evans"}, p.Edits[0].Change.Text["COMPOSER"])
+		assertIdempotent(t, in, p)
+	})
+
+	t.Run("a short title with the full one in a comment", func(t *testing.T) {
+		a, _ := tagged(t)
+		disk := []byte("mb_release = \"" + testkit.MBID(1) + "\"\n[track.\"" + a.Files[0].AudioID + "\"]\ntitle = \"Medley 1\"\ncomment = \"So What / Blue in Green\"\n")
+		in := input(t, a, disk, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+		p := make_(t, in)
+		record(t.Name(), p)
+		assert.Equal(t, 1, len(p.Edits))
+		assert.Equal(t, []string{"Medley 1"}, p.Edits[0].Change.Text["TITLE"])
+		assert.Equal(t, []string{"So What / Blue in Green"}, p.Edits[0].Change.Text["COMMENT"])
 		assertIdempotent(t, in, p)
 	})
 

@@ -66,6 +66,7 @@ type Env struct {
 	TrackArtist      string   `expr:"track_artist"`
 	DiscTracks       int      `expr:"disc_tracks"`
 	Lyrics           string   `expr:"lyrics"`
+	Comment          string   `expr:"comment"`
 	MBTrackID        string   `expr:"mb_trackid"`
 	MBReleaseTrackID string   `expr:"mb_releasetrackid"`
 	MBArtistID       []string `expr:"mb_artistid"`
@@ -276,6 +277,7 @@ func envOf(v meta.Values) Env {
 		HasNumber:        v.Has("number"),
 		DiscTracks:       v.Int("disc_tracks"),
 		Lyrics:           v.Get("lyrics"),
+		Comment:          v.Get("comment"),
 		MBTrackID:        v.Get("mb_trackid"),
 		MBReleaseTrackID: v.Get("mb_releasetrackid"),
 		MBArtistID:       v["mb_artistid"],

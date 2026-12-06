@@ -73,6 +73,7 @@ var registry = []Field{
 	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER", "TRACK"}, Zero: true},
 	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS", "TRACKC"}, Detail: true},
 	{Name: "lyrics", Type: String, Editable: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
+	{Name: "comment", Type: String, Editable: true, Source: "turnip.toml", Beets: "comments", Tags: []string{"COMMENT", "DESCRIPTION"}},
 	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}, Detail: true},
 	{Name: "mb_releasetrackid", Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}, Detail: true},
 	{Name: "mb_artistid", Type: MBIDList, Source: "MB", Beets: "mb_artistid", Tags: []string{"MUSICBRAINZ_ARTISTID"}, Detail: true},

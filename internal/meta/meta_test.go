@@ -38,6 +38,7 @@ func TestRegistryMatchesSpec(t *testing.T) {
 		"number":            {Int, true, false, false},
 		"disc_tracks":       {Int, false, false, false},
 		"lyrics":            {String, true, false, false},
+		"comment":           {String, true, false, false},
 		"mb_trackid":        {MBID, false, false, false},
 		"mb_releasetrackid": {MBID, false, false, false},
 		"mb_artistid":       {MBIDList, false, false, false},
@@ -98,6 +99,7 @@ func TestFromTags(t *testing.T) {
 		"disc":        {"1"},
 		"mb_artistid": {"a", "b"},
 		"genre":       {"Jazz"},
+		"comment":     {"EAC"},
 	}, v)
 
 	assert.Equal(t, "1", FromTags(tags("ALBUMARTIST", "Various Artists")).Get("compilation"))

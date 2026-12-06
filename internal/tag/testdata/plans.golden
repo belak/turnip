@@ -19,7 +19,7 @@ TRACKS
 DROPPED
   GENRE: Jazz
     (nothing replaces it; keep with e or --keep)
-  also removed: COMMENT
+  also removed: ENCODEDBY
 
 STEPS
   write     3 files: tags, ids
@@ -45,7 +45,7 @@ TRACKS
     TITLE: Blue In Green -> Blue in Green
 
 DROPPED
-  also removed: COMMENT
+  also removed: ENCODEDBY
 
 STEPS
   write     turnip.toml (new)
@@ -82,6 +82,24 @@ STEPS
   write     1 file: tags
 
 3 tracks, 1 value changed
+
+=== TestScreens/a_short_title_with_the_full_one_in_a_comment
+Kind of Blue | Miles Davis | 1997 US | CK 1
+/music/Miles Davis/Kind of Blue/
+release: 00000000-0000-4000-8000-000000000001 (from turnip.toml)
+durations: fit the release
+
+TRACKS
+  01 so what.flac
+    TITLE: So What -> Medley 1 (override)
+    COMMENT: + So What / Blue in Green (override)
+  02 freddie.flac (unchanged)
+  03 blue.flac (unchanged)
+
+STEPS
+  write     1 file: tags
+
+3 tracks, 2 values changed
 
 === TestScreens/an_override_equal_to_MusicBrainz_warns
 Kind of Blue | Miles Davis | 1997 US | CK 1
@@ -229,7 +247,7 @@ DROPPED
   TRACKNUMBER: on 1 track
   GENRE: on 3 tracks
     (nothing replaces them; keep with e or --keep)
-  also removed: COMMENT
+  also removed: ENCODEDBY
 
 STEPS
   write     4 files: tags, ids
@@ -257,7 +275,7 @@ TRACKS
 DROPPED
   GENRE: Jazz
     (nothing replaces it; keep with e or --keep)
-  also removed: COMMENT
+  also removed: ENCODEDBY
 
 STEPS
   write     3 files: tags, ids

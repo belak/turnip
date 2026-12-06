@@ -19,7 +19,7 @@ func TestFix(t *testing.T) {
 	srv := newMBServer(t)
 	srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"So What", "Blue in Green"}}))
 	srv.cover(testkit.MBID(1), fixture.JPEG(t, 1200, 1200))
-	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "COMMENT", "rip")
+	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "ENCODEDBY", "rip")
 	fixture.WriteFile(t, filepath.Join(dir, "rip.log"), []byte("log"))
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
 
@@ -28,7 +28,7 @@ func TestFix(t *testing.T) {
 	for _, want := range []string{
 		"01 song1.flac -> 01. So What.flac",
 		"TITLE: Song 1 -> So What\n",
-		"also removed: COMMENT",
+		"also removed: ENCODEDBY",
 		"ART\n  source: the Cover Art Archive, 1200x1200 JPEG\n  target: cover.jpg\n  embedded: 1024x1024 JPEG, in 2 files\n",
 		"STEPS\n" +
 			"  measure   replaygain for 2 tracks (album)\n" +
@@ -158,7 +158,7 @@ func TestFixMixed(t *testing.T) {
 	dir := filepath.Join(e.root, "OVERWERK", "[Non-Album Tracks]")
 	writeAlbum(t, dir, 1, "ALBUMARTIST", "OVERWERK", "ARTIST", "OVERWERK", "ALBUM", "[Non-Album Tracks]", "DATE", "")
 	fixture.FLAC{Tags: fixture.Tags("ALBUMARTIST", "OVERWERK", "ARTIST", "OVERWERK", "ALBUM", "[Non-Album Tracks]",
-		"TITLE", "Into the AM (Weekend Mix)", "TRACKNUMBER", "2", "COMMENT", "web"), Tone: 777}.WriteMP3(t, filepath.Join(dir, "into the am.mp3"))
+		"TITLE", "Into the AM (Weekend Mix)", "TRACKNUMBER", "2", "ENCODEDBY", "web"), Tone: 777}.WriteMP3(t, filepath.Join(dir, "into the am.mp3"))
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"), 0o644))
 
 	code, out, stderr := e.cmd(t, "fix", "-n", dir)
@@ -171,7 +171,7 @@ func TestFixMixed(t *testing.T) {
 	assert.Contains(t, out, "1 album fixed")
 	mp3 := filepath.Join(dir, "02. Into the AM (Weekend Mix).mp3")
 	got := readTags(t, mp3)
-	assert.Zero(t, got["COMMENT"], "tags outside tags.fields go, as from a FLAC")
+	assert.Zero(t, got["ENCODEDBY"], "tags outside tags.fields go, as from a FLAC")
 	assert.NotZero(t, got["REPLAYGAIN_ALBUM_GAIN"])
 	code, out, _ = e.cmd(t, "fix", "--full", dir)
 	assert.Equal(t, exitOK, code, out)
