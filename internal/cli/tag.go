@@ -362,8 +362,11 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 	show()
 	for {
 		keys := "[/] search  paste a release ID  [l] local  [s] " + back + ":"
-		if len(rs.cands) > 0 {
-			keys = fmt.Sprintf("[1-%d] pick  ", len(rs.cands)) + keys
+		switch n := len(rs.cands); {
+		case n == 1:
+			keys = "[1] pick  " + keys
+		case n > 1:
+			keys = fmt.Sprintf("[1-%d] pick  ", n) + keys
 		}
 		answer, ok := a.prompt(ctx, keys)
 		if !ok {

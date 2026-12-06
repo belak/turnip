@@ -158,7 +158,7 @@ func TestTagPromptReleaseGroup(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, stderr, "release "+testkit.MBID(9)+": not found on MusicBrainz")
 	assert.Contains(t, stderr, r.ReleaseGroup.ID+" is a release group; its releases:\n  [1] Album | Artist | 2000 US | CAT-2")
-	assert.Contains(t, stderr, "durations fit\n[1-1] pick", "only the group's releases")
+	assert.Contains(t, stderr, "durations fit\n[1] pick", "only the group's releases")
 	assert.Contains(t, out, "from chosen")
 	assert.Equal(t, []string{testkit.MBID(2)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
 }
