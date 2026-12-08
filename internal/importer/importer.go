@@ -221,7 +221,7 @@ func TagTarget(a *inspect.Album, overrides []meta.Layer, r *paths.Renderer, root
 	for i, f := range a.Files {
 		exts[i] = strings.ToLower(filepath.Ext(f.Name))
 	}
-	p := r.Album(rename.PathValues(rename.FromTags(a), overrides), exts)
+	p := r.Album(paths.Overlay(rename.FromTags(a), overrides), exts)
 	if p.Dir == "" || len(p.Errs) > 0 {
 		return ""
 	}

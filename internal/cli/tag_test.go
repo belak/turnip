@@ -215,6 +215,9 @@ func TestTagEdit(t *testing.T) {
 	text := readFile(t, filepath.Join(dir, "turnip.toml"))
 	assert.Contains(t, text, "# my note\ngenre = \"Jazz\"", "written as typed")
 	assert.False(t, strings.Contains(text, "# error:"))
+	assert.Contains(t, seen(0), "\n#= [turnip: removed on save]\n")
+	assert.Contains(t, seen(0), "#= title  = \"Track 1\"\n")
+	assert.False(t, strings.Contains(text, "#="), "the reference block is not written")
 
 	code, out, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
@@ -237,7 +240,7 @@ func TestTagEditAddsTables(t *testing.T) {
 	assert.Contains(t, out, "NO TABLE")
 	assert.Contains(t, seen(0), "# files with no table; delete any you don't want\n")
 	text := readFile(t, filepath.Join(dir, "turnip.toml"))
-	assert.Contains(t, text, "]   # New\ntitle = \"New\"\n")
+	assert.Contains(t, text, "]   # New.flac\ntitle = \"New\"\n")
 
 	code, out, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)

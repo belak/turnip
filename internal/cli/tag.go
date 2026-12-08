@@ -11,6 +11,7 @@ import (
 
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 )
@@ -110,6 +111,7 @@ func (a *app) tag(ctx context.Context, arg string, o tagOpts) error {
 	return a.runReview(ctx, &reviewLoop{
 		plan:      func() (*review.Album, bool) { return &tp.plan.Screen, tp.plan.Changes() },
 		proposed:  func() []byte { return tp.plan.Proposed },
+		reference: func() []byte { return tp.plan.Reference },
 		current:   func() []byte { return tp.plan.Current },
 		replan:    tp.replan,
 		choose:    func(ctx context.Context) error { return a.chooseAgain(ctx, tp) },
@@ -182,6 +184,10 @@ type tagPlanner struct {
 // skipped the album.
 func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, refresh bool) (*tagPlanner, error) {
 	tp := &tagPlanner{s: s, refresh: refresh}
+	r, err := paths.New(s.cfg.Paths)
+	if err != nil {
+		return nil, usageErr(err)
+	}
 	target, from, ok := tag.Choose(req, s.cur, s.album)
 	if !ok {
 		if !a.tty {
@@ -204,7 +210,7 @@ func (a *app) newTagPlanner(ctx context.Context, s *session, req tag.Request, re
 	for {
 		in := tag.Input{Album: s.album, Disk: s.cur, Cur: s.cur, Target: target, From: from, Fields: s.cfg.Tags.Fields,
 			Keep: req.Keep, FeaturedArtists: s.cfg.Tags.FeaturedArtists,
-			Tolerance: time.Duration(s.cfg.MB.DurationTolerance)}
+			Tolerance: time.Duration(s.cfg.MB.DurationTolerance), Paths: r}
 		err := tp.make(ctx, in)
 		if err == nil {
 			return tp, nil

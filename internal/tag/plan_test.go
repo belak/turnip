@@ -7,10 +7,12 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
+	"github.com/belak/turnip/internal/config"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/review"
 	"github.com/belak/turnip/internal/tag"
 	"github.com/belak/turnip/internal/testkit"
@@ -210,7 +212,11 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
-		assert.Equal(t, string(edited), string(p.Intent), "written as edited")
+		labelled := strings.NewReplacer(
+			a.Files[0].AudioID+"\"]\n", a.Files[0].AudioID+"\"]   # 1. So What (Live)\n",
+			a.Files[2].AudioID+"\"]\n", a.Files[2].AudioID+"\"]   # 3. Blue in Green\n",
+		).Replace(string(edited))
+		assert.Equal(t, labelled, string(p.Intent), "written as edited, with each table labelled")
 		assert.Equal(t, []string{`title on 01 so what.flac = "So What (Live)" equals MusicBrainz; delete the line`}, p.Screen.Warnings)
 		assertIdempotent(t, in, p)
 	})
@@ -504,6 +510,36 @@ func TestPathOverrides(t *testing.T) {
 	assertIdempotent(t, in, p)
 	assert.Equal(t, meta.Layer{"album": {"Blue"}}, p.Paths[0])
 	assert.Equal(t, "Kind of Blue", p.Effective[0].Get("album"))
+}
+
+// TestReference labels each table with its file's name after fix, and
+// lists what each field resolves to for the editor.
+func TestReference(t *testing.T) {
+	r, err := paths.New(config.Default().Paths)
+	assert.NoError(t, err)
+	a := rip()
+	toml := "mb_release = \"" + testkit.MBID(1) + "\"\n[album]\ngenre = \"Jazz\"\npath.album = \"KoB\"\n" +
+		"[track.\"" + a.Files[2].AudioID + "\"]\ntitle = \"Blue\"\n"
+	in := input(t, a, []byte(toml), tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	in.Paths = r
+	p := make_(t, in)
+	ref := string(p.Reference)
+	for _, want := range []string{
+		"#= [album]   # Miles Davis/KoB (1997)/\n",
+		"#= genre         = \"Jazz\"           # set above; MusicBrainz has none\n",
+		"#= path.album    = \"KoB\"            # set above\n",
+		"#= [track.\"" + a.Files[0].AudioID + "\"]   # 01. So What.flac\n",
+		"#= title  = \"Blue\"          # set above; MusicBrainz \"Blue in Green\"\n",
+		"#= also: composer, lyrics, comment\n",
+	} {
+		assert.Contains(t, ref, want)
+	}
+
+	created := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	created.Paths = r
+	created.Keep = []string{"genre"}
+	p = make_(t, created)
+	assert.Contains(t, string(p.Intent), "[track.\""+a.Files[2].AudioID+"\"]   # 03. Blue in Green.flac\n")
 }
 
 // TestDiscNumberShown checks that DISCNUMBER is bookkeeping on a one-disc

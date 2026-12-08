@@ -11,6 +11,7 @@ import (
 	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/mb"
 	"github.com/belak/turnip/internal/meta"
+	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
 )
@@ -106,6 +107,10 @@ type Input struct {
 	// Keep lists the fields to seed as overrides from the tags, when
 	// turnip.toml is new.
 	Keep []string
+	// Paths renders the paths.album template, for labelling each table
+	// with its file's name after fix. Nil labels them by number and
+	// title.
+	Paths *paths.Renderer
 }
 
 // featured is where featured artists go for this album: turnip.toml's
@@ -144,6 +149,9 @@ type Plan struct {
 	// for each file that has none, else the one turnip would create,
 	// written or not.
 	Proposed []byte
+	// Reference is the block the editor appends to Proposed: what each
+	// field resolves to now (intent.Reference).
+	Reference []byte
 	// Current is the file on disk or saved, without those tables: a save
 	// from the editor that leaves it as it is changes nothing. Nil when
 	// turnip would create the file.

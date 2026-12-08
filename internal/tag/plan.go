@@ -347,11 +347,11 @@ func (pl *planner) finish() {
 
 	switch {
 	case pl.creating() && pl.in.Target.Local:
-		d := intent.Local(pl.files, pl.localValues(), intent.Labels(pl.files, p.Effective), pl.in.Fields)
+		d := intent.Local(pl.files, pl.localValues(), pl.labels(), pl.in.Fields)
 		p.Proposed = intent.Render(d)
 		p.Intent = p.Proposed
 	case pl.creating():
-		d := intent.Released(pl.in.Release.ID, pl.files, intent.Labels(pl.files, p.Effective), pl.in.Fields)
+		d := intent.Released(pl.in.Release.ID, pl.files, pl.labels(), pl.in.Fields)
 		d.Album = pl.album
 		for i := range d.Tables {
 			for j, f := range pl.files {
@@ -366,7 +366,7 @@ func (pl *planner) finish() {
 			p.Intent = p.Proposed
 		}
 	case pl.in.Disk == nil || !bytes.Equal(pl.in.Cur.Text, pl.in.Disk.Text):
-		p.Intent = pl.in.Cur.Text
+		p.Intent = intent.Relabel(pl.in.Cur.Text, pl.keyLabels())
 		p.Proposed = p.Intent
 	default:
 		p.Proposed = pl.in.Cur.Text
@@ -379,6 +379,7 @@ func (pl *planner) finish() {
 	if pl.in.Cur != nil {
 		p.Gain, p.Art = pl.in.Cur.Gain, pl.in.Cur.Art
 	}
+	p.Reference = pl.reference()
 	pl.screen()
 }
 
@@ -391,7 +392,7 @@ func (pl *planner) untabled() []intent.Table {
 	for _, f := range pl.files {
 		count[f.AudioID]++
 	}
-	labels := intent.Labels(pl.files, pl.p.Effective)
+	labels := pl.labels()
 	var out []intent.Table
 	for _, i := range meta.Order(pl.p.Effective, pl.in.Album.Names()) {
 		if !pl.seeded[i] || count[pl.files[i].AudioID] > 1 {

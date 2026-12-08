@@ -343,6 +343,19 @@ func yearOf(date string) int {
 	return y
 }
 
+// Overlay returns the values the path template sees: each file's values
+// with its path overrides (intent.PathLayers) over them.
+func Overlay(values []meta.Values, overrides []meta.Layer) []meta.Values {
+	if overrides == nil {
+		return values
+	}
+	out := make([]meta.Values, len(values))
+	for i, v := range values {
+		out[i] = meta.Resolve(v, overrides[i])
+	}
+	return out
+}
+
 // AlbumPaths is the rendered layout of one album.
 type AlbumPaths struct {
 	// Dir is the album directory relative to the root, from the first

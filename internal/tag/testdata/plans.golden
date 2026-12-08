@@ -178,9 +178,9 @@ STEPS
 mb_release = "00000000-0000-4000-8000-000000000002"
 [album]
 genre = "Jazz"
-[track."53d8a1f983012650e14f977db9149e23"]
+[track."53d8a1f983012650e14f977db9149e23"]   # 1. So What (Live)
 title = "So What (Live)"
-[track."dd16f2ad41ce612de6d8342cef35216d"]
+[track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
 composer = "Bill Evans"
 
 === TestScreens/a_local_album_gains_a_track

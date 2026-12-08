@@ -130,20 +130,7 @@ func render(in Input) *paths.AlbumPaths {
 	for i, f := range in.Album.Files {
 		exts[i] = strings.ToLower(filepath.Ext(f.Name))
 	}
-	return in.Paths.Album(PathValues(in.Values, in.Overrides), exts)
-}
-
-// PathValues returns the values the path template sees: each file's
-// values with its path overrides over them.
-func PathValues(values []meta.Values, overrides []meta.Layer) []meta.Values {
-	if overrides == nil {
-		return values
-	}
-	out := make([]meta.Values, len(values))
-	for i, v := range values {
-		out[i] = meta.Resolve(v, overrides[i])
-	}
-	return out
+	return in.Paths.Album(paths.Overlay(in.Values, in.Overrides), exts)
 }
 
 // Needs lists the facts Make needs: the album directory and the root,
