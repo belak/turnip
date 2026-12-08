@@ -34,7 +34,7 @@ Alex Lahey/mmhmm (2025)/01. The One I'm Waiting For.flac
 == replace: "Don’t ‘Quote’ Me"
 Don't 'Quote' Me/Don't 'Quote' Me (2020)/01. Don't 'Quote' Me.flac
 == replace: "Say “Hello”"
-Say _Hello_/Say _Hello_ (2020)/01. Say _Hello_.flac
+Say 'Hello'/Say 'Hello' (2020)/01. Say 'Hello'.flac
 == replace: "The Fed Hop :: Extras"
 The Fed Hop - Extras/The Fed Hop - Extras (2020)/01. The Fed Hop - Extras.flac
 == replace: "Op. 67: I. Allegro"
@@ -44,25 +44,37 @@ Op. 67 - II. Andante/Op. 67 - II. Andante (2020)/01. Op. 67 - II. Andante.flac
 == replace: "Time:Out"
 Time - Out/Time - Out (2020)/01. Time - Out.flac
 == replace: "What? <Why> *Who* |Pipe|"
-What_ _Why_ _Who_ _Pipe_/What_ _Why_ _Who_ _Pipe_ (2020)/01. What_ _Why_ _Who_ _Pipe_.flac
+What Why Who Pipe/What Why Who Pipe (2020)/01. What Why Who Pipe.flac
 == replace: "A \"Straight\" Quote"
-A _Straight_ Quote/A _Straight_ Quote (2020)/01. A _Straight_ Quote.flac
+A 'Straight' Quote/A 'Straight' Quote (2020)/01. A 'Straight' Quote.flac
 == replace: "AC/DC \\ Back"
-AC_DC _ Back/AC_DC _ Back (2020)/01. AC_DC _ Back.flac
+AC-DC - Back/AC-DC - Back (2020)/01. AC-DC - Back.flac
 == replace: ".Hidden"
-_Hidden/_Hidden (2020)/01. .Hidden.flac
+Hidden/Hidden (2020)/01. .Hidden.flac
 == replace: "Trailing."
-Trailing_/Trailing. (2020)/01. Trailing_.flac
+Trailing/Trailing. (2020)/01. Trailing.flac
 == replace: "Tab\there\x01"
-Tab_here_/Tab_here_ (2020)/01. Tab_here_.flac
+Tab here/Tab here (2020)/01. Tab here.flac
 == replace: "Trailing Space   "
-Trailing Space/Trailing Space    (2020)/01. Trailing Space.flac
+Trailing Space/Trailing Space (2020)/01. Trailing Space.flac
 == replace: "   Leading Space"
-Leading Space/Leading Space (2020)/01.    Leading Space.flac
+Leading Space/Leading Space (2020)/01. Leading Space.flac
 == replace: "-Dash"
 _Dash/_Dash (2020)/01. -Dash.flac
 == replace: "Ellipsis..."
-Ellipsis.._/Ellipsis... (2020)/01. Ellipsis.._.flac
+Ellipsis/Ellipsis... (2020)/01. Ellipsis.flac
+== replace: "...And Justice for All"
+And Justice for All/And Justice for All (2020)/01. ...And Justice for All.flac
+== replace: "*NSYNC"
+NSYNC/NSYNC (2020)/01. NSYNC.flac
+== replace: "Harry Connick, Jr."
+Harry Connick, Jr/Harry Connick, Jr. (2020)/01. Harry Connick, Jr.flac
+== replace: "Friend Like Me (from “Aladdin”)"
+Friend Like Me (from 'Aladdin')/Friend Like Me (from 'Aladdin') (2020)/01. Friend Like Me (from 'Aladdin').flac
+== replace: "Love / Hate"
+Love - Hate/Love - Hate (2020)/01. Love - Hate.flac
+== replace: "A * B"
+A B/A B (2020)/01. A B.flac
 == unicode NFC
 Café/Siño (2020)/01. Résumé.flac
 == case collision

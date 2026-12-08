@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	anyascii "github.com/anyascii/go"
@@ -222,21 +223,67 @@ func (r *Renderer) Track(v meta.Values, ext string) (string, error) {
 
 // Sanitize post-processes one rendered component: transliteration to ASCII
 // when paths.ascii is set, the replace rules in order, then separator
-// removal and Unicode NFC. It does not check lengths or reject "." and "..".
+// removal and Unicode NFC. A component they leave empty becomes "_". It
+// does not check lengths or reject "." and "..".
 func (r *Renderer) Sanitize(comp string) string {
+	out := comp
 	if r.ascii {
-		comp = anyascii.Transliterate(comp)
+		out = ascii(out)
 	}
 	for _, rule := range r.replace {
-		comp = rule.re.ReplaceAllLiteralString(comp, rule.with)
+		out = rule.re.ReplaceAllLiteralString(out, rule.with)
 	}
-	comp = strings.Map(func(c rune) rune {
+	out = strings.Map(func(c rune) rune {
 		if c == '/' || c == '\\' || c == 0 {
 			return -1
 		}
 		return c
-	}, comp)
-	return norm.NFC.String(comp)
+	}, out)
+	if out == "" && comp != "" {
+		return "_"
+	}
+	return norm.NFC.String(out)
+}
+
+// ascii transliterates s to ASCII. A symbol anyascii gives an emoji
+// shortcode for (✝ is ":cross:") becomes its words capitalized ("Cross"),
+// with a space between it and a letter or digit beside it.
+func ascii(s string) string {
+	var b strings.Builder
+	runes := []rune(s)
+	alnum := func(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) }
+	for i, c := range runes {
+		t := anyascii.TransliterateRune(c)
+		words, ok := shortcode(t)
+		if !ok {
+			b.WriteString(t)
+			continue
+		}
+		if out := b.String(); out != "" && alnum(rune(out[len(out)-1])) {
+			b.WriteByte(' ')
+		}
+		b.WriteString(words)
+		if i+1 < len(runes) && alnum(runes[i+1]) {
+			b.WriteByte(' ')
+		}
+	}
+	return b.String()
+}
+
+// shortcode returns the words of an emoji shortcode (":black_heart:" is
+// "Black Heart"), and whether t is one.
+func shortcode(t string) (string, bool) {
+	if len(t) < 3 || t[0] != ':' || t[len(t)-1] != ':' || strings.ContainsAny(t[1:len(t)-1], ": ") {
+		return "", false
+	}
+	name := t[1 : len(t)-1]
+	words := strings.Split(name, "_")
+	for i, w := range words {
+		if w != "" {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " "), true
 }
 
 func envOf(v meta.Values) Env {

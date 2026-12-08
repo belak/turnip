@@ -1,6 +1,6 @@
-# Built-in defaults, ported from the beets config. A user config is decoded
-# on top of this file: any key it sets replaces the default, and a list it
-# sets replaces the whole default list. Regular expressions use Go syntax.
+# Built-in defaults. A user config is decoded on top of this file: any key
+# it sets replaces the default, and a list it sets replaces the whole
+# default list. Regular expressions use Go syntax.
 # tags.fields defaults to every field tag can write, in registry order.
 
 [tags]
@@ -30,82 +30,52 @@ album = [
 ]
 
 # ascii transliterates each path component to ASCII before the replacements
-# run (é becomes e, 你好 becomes Ni Hao). Tags keep the real text.
+# run (é becomes e, 你好 becomes Ni Hao, ✝ becomes Cross). Tags keep the
+# real text.
 ascii = false
 
-# Ordered replacements, applied to each path component. These are the beets
-# replace rules in order, followed by the beets built-ins they merged with.
+# Ordered replacements, applied to each path component. They drop or
+# soften what Windows and SMB clients reject, trim spaces and dots from
+# both ends (no hidden files), and keep a component from starting with a
+# dash.
 [[paths.replace]]
 pattern = '[\x{2018}\x{2019}]'
 with = "'"
 
 [[paths.replace]]
-pattern = '[\x{201c}\x{201d}]'
-with = "_"
+pattern = '[\x{201c}\x{201d}"]'
+with = "'"
 
 [[paths.replace]]
-pattern = '\s*::\s*'
+pattern = '\s+'
+with = " "
+
+[[paths.replace]]
+pattern = '\s*::?\s*'
 with = " - "
 
 [[paths.replace]]
-pattern = '\s*:\s*'
+pattern = '\s+[\\/]\s+'
 with = " - "
 
 [[paths.replace]]
-pattern = '[<>\?\*\|]'
-with = "_"
-
-[[paths.replace]]
-pattern = '\"'
-with = "_"
-
-[[paths.replace]]
 pattern = '[\\/]'
-with = "_"
+with = "-"
 
 [[paths.replace]]
-pattern = '^\.'
-with = "_"
-
-[[paths.replace]]
-pattern = '\.$'
-with = "_"
-
-[[paths.replace]]
-pattern = '[\x00-\x1f]'
-with = "_"
-
-[[paths.replace]]
-pattern = '\s+$'
-with = ""
-
-# beets built-ins.
-[[paths.replace]]
-pattern = '[\\/]'
-with = "_"
-
-[[paths.replace]]
-pattern = '^\.'
-with = "_"
-
-[[paths.replace]]
-pattern = '[\x00-\x1f]'
-with = "_"
-
-[[paths.replace]]
-pattern = '[<>:"\?\*\|]'
-with = "_"
-
-[[paths.replace]]
-pattern = '\.$'
-with = "_"
-
-[[paths.replace]]
-pattern = '\s+$'
+pattern = '[<>?*|\x00-\x1f]'
 with = ""
 
 [[paths.replace]]
-pattern = '^\s+'
+pattern = ' {2,}'
+with = " "
+
+[[paths.replace]]
+pattern = '^[\s.]+'
+with = ""
+
+[[paths.replace]]
+pattern = '[\s.]+$'
 with = ""
 
 [[paths.replace]]

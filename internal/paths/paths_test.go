@@ -86,7 +86,7 @@ func goldenCases() []goldenCase {
 		{name: "pregap track", album: album("Alex Lahey", "mmhmm", "2025", "1.00 mmhmm", "1.1 The One I'm Waiting For")},
 	}
 
-	// Every replace rule, ported and built in.
+	// Every replace rule.
 	for _, title := range []string{
 		"Don\u2019t \u2018Quote\u2019 Me",
 		"Say \u201cHello\u201d",
@@ -104,6 +104,12 @@ func goldenCases() []goldenCase {
 		"   Leading Space",
 		"-Dash",
 		"Ellipsis...",
+		"...And Justice for All",
+		"*NSYNC",
+		"Harry Connick, Jr.",
+		"Friend Like Me (from \u201cAladdin\u201d)",
+		"Love / Hate",
+		"A * B",
 	} {
 		cases = append(cases, goldenCase{
 			name:  "replace: " + fmt.Sprintf("%q", title),
@@ -169,7 +175,8 @@ func TestBareRenderer(t *testing.T) {
 		{name: "dot", album: ".", wantErr: `component 1 is "."`},
 		{name: "dot dot", album: "..", wantErr: `component 1 is ".."`},
 		{name: "separators removed", album: `a/b\c`, want: filepath.Join("abc", "Song.flac")},
-		{name: "only separators", album: "/", wantErr: "component 1 is empty"},
+		{name: "only separators", album: "/", want: filepath.Join("_", "Song.flac")},
+		{name: "empty", album: "", wantErr: "component 1 is empty"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -227,12 +234,27 @@ func TestASCII(t *testing.T) {
 	a := album("Sigur Rós", "Ágætis byrjun", "1999", "1.1 Svefn-g-englar", "1.2 Straße ½ // 椎名林檎")
 	got, err := r.Track(a[1], ".flac")
 	assert.NoError(t, err)
-	assert.Equal(t, filepath.Join("Sigur Ros", "Agaetis byrjun (1999)", "02. Strasse 1_2.flac"), got)
+	assert.Equal(t, filepath.Join("Sigur Ros", "Agaetis byrjun (1999)", "02. Strasse 1-2.flac"), got)
 
 	// Without the option the real text stays.
 	got, err = defaultRenderer(t).Track(a[1], ".flac")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join("Sigur Rós", "Ágætis byrjun (1999)", "02. Straße ½.flac"), got)
+
+	// Symbols anyascii gives a shortcode for become capitalized words, and
+	// a component the rules empty becomes "_".
+	for in, want := range map[string]string{
+		"\u271d":            "Cross",
+		"\u271d (2007)":     "Cross (2007)",
+		"I \u2764 NY":       "I Heart NY",
+		"I\u2764NY":         "I Heart NY",
+		"I \u2764\ufe0f NY": "I Heart NY",
+		"(\u271d)":          "(Cross)",
+		"\u2605":            "_",
+		"?":                 "_",
+	} {
+		assert.Equal(t, want, r.Sanitize(in), in)
+	}
 }
 
 func TestCompileErrors(t *testing.T) {

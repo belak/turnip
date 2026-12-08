@@ -194,8 +194,10 @@ per-track mode.
 
 The config lives at `$XDG_CONFIG_HOME/turnip/config.toml`, or `--config`.
 It is optional, and anything it leaves out comes from the defaults in
-`internal/config/default.toml`, which port the beets path and replace
-rules.
+`internal/config/default.toml`. The default path replace rules drop the
+characters Windows and SMB clients reject (`*NSYNC` becomes `NSYNC`),
+turn double quotes into `'` and slashes into `-`, and trim spaces and
+dots from both ends; a name they leave empty becomes `_`.
 
 ```toml
 [paths]

@@ -17,15 +17,14 @@ func TestDefault(t *testing.T) {
 
 	assert.Equal(t, "", cfg.Paths.Root)
 	assert.Equal(t, 3, len(cfg.Paths.Album))
-	// The 11 beets replace rules in order, then the 8 built-ins.
 	var patterns []string
 	for _, r := range cfg.Paths.Replace {
 		patterns = append(patterns, r.Pattern)
 	}
 	assert.Equal(t, []string{
-		`[\x{2018}\x{2019}]`, `[\x{201c}\x{201d}]`, `\s*::\s*`, `\s*:\s*`,
-		`[<>\?\*\|]`, `\"`, `[\\/]`, `^\.`, `\.$`, `[\x00-\x1f]`, `\s+$`,
-		`[\\/]`, `^\.`, `[\x00-\x1f]`, `[<>:"\?\*\|]`, `\.$`, `\s+$`, `^\s+`, `^-`,
+		`[\x{2018}\x{2019}]`, `[\x{201c}\x{201d}"]`, `\s+`, `\s*::?\s*`,
+		`\s+[\\/]\s+`, `[\\/]`, `[<>?*|\x00-\x1f]`, ` {2,}`,
+		`^[\s.]+`, `[\s.]+$`, `^-`,
 	}, patterns)
 	assert.Equal(t, meta.TagFields(), cfg.Tags.Fields)
 	assert.Equal(t, config.FeaturedInArtist, cfg.Tags.FeaturedArtists)
