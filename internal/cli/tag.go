@@ -31,10 +31,14 @@ func (o tagOpts) request() (tag.Request, error) {
 		return req, usageErr(errors.New("--release and --local are mutually exclusive"))
 	}
 	if o.release != "" {
-		if !mb.IsMBID(o.release) {
-			return req, usageErr(fmt.Errorf("--release: %q is not a MusicBrainz release ID", o.release))
+		id, group, ok := mb.ParseRelease(o.release)
+		switch {
+		case !ok:
+			return req, usageErr(fmt.Errorf("--release: %q is not a MusicBrainz release ID or URL", o.release))
+		case group:
+			return req, usageErr(fmt.Errorf("--release: %s is a release group; pass one of its releases, or leave out --release and paste it at the prompt to pick one", id))
 		}
-		req.Release = o.release
+		req.Release = id
 	}
 	req.Local = o.local
 	for _, f := range strings.Split(o.keep, ",") {
@@ -46,7 +50,7 @@ func (o tagOpts) request() (tag.Request, error) {
 }
 
 func (o *tagOpts) flags(fs *ff.FlagSet) {
-	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release `ID`")
+	fs.StringVar(&o.release, 0, "release", "", "tag against this MusicBrainz release: its `ID` or musicbrainz.org URL")
 	fs.BoolVar(&o.local, 0, "local", "tag without a release: turnip.toml holds every value")
 	fs.BoolVar(&o.refresh, 0, "refresh", "fetch the release again and show what MusicBrainz changed")
 	o.approvalFlags(fs)
@@ -304,16 +308,23 @@ func (a *app) groupReleases(ctx context.Context, s *session, rs *releaseSearch, 
 	if target.Release == "" || !errors.Is(err, mb.ErrNotFound) {
 		return
 	}
-	results, err := s.mb.GroupReleases(ctx, target.Release)
+	a.listGroup(ctx, s, rs, target.Release)
+}
+
+// listGroup makes a release group's releases the prompt's candidates,
+// and reports whether it has any.
+func (a *app) listGroup(ctx context.Context, s *session, rs *releaseSearch, id string) bool {
+	results, err := s.mb.GroupReleases(ctx, id)
 	if err != nil {
 		a.warn("search: %v", err)
-		return
+		return false
 	}
 	if len(results) == 0 {
-		return
+		return false
 	}
 	rs.cands, rs.done = a.candidates(ctx, s, results), true
-	fmt.Fprintf(a.stderr, "%s is a release group; its releases:\n", target.Release)
+	fmt.Fprintf(a.stderr, "%s is a release group; its releases:\n", id)
+	return true
 }
 
 // candidates ranks search results against the album.
@@ -367,7 +378,7 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 	}
 	show()
 	for {
-		keys := "[/] search  paste a release ID  [l] local  [s] " + back + ":"
+		keys := "[/] search  paste an ID or URL  [l] local  [s] " + back + ":"
 		switch n := len(rs.cands); {
 		case n == 1:
 			keys = "[1] pick  " + keys
@@ -399,11 +410,19 @@ func (a *app) chooseRelease(ctx context.Context, s *session, rs *releaseSearch, 
 		if n := pick(answer, len(rs.cands)); n > 0 {
 			return tag.Target{Release: rs.cands[n-1].Release.ID}, true
 		}
-		if !mb.IsMBID(answer) {
-			a.warn("%q is not a MusicBrainz release ID", answer)
+		id, group, ok := mb.ParseRelease(answer)
+		switch {
+		case !ok:
+			a.warn("%q is not a MusicBrainz release ID or URL", answer)
+			continue
+		case group:
+			if !a.listGroup(ctx, s, rs, id) {
+				a.warn("release group %s has no releases on MusicBrainz", id)
+			}
+			show()
 			continue
 		}
-		return tag.Target{Release: answer}, true
+		return tag.Target{Release: id}, true
 	}
 }
 

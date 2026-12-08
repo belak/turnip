@@ -20,6 +20,23 @@ var mbidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // IsMBID reports whether s is a MusicBrainz identifier.
 func IsMBID(s string) bool { return mbidRe.MatchString(s) }
 
+var releaseURLRe = regexp.MustCompile(`^(?i:(?:https?://)?(?:[a-z0-9-]+\.)*musicbrainz\.org/(release|release-group)/)([0-9a-f-]{36})(?:[/?#].*)?$`)
+
+// ParseRelease reads a release from what a user pastes: a MusicBrainz ID,
+// or a musicbrainz.org URL for a release or a release group. group is set
+// for a release group's URL; a bare ID may be either.
+func ParseRelease(s string) (id string, group, ok bool) {
+	s = strings.TrimSpace(s)
+	if IsMBID(s) {
+		return s, false, true
+	}
+	m := releaseURLRe.FindStringSubmatch(s)
+	if m == nil || !IsMBID(m[2]) {
+		return "", false, false
+	}
+	return m[2], strings.EqualFold(m[1], "release-group"), true
+}
+
 // Release is a MusicBrainz release as returned by a lookup with
 // recordings, or by a search (without tracks).
 type Release struct {

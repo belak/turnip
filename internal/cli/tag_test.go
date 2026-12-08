@@ -100,7 +100,7 @@ func TestTagUsage(t *testing.T) {
 		{"tag"},
 		{"tag", dir, dir},
 		{"tag", "--release", "nope", dir},
-		{"tag", "--release", "https://musicbrainz.org/release/" + testkit.MBID(1), dir},
+		{"tag", "--release", "https://musicbrainz.org/artist/" + testkit.MBID(1), dir},
 		{"tag", "--local", "--release", testkit.MBID(1), dir},
 		{"tag", filepath.Join(e.dir, "missing")},
 		{"tag", e.root},
@@ -135,15 +135,16 @@ func TestTagPrompt(t *testing.T) {
 	_, err := os.Stat(filepath.Join(other, "turnip.toml"))
 	assert.True(t, os.IsNotExist(err))
 
-	// A pasted ID, after a URL, which is not one.
-	code, _, stderr = e.answer(t, "https://musicbrainz.org/release/"+testkit.MBID(2)+"\n"+testkit.MBID(2)+"\na\n", "tag", other)
+	// A pasted ID, after an artist's URL, which is not a release's.
+	code, _, stderr = e.answer(t, "https://musicbrainz.org/artist/"+testkit.MBID(2)+"\n"+testkit.MBID(2)+"\na\n", "tag", other)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, stderr, `"https://musicbrainz.org/release/`+testkit.MBID(2)+`" is not a MusicBrainz release ID`)
+	assert.Contains(t, stderr, `"https://musicbrainz.org/artist/`+testkit.MBID(2)+`" is not a MusicBrainz release ID or URL`)
 }
 
 // TestTagPromptReleaseGroup pastes IDs that are not a release's: a
 // release group's lists its releases to pick from, and one MusicBrainz
-// does not know asks again.
+// does not know asks again. A release group's URL lists its releases
+// without looking it up as a release.
 func TestTagPromptReleaseGroup(t *testing.T) {
 	e := newEnv(t)
 	srv := newMBServer(t)
@@ -158,6 +159,34 @@ func TestTagPromptReleaseGroup(t *testing.T) {
 	assert.Contains(t, stderr, "durations fit\n[1] pick", "only the group's releases")
 	assert.Contains(t, out, "from chosen")
 	assert.Equal(t, []string{testkit.MBID(2)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
+
+	dir = e.rip(t, "b", 2)
+	code, _, stderr = e.answer(t, "https://musicbrainz.org/release-group/"+r.ReleaseGroup.ID+"\n1\na\n", "tag", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.NotContains(t, stderr, "not found")
+	assert.Contains(t, stderr, r.ReleaseGroup.ID+" is a release group; its releases:\n  [1] Album | Artist | 2000 US | CAT-2")
+}
+
+// TestTagReleaseURL takes a release's URL wherever it takes its ID, and
+// refuses a release group's for --release.
+func TestTagReleaseURL(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	r := srv.add(testkit.Release(1, testkit.ReleaseOpts{Tracks: 2, Titles: []string{"One", "Two"}}))
+	dir := e.rip(t, "a", 2)
+
+	code, _, stderr := e.cmd(t, "tag", "-n", "--release", "https://musicbrainz.org/release-group/"+r.ReleaseGroup.ID, dir)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr, "is a release group; pass one of its releases")
+
+	code, _, stderr = e.answer(t, "a\n", "tag", "--release", "https://musicbrainz.org/release/"+testkit.MBID(1), dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
+
+	dir = e.rip(t, "b", 2)
+	code, _, stderr = e.answer(t, "https://musicbrainz.org/release/"+testkit.MBID(1)+"/cover-art\na\n", "tag", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, []string{testkit.MBID(1)}, readTags(t, filepath.Join(dir, "01 song1.flac"))["MUSICBRAINZ_ALBUMID"])
 }
 
 // TestTagChooseAgain picks another release from the change screen: r

@@ -117,7 +117,9 @@ changes exits 1 rather than apply them. `turnip COMMAND
   moved into it. `--no-compress` leaves compression out.
 - `tag DIR` makes the tags match the release, plus any overrides in
   `turnip.toml`. The release is `--release`, else the one `turnip.toml` or
-  the tags name, else a MusicBrainz search. Artists get their MusicBrainz
+  the tags name, else a MusicBrainz search. `--release` and the prompt
+  take a release's ID or its musicbrainz.org URL; the prompt also takes a
+  release group's, and lists its releases. Artists get their MusicBrainz
   names, except its placeholders such as `[theatre]` or `[unknown]`, which
   get the name the release credits ("Company"). Tags outside
   `tags.fields` are removed. `--local` tags without a release, `--keep FIELDS` keeps

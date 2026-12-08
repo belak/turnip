@@ -215,3 +215,31 @@ func TestSplitFeatured(t *testing.T) {
 		assert.Equal(t, c.featured, names(featured))
 	}
 }
+
+func TestParseRelease(t *testing.T) {
+	const id = "4b6d8f2e-1c3a-4e5b-9d7f-0a1b2c3d4e5f"
+	for _, c := range []struct {
+		in        string
+		group, ok bool
+	}{
+		{id, false, true},
+		{"  " + id + "\n", false, true},
+		{"https://musicbrainz.org/release/" + id, false, true},
+		{"https://musicbrainz.org/release/" + id + "/cover-art", false, true},
+		{"http://beta.musicbrainz.org/release/" + id + "?tab=x#y", false, true},
+		{"musicbrainz.org/release/" + id, false, true},
+		{"https://MusicBrainz.org/Release-Group/" + id, true, true},
+		{"https://musicbrainz.org/release-group/" + id, true, true},
+		{"https://musicbrainz.org/artist/" + id, false, false},
+		{"https://example.org/release/" + id, false, false},
+		{"https://musicbrainz.org/release/" + id + "x", false, false},
+		{"not an id", false, false},
+	} {
+		got, group, ok := ParseRelease(c.in)
+		assert.Equal(t, c.ok, ok, c.in)
+		assert.Equal(t, c.group, group, c.in)
+		if c.ok {
+			assert.Equal(t, id, got, c.in)
+		}
+	}
+}
