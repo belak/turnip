@@ -225,8 +225,9 @@ func (t *Track) LengthMS() (int, bool) {
 	}
 }
 
-// featJoins are the join phrases that introduce featured artists.
-var featJoins = []string{"feat.", "feat", "ft.", "ft", "featuring"}
+// featJoins are the join phrases that introduce featured artists. A duet
+// counts; plain "with" does not, since it also joins equal billings.
+var featJoins = []string{"feat.", "feat", "ft.", "ft", "featuring", "duet with"}
 
 // SplitFeatured splits an artist credit at its first featuring join
 // phrase ("A feat. B"): the main artists, without that phrase, and the

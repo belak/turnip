@@ -207,6 +207,8 @@ func TestSplitFeatured(t *testing.T) {
 		{credit("Big Giant Circles", " feat. ", "Chris Geehan", ""), "Big Giant Circles", "Chris Geehan"},
 		{credit("A", " & ", "B", " ft. ", "C", " & ", "D", ""), "A & B", "C & D"},
 		{credit("A", " Featuring ", "B", ""), "A", "B"},
+		{credit("Idina Menzel", " duet with ", "Michael Bublé", ""), "Idina Menzel", "Michael Bublé"},
+		{credit("A", " with ", "B", ""), "A with B", ""},
 		{credit("A", " & ", "B", ""), "A & B", ""},
 		{credit("A", ""), "A", ""},
 	} {
