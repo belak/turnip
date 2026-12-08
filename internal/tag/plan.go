@@ -371,7 +371,7 @@ func (pl *planner) finish() {
 	if pl.in.Cur != nil {
 		p.Gain, p.Art = pl.in.Cur.Gain, pl.in.Cur.Art
 	}
-	p.Reference = pl.reference()
+	p.Hints = pl.hints()
 	pl.screen()
 }
 

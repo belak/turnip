@@ -203,10 +203,11 @@ featured_artists = "none"    # "artist", "title", or "none"
 duration_tolerance = "10s"
 ```
 
-On the change screen, `e` opens `turnip.toml` with a reference block at
-the end, below `#= [turnip: removed on save]`: what each field of the
-album and each track resolves to now, as lines to copy into the tables
-above. Saving removes the block. Each `[track]` heading is labelled with
+On the change screen, `e` opens `turnip.toml` with `#=` lines under
+`[album]` and each track's table: what each field resolves to now, and
+MusicBrainz's value for one you override. Uncomment one (delete the
+`#= `) to override it. Saving removes every `#=` line outside a
+multi-line string, so don't start your own comments with `#=`. Each `[track]` heading is labelled with
 its file's name after `fix`, and turnip sets those labels whenever it
 writes the file.
 

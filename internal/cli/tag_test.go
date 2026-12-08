@@ -241,8 +241,8 @@ func TestTagEdit(t *testing.T) {
 	text := readFile(t, filepath.Join(dir, "turnip.toml"))
 	assert.Contains(t, text, "# my note\ngenre = \"Jazz\"", "written as typed")
 	assert.False(t, strings.Contains(text, "# error:"))
-	assert.Contains(t, seen(0), "\n#= [turnip: removed on save]\n")
-	assert.Contains(t, seen(0), "#= title  = \"Track 1\"\n")
+	assert.Contains(t, seen(0), "\n[album]\n#= -> Artist/Album (2000)/\n#= album         = \"Album\"\n")
+	assert.Contains(t, seen(0), "]   # 01. Track 1.flac\n#= title  = \"Track 1\"\n")
 	assert.False(t, strings.Contains(text, "#="), "the reference block is not written")
 
 	code, out, _ = e.cmd(t, "tag", dir)

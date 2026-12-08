@@ -11,6 +11,7 @@ import (
 
 	"github.com/belak/turnip/internal/fix"
 	"github.com/belak/turnip/internal/importer"
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/retag"
 	"github.com/belak/turnip/internal/review"
@@ -132,7 +133,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 			return &screen, true
 		},
 		proposed:  func() []byte { return fp.tp.plan.Proposed },
-		reference: func() []byte { return fp.tp.plan.Reference },
+		hints:     func() []intent.RefTable { return fp.tp.plan.Hints },
 		current:   func() []byte { return fp.tp.plan.Current },
 		replan:    fp.replan,
 		choose:    func(ctx context.Context) error { return a.chooseAgainFix(ctx, fp) },

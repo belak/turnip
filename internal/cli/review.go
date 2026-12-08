@@ -30,9 +30,9 @@ type reviewLoop struct {
 	// over the library.
 	view     func() (s screen, changes bool)
 	proposed func() []byte
-	// reference, when set, is the block the editor appends to proposed
-	// and removes from what is saved (intent.Reference).
-	reference func() []byte
+	// hints, when set, are shown under proposed's tables in the editor,
+	// and removed from what is saved (intent.WithHints).
+	hints func() []intent.RefTable
 	// current, when set and not nil, is the text a save must differ from
 	// to plan again, in place of proposed: proposed may add to it.
 	current   func() []byte
@@ -224,15 +224,15 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 			base = c
 		}
 	}
-	ref := func() []byte {
-		if l.reference == nil {
-			return nil
+	shown := func(text []byte) []byte {
+		if l.hints == nil {
+			return text
 		}
-		return l.reference()
+		return intent.WithHints(text, l.hints())
 	}
 	text := orig
 	for {
-		out, err := a.runEditor(ctx, l.editFile, intent.WithReference(text, ref()))
+		out, err := a.runEditor(ctx, l.editFile, shown(text))
 		if err != nil {
 			return false, err
 		}
@@ -240,7 +240,7 @@ func (a *app) edit(ctx context.Context, l *reviewLoop) (bool, error) {
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		out = intent.StripErrors(intent.StripReference(out))
+		out = intent.StripErrors(intent.StripHints(out))
 		// Saved as the file already was, or as it was reopened with
 		// errors: nothing to plan. Saved as first opened, with tables
 		// proposed added, plans again to keep them.

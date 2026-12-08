@@ -10,6 +10,7 @@ import (
 
 	"github.com/alecthomas/assert/v2"
 
+	"github.com/belak/turnip/internal/intent"
 	"github.com/belak/turnip/internal/review"
 )
 
@@ -18,7 +19,7 @@ type stage struct {
 	screen   review.Album
 	changes  bool
 	text     []byte
-	ref      []byte
+	hints    []intent.RefTable
 	applied  int
 	applyErr []error
 	replans  []string
@@ -40,8 +41,8 @@ func (s *stage) loop() *reviewLoop {
 	}
 	if s.text != nil {
 		l.proposed = func() []byte { return s.text }
-		if s.ref != nil {
-			l.reference = func() []byte { return s.ref }
+		if s.hints != nil {
+			l.hints = func() []intent.RefTable { return s.hints }
 		}
 		l.replan = func(_ context.Context, text []byte) error {
 			s.replans = append(s.replans, string(text))
@@ -161,21 +162,22 @@ func TestReviewEdit(t *testing.T) {
 	assert.Equal(t, 1, s.applied)
 }
 
-// The editor shows the reference block after the text, and what is
-// saved is planned without it; saved as opened, it is not planned again.
-func TestReviewEditReference(t *testing.T) {
+// The editor shows the hints under each table, and what is saved is
+// planned without them; saved as opened, it is not planned again.
+func TestReviewEditHints(t *testing.T) {
+	hints := []intent.RefTable{{Fields: []intent.RefField{{Name: "album", Value: []string{"A"}}}}}
 	s := newStage()
-	s.text = []byte("name = \"one\"\n")
-	s.ref = []byte("#= [turnip: removed on save]\n#= name = \"one\"\n")
+	s.text = []byte("[album]\ngenre = \"one\"\n")
+	s.hints = hints
 	seen := editor(t, replace(`"one"`, `"two"`))
 	code, _, stderr := s.review(t, "e\na\n", true, approval{})
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Equal(t, "name = \"one\"\n\n#= [turnip: removed on save]\n#= name = \"one\"\n", seen(0))
-	assert.Equal(t, []string{"name = \"two\"\n"}, s.replans)
+	assert.Contains(t, seen(0), "[album]\n#= album = \"A\"\ngenre = \"one\"\n")
+	assert.Equal(t, []string{"[album]\ngenre = \"two\"\n"}, s.replans)
 
 	s = newStage()
-	s.text = []byte("name = \"one\"\n")
-	s.ref = []byte("#= [turnip: removed on save]\n")
+	s.text = []byte("[album]\ngenre = \"one\"\n")
+	s.hints = hints
 	editor(t)
 	_, _, stderr = s.review(t, "e\nq\n", true, approval{})
 	assert.Contains(t, stderr, "no changes")

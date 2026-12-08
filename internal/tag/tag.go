@@ -149,9 +149,9 @@ type Plan struct {
 	// for each file that has none, else the one turnip would create,
 	// written or not.
 	Proposed []byte
-	// Reference is the block the editor appends to Proposed: what each
-	// field resolves to now (intent.Reference).
-	Reference []byte
+	// Hints are what the editor shows under each table of Proposed: what
+	// each field resolves to now (intent.WithHints).
+	Hints []intent.RefTable
 	// Current is the file on disk or saved, without those tables: a save
 	// from the editor that leaves it as it is changes nothing. Nil when
 	// turnip would create the file.

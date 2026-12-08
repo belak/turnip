@@ -60,9 +60,9 @@ func (pl *planner) keyLabels() map[string]string {
 	return out
 }
 
-// reference is the editor's reference block: what each field resolves to
-// now, for the [album] table and each file's.
-func (pl *planner) reference() []byte {
+// hints are the editor's hints: what each field resolves to now, for the
+// [album] table and each file's.
+func (pl *planner) hints() []intent.RefTable {
 	p := pl.p
 	if len(pl.files) == 0 {
 		return nil
@@ -143,7 +143,7 @@ func (pl *planner) reference() []byte {
 		}
 		tables = append(tables, t)
 	}
-	return intent.Reference(tables)
+	return tables
 }
 
 // pathFields lists a path table's values, all set in turnip.toml.

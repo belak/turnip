@@ -1,6 +1,7 @@
 package intent_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/assert/v2"
@@ -8,55 +9,87 @@ import (
 	"github.com/belak/turnip/internal/intent"
 )
 
-func TestReference(t *testing.T) {
-	ref := intent.Reference([]intent.RefTable{
-		{
-			Label: "Justice/Cross (2017)/",
-			Fields: []intent.RefField{
-				{Name: "album", Value: []string{"✝"}},
-				{Name: "date", Value: []string{"2017"}, Set: true, Base: []string{"2007-06-11"}, HasBase: true},
-				{Name: "path.album", Value: []string{"Cross"}, Set: true},
-			},
-			Also: []string{"genre", "comment"},
+var hintTables = []intent.RefTable{
+	{
+		Label: "Justice/Cross (2017)/",
+		Fields: []intent.RefField{
+			{Name: "album", Value: []string{"✝"}},
+			{Name: "date", Value: []string{"2017"}, Set: true, Base: []string{"2007-06-11"}, HasBase: true},
+			{Name: "genre", Value: []string{"Electronic"}, Set: true, HasBase: true},
+			{Name: "path.album", Value: []string{"Cross"}, Set: true},
 		},
-		{
-			Key:   idB,
-			Label: "03. D.A.N.C.E.flac",
-			Fields: []intent.RefField{
-				{Name: "title", Value: []string{"D.A.N.C.E"}, Set: true, Base: []string{"D.A.N.C.E."}, HasBase: true},
-				{Name: "composer", Value: []string{"Gaspard Augé"}, Set: true, HasBase: true},
-				{Name: "lyrics", Value: []string{"one\ntwo\n"}, Set: true},
-			},
+		Also: []string{"comment"},
+	},
+	{
+		Key:   idB,
+		Label: "03. D.A.N.C.E.flac",
+		Fields: []intent.RefField{
+			{Name: "title", Value: []string{"D.A.N.C.E"}, Set: true, Base: []string{"D.A.N.C.E."}, HasBase: true},
+			{Name: "artist", Value: []string{"Justice"}},
+			{Name: "lyrics", Value: []string{"one\ntwo\n"}, Set: true},
 		},
-	})
-	assert.Equal(t, `#= [turnip: removed on save]
-#=
-#= Copy a line into the matching table above to override it. path.FIELD
-#= (such as path.title) changes only what the field gives the path.
-#=
-#= [album]   # Justice/Cross (2017)/
-#= album      = "✝"
-#= date       = "2017"    # set above; MusicBrainz "2007-06-11"
-#= path.album = "Cross"   # set above
-#= also: genre, comment
-#=
-#= [track."`+idB+`"]   # 03. D.A.N.C.E.flac
-#= title    = "D.A.N.C.E"      # set above; MusicBrainz "D.A.N.C.E."
-#= composer = "Gaspard Augé"   # set above; MusicBrainz has none
-#= lyrics   (2 lines)          # set above
-`, string(ref))
+	},
+	{
+		Key:    idC,
+		Label:  "04. Phantom.flac",
+		Fields: []intent.RefField{{Name: "title", Value: []string{"Phantom"}}},
+	},
+}
 
-	text := []byte("mb_release = \"\"\n\n[album]\ngenre = \"Jazz\"\n")
-	buf := intent.WithReference(text, ref)
-	assert.Equal(t, string(text), string(intent.StripReference(buf)), "opened and saved as is")
+const intro = `#= turnip: #= lines show what each field resolves to now. Uncomment one
+#= (delete the "#= ") to override it; path.FIELD, such as path.title,
+#= changes only what the field gives the path. Every #= line is removed
+#= when you save.
+#=
+`
 
-	// A line typed into the block without #= is kept; the rest goes.
-	typed := append(buf, []byte("genre = \"Bop\"\n#= more\n")...)
-	assert.Equal(t, string(text)+"genre = \"Bop\"\n", string(intent.StripReference(typed)))
+func TestWithHints(t *testing.T) {
+	text := `mb_release = ""
 
-	// #= lines above the marker, such as inside lyrics, stay.
-	lyrics := []byte("lyrics = \"\"\"\n#= not ours\n\"\"\"\n")
-	assert.Equal(t, string(lyrics), string(intent.StripReference(intent.WithReference(lyrics, ref))))
+[album]
+date = "2017"
+genre = "Electronic"
+path.album = "Cross"
+
+[track."` + idB + `"]   # 03. D.A.N.C.E.flac
+title = "D.A.N.C.E"
+lyrics = """
+#= not a hint
+"""
+`
+	got := intent.WithHints([]byte(text), hintTables)
+	assert.Equal(t, intro+`mb_release = ""
+
+[album]
+#= -> Justice/Cross (2017)/
+#= album = "✝"
+#= date  = "2007-06-11"   # MusicBrainz
+#= also: comment
+date = "2017"
+genre = "Electronic"
+path.album = "Cross"
+
+[track."`+idB+`"]   # 03. D.A.N.C.E.flac
+#= title  = "D.A.N.C.E."   # MusicBrainz
+#= artist = "Justice"
+title = "D.A.N.C.E"
+lyrics = """
+#= not a hint
+"""
+#=
+#= [track."`+idC+`"]   # 04. Phantom.flac
+#= title = "Phantom"
+`, string(got))
+
+	assert.Equal(t, text, string(intent.StripHints(got)), "opened and saved as is")
+
+	// A hint uncommented in place stays; the hints around it go.
+	edited := []byte(strings.Replace(string(got), `#= artist = "Justice"`, `artist = "Justice & Friends"`, 1))
+	want := strings.Replace(text, "title = \"D.A.N.C.E\"\n", "artist = \"Justice & Friends\"\ntitle = \"D.A.N.C.E\"\n", 1)
+	assert.Equal(t, want, string(intent.StripHints(edited)))
+
+	// Text that does not parse loses every #= line, and keeps the rest.
+	assert.Equal(t, "x = \nkept\n", string(intent.StripHints([]byte("#= a\nx = \n#= b\nkept\n"))))
 }
 
 func TestRelabel(t *testing.T) {

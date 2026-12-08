@@ -523,17 +523,28 @@ func TestReference(t *testing.T) {
 	in := input(t, a, []byte(toml), tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	in.Paths = r
 	p := make_(t, in)
-	ref := string(p.Reference)
-	for _, want := range []string{
-		"#= [album]   # Miles Davis/KoB (1997)/\n",
-		"#= genre         = \"Jazz\"           # set above; MusicBrainz has none\n",
-		"#= path.album    = \"KoB\"            # set above\n",
-		"#= [track.\"" + a.Files[0].AudioID + "\"]   # 01. So What.flac\n",
-		"#= title  = \"Blue\"          # set above; MusicBrainz \"Blue in Green\"\n",
-		"#= also: composer, lyrics, comment\n",
-	} {
-		assert.Contains(t, ref, want)
+	album := p.Hints[0]
+	assert.Equal(t, "", album.Key)
+	assert.Equal(t, "Miles Davis/KoB (1997)/", album.Label)
+	field := func(tb intent.RefTable, name string) intent.RefField {
+		for _, f := range tb.Fields {
+			if f.Name == name {
+				return f
+			}
+		}
+		t.Fatalf("no %s in %+v", name, tb)
+		return intent.RefField{}
 	}
+	assert.Equal(t, intent.RefField{Name: "genre", Value: []string{"Jazz"}, Set: true, HasBase: true}, field(album, "genre"))
+	assert.Equal(t, intent.RefField{Name: "path.album", Value: []string{"KoB"}, Set: true}, field(album, "path.album"))
+	assert.Equal(t, intent.RefField{Name: "album", Value: []string{"Kind of Blue"}}, field(album, "album"))
+
+	assert.Equal(t, 4, len(p.Hints), "[album] and a table per file")
+	blue := p.Hints[3]
+	assert.Equal(t, a.Files[2].AudioID, blue.Key)
+	assert.Equal(t, "03. Blue.flac", blue.Label)
+	assert.Equal(t, intent.RefField{Name: "title", Value: []string{"Blue"}, Set: true, Base: []string{"Blue in Green"}, HasBase: true}, field(blue, "title"))
+	assert.Equal(t, []string{"composer", "lyrics", "comment"}, blue.Also)
 
 	created := input(t, rip(), nil, tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
 	created.Paths = r

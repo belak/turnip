@@ -94,7 +94,7 @@ planning again changes nothing.
   by audio identity, `path` tables (what rename's template sees over the
   tags, `PathLayers`), rendering a new file (turnip never rewrites one,
   only relabels the `[track]` headings, `Relabel`), and the editor's
-  reference block (`Reference`, `StripReference`);
+  `#=` hints under each table (`WithHints`, `StripHints`);
   golden output in `testdata/render.golden`
 - `internal/review` - the change screen: what the default screen shows
   and what only `v` (`Options.All`) does, grouping, DROPPED, the STEPS
