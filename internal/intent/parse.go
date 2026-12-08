@@ -84,6 +84,8 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 			p.fail("album must be a table")
 		}
 		in.Album, in.AlbumPath = p.tables("[album]", t)
+		p.perTrack(in.Album, "")
+		p.perTrack(in.AlbumPath, "path.")
 	}
 
 	names := map[string][]string{}
@@ -192,6 +194,15 @@ func (p *parser) tables(where string, t map[string]any) (fields, path meta.Layer
 		return p.layer(where, rest), nil
 	}
 	return p.layer(where, rest), p.pathLayer(where, pt)
+}
+
+// perTrack refuses [album] values for fields that differ by track.
+func (p *parser) perTrack(l meta.Layer, prefix string) {
+	for _, name := range l.Names() {
+		if f, _ := meta.Lookup(name); f.PerTrack {
+			p.fail("[album]: %s%s differs by track; set it in each track's table", prefix, name)
+		}
+	}
 }
 
 // pathLayer reads a path table: text fields, each a non-empty string.

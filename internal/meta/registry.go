@@ -28,6 +28,9 @@ type Field struct {
 	// Album fields describe the whole album. turnip.toml writes them
 	// under [album] unless the tracks disagree; the rest go per track.
 	Album bool
+	// PerTrack fields differ by track by their nature, so [album] in
+	// turnip.toml cannot set them: the title, number, and lyrics.
+	PerTrack bool
 	// Zero is set for an integer field where 0 is a value rather than
 	// none: the track number, 0 for a pregap track.
 	Zero bool
@@ -65,14 +68,14 @@ var registry = []Field{
 	{Name: "mb_releasegroupid", Type: MBID, Source: "MB", Beets: "mb_releasegroupid", Tags: []string{"MUSICBRAINZ_RELEASEGROUPID"}, Album: true, Detail: true},
 	{Name: "cover", Type: Image, Source: "art policy", Beets: "images", Album: true},
 
-	{Name: "title", Type: String, Editable: true, Required: true, Source: "MB", Beets: "title", Tags: []string{"TITLE"}},
+	{Name: "title", Type: String, Editable: true, Required: true, PerTrack: true, Source: "MB", Beets: "title", Tags: []string{"TITLE"}},
 	{Name: "artist", Type: String, Editable: true, Source: "MB", Beets: "artist", Tags: []string{"ARTIST"}},
 	{Name: "composer", Type: String, Editable: true, Source: "MB", Beets: "composer", Tags: []string{"COMPOSER"}},
 	{Name: "composer_sort", Type: String, Editable: true, Source: "MB", Beets: "composer_sort", Tags: []string{"COMPOSERSORT"}, Detail: true},
 	{Name: "disc", Type: Int, Editable: true, Source: "MB", Beets: "disc", Tags: []string{"DISCNUMBER", "DISC"}},
-	{Name: "number", Type: Int, Editable: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER", "TRACK"}, Zero: true},
+	{Name: "number", Type: Int, Editable: true, PerTrack: true, Source: "MB", Beets: "track", Tags: []string{"TRACKNUMBER", "TRACK"}, Zero: true},
 	{Name: "disc_tracks", Type: Int, Derived: true, Source: "derived: tracks on this track's disc", Beets: "tracktotal", Tags: []string{"TRACKTOTAL", "TOTALTRACKS", "TRACKC"}, Detail: true},
-	{Name: "lyrics", Type: String, Editable: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
+	{Name: "lyrics", Type: String, Editable: true, PerTrack: true, Source: "turnip.toml", Beets: "lyrics", Tags: []string{"LYRICS", "UNSYNCEDLYRICS"}},
 	{Name: "comment", Type: String, Editable: true, Source: "turnip.toml", Beets: "comments", Tags: []string{"COMMENT", "DESCRIPTION"}},
 	{Name: "mb_trackid", Type: MBID, Source: "MB recording", Beets: "mb_trackid", Tags: []string{"MUSICBRAINZ_TRACKID"}, Detail: true},
 	{Name: "mb_releasetrackid", Type: MBID, Source: "MB release track", Tags: []string{"MUSICBRAINZ_RELEASETRACKID"}, Detail: true},

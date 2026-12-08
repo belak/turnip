@@ -254,6 +254,15 @@ title = "a\nb"
 			},
 		},
 		{
+			name: "per-track fields under [album]",
+			doc:  "mb_release = \"\"\n[album]\ntitle = \"x\"\nnumber = 1\nartist = \"ok\"\npath.title = \"y\"\n",
+			want: []string{
+				"[album]: title differs by track; set it in each track's table",
+				"[album]: number differs by track; set it in each track's table",
+				"[album]: path.title differs by track; set it in each track's table",
+			},
+		},
+		{
 			name: "path not a table",
 			doc:  "mb_release = \"\"\n[album]\npath = \"x\"\n",
 			want: []string{`[album]: path must be a table, such as path.title = "..."`},
