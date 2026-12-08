@@ -16,7 +16,7 @@ import (
 )
 
 // FileName is the intent file's name in the album directory.
-const FileName = "turnip.toml"
+const FileName = inspect.IntentFile
 
 // Mode is a gain or art mode.
 type Mode string

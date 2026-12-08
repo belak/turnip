@@ -21,6 +21,7 @@ func TestFix(t *testing.T) {
 	srv.cover(testkit.MBID(1), fixture.JPEG(t, 1200, 1200))
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1), "ENCODEDBY", "rip")
 	fixture.WriteFile(t, filepath.Join(dir, "rip.log"), []byte("log"))
+	fixture.WriteFile(t, filepath.Join(dir, "turnip.toml"), []byte("mb_release = \""+testkit.MBID(1)+"\"\n"))
 	target := filepath.Join(e.root, "Artist", "Album (2000)")
 
 	code, out, stderr := e.cmd(t, "fix", "-n", dir)
@@ -38,7 +39,7 @@ func TestFix(t *testing.T) {
 			"           each replaced only if smaller\n" +
 			"  rename    2 files\n" +
 			"  move      album to " + target + "/\n" +
-			"           with: rip.log\n",
+			"           with: rip.log, turnip.toml\n",
 	} {
 		assert.Contains(t, squash(out), squash(want))
 	}
@@ -74,8 +75,9 @@ func TestFix(t *testing.T) {
 	}
 }
 
-// TestFixLibrary fixes every album under the root by default, lists one
-// without a release, and skips the albums nothing touched since. The two
+// TestFixLibrary fixes every album under the root by default, warns of a
+// directory with audio but no turnip.toml and leaves it alone, and skips
+// the albums nothing touched since. The two
 // albums hold the same audio, so the second has less to do once the first
 // is measured and compressed.
 func TestFixLibrary(t *testing.T) {
@@ -88,12 +90,11 @@ func TestFixLibrary(t *testing.T) {
 	writeAlbum(t, filepath.Join(e.root, "Other", "Rip"), 1, "ALBUMARTIST", "Other", "ALBUM", "Rip")
 
 	code, out, stderr := e.cmd(t, "fix", "-n")
-	assert.Equal(t, exitFailure, code, stderr)
-	assert.Contains(t, out, "error: Other/Rip: no release in the tags or turnip.toml; run turnip tag DIR to choose one")
+	assert.Equal(t, exitPending, code, stderr)
+	assert.Contains(t, out, "warning: Other/Rip: no turnip.toml, so skipped; turnip tag adopts it")
 	assert.Contains(t, out, "ALBUMS\n  Artist/Album (2000): 2 renamed, measure replaygain, compress 2 files\n")
 	assert.Contains(t, squash(out), "STEPS\n measure in 2 albums\n write in 2 albums\n compress in 2 albums\n rename in 2 albums\n")
-	assert.Contains(t, out, "2 albums to change, 0 up to date, 1 skipped")
-	assert.Contains(t, stderr, "1 album not fixed")
+	assert.Contains(t, out, "2 albums to change, 0 up to date\n")
 
 	code, out, stderr = e.cmd(t, "fix", "-y", filepath.Join(e.root, "Artist"))
 	assert.Equal(t, exitOK, code, stderr)

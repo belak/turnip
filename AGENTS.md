@@ -20,8 +20,8 @@ without migrations. Do not edit anything under `~/Code/ai-research` or
 `~/.dotfiles`.
 
 There is no database, lock, or registry. The stage commands work on one
-album directory; `fix` runs the stages over every album under the root
-(or the paths given), and `mirror` syncs an MP3 copy of the whole
+album directory; `fix` runs the stages over every album (a directory
+with `turnip.toml`) under the root (or the paths given), and `mirror` syncs an MP3 copy of the whole
 library, keeping what it needs to know in the MP3s' own tags. Both skip
 albums unchanged since they last left them (`internal/snapshot`).
 
@@ -120,7 +120,9 @@ planning again changes nothing.
   files (FLAC, and MP3 for lossy-only tracks), and with
   `Options.AnyDiscFolder` those in its folders as discs, with tags,
   audio identity (`Options.Identity`, by format), durations, and
-  pictures; `Albums` walks a root for album directories
+  pictures; `Albums` walks a root for album directories (audio and
+  `turnip.toml`), and lists those with audio but no `turnip.toml` as
+  untracked
 - `internal/snapshot` - the stat (size, mtime, ctime, inode) of
   directories' entries when a command last left an album settled, cached
   so a library-wide command skips untouched albums without reading them

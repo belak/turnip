@@ -17,7 +17,7 @@ import (
 func mirrorEnv(t *testing.T) (*env, string) {
 	t.Helper()
 	e := newEnv(t)
-	writeAlbum(t, filepath.Join(e.root, "Artist", "Album"), 2)
+	libraryAlbum(t, filepath.Join(e.root, "Artist", "Album"), 2)
 	mp3 := filepath.Join(e.dir, "player")
 	assert.NoError(t, os.MkdirAll(mp3, 0o755))
 	e.writeConfig(t, "[mirrors.default]\nroot = \""+mp3+"\"\n")
@@ -130,7 +130,7 @@ func TestMirrorCrash(t *testing.T) {
 // encodes only the rest.
 func TestMirrorInterrupted(t *testing.T) {
 	e, mp3 := mirrorEnv(t)
-	writeAlbum(t, filepath.Join(e.root, "Artist", "Other"), 2)
+	libraryAlbum(t, filepath.Join(e.root, "Artist", "Other"), 2)
 	code, out := e.interruptAt(t, crash.Encoded, "a\n", "mirror", "--jobs", "1")
 	assert.Equal(t, exitFailure, code, out)
 	assert.Contains(t, out, "turnip: interrupted")
@@ -156,6 +156,7 @@ func TestMirrorInterrupted(t *testing.T) {
 func TestMirrorSkipsAlbum(t *testing.T) {
 	e, mp3 := mirrorEnv(t)
 	fixture.FLAC{Channels: 6, Tags: fixture.Tags("TITLE", "Wide")}.Write(t, filepath.Join(e.root, "Surround", "Album", "01.flac"))
+	fixture.WriteFile(t, filepath.Join(e.root, "Surround", "Album", "turnip.toml"), []byte("mb_release = \"\"\n"))
 	code, out, stderr := e.cmd(t, "mirror", "-y")
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Contains(t, out, "error: Surround/Album: 01.flac: 6 channels; the MP3 encoder takes mono or stereo")

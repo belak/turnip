@@ -27,7 +27,7 @@ func TestTagFirstRunFromTags(t *testing.T) {
 	assert.Contains(t, out, "from tags, refreshed)")
 	assert.Contains(t, squash(out), "TITLE: Song 1 -> Track 1\n")
 	assert.Contains(t, squash(out), "DROPPED\n GENRE: Rock\n (nothing replaces it")
-	assert.NotContains(t, out, "turnip.toml", "no overrides, no turnip.toml")
+	assert.Contains(t, out, "write     turnip.toml (new)\n")
 	assert.Equal(t, before, hashTree(t, dir), "-n writes nothing")
 	_, err := os.Stat(filepath.Join(e.dir, "cache", "turnip", "releases", testkit.MBID(1)+".json"))
 	assert.NoError(t, err, "a fetched release is cached even by -n")
@@ -39,14 +39,13 @@ func TestTagFirstRunFromTags(t *testing.T) {
 
 	code, out, stderr = e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	assert.Contains(t, out, dir+": 2 files written")
+	assert.Contains(t, out, dir+": turnip.toml written, 2 files written")
 	got := readTags(t, filepath.Join(dir, "01 song1.flac"))
 	assert.Equal(t, []string{"Track 1"}, got["TITLE"])
 	assert.Equal(t, []string{"rt-1-1"}, got["MUSICBRAINZ_RELEASETRACKID"])
 	assert.Equal(t, []string{"-3.00 dB"}, got["REPLAYGAIN_TRACK_GAIN"], "tag leaves ReplayGain alone")
 	assert.Zero(t, got["GENRE"])
-	_, err = os.Stat(filepath.Join(dir, "turnip.toml"))
-	assert.True(t, os.IsNotExist(err), "the tags name the release")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "turnip.toml")), `mb_release = "`+testkit.MBID(1)+`"`)
 	code, out, _ = e.cmd(t, "tag", dir)
 	assert.Equal(t, exitOK, code)
 	assert.Equal(t, dir+": up to date\n", out)
@@ -68,10 +67,8 @@ func TestTagReleaseAndLocal(t *testing.T) {
 	assert.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, []string{"Two"}, readTags(t, filepath.Join(dir, "02 song2.flac"))["TITLE"])
 
-	// With turnip.toml, it settles the release: another one, or local, is
-	// refused with what to do instead.
-	code, _, stderr = e.cmd(t, "tag", "--write-toml", dir)
-	assert.Equal(t, exitOK, code, stderr)
+	// turnip.toml, which tag created, settles the release: another one,
+	// or local, is refused with what to do instead.
 	code, _, stderr = e.cmd(t, "tag", "-n", "--release", testkit.MBID(2), dir)
 	assert.Equal(t, exitUsage, code)
 	assert.Contains(t, stderr, "set mb_release in it")
@@ -271,8 +268,6 @@ func TestTagRefresh(t *testing.T) {
 	dir := e.rip(t, "a", 2, "MUSICBRAINZ_ALBUMID", testkit.MBID(1))
 	code, _, stderr := e.answer(t, "a\n", "tag", dir)
 	assert.Equal(t, exitOK, code, stderr)
-	code, _, stderr = e.cmd(t, "tag", "--write-toml", dir)
-	assert.Equal(t, exitOK, code, stderr)
 
 	code, out, _ := e.cmd(t, "tag", "--refresh", "-n", dir)
 	assert.Equal(t, exitOK, code, out)
@@ -309,7 +304,7 @@ func TestTagLostCacheIsARefresh(t *testing.T) {
 	srv.update(testkit.MBID(1), func(r *mb.Release) { r.Title = "Renamed" })
 	code, out, _ := e.cmd(t, "tag", "-n", dir)
 	assert.Equal(t, exitPending, code)
-	assert.Contains(t, out, "from tags, refreshed)")
+	assert.Contains(t, out, "from turnip.toml, refreshed)")
 	assert.Contains(t, squash(out), "Album -> Renamed")
 }
 

@@ -79,9 +79,9 @@ func (a *app) tagCommand(parent *ff.FlagSet) *ff.Command {
 			"\n" +
 			"Each tag comes from the track's table in turnip.toml, else [album],\n" +
 			"else MusicBrainz. Tags outside tags.fields are removed; ReplayGain\n" +
-			"tags and pictures are left alone. A released album gets a\n" +
-			"turnip.toml only when there are overrides to keep, or when you save\n" +
-			"one from the editor.",
+			"tags and pictures are left alone. An album without a turnip.toml\n" +
+			"gets one, naming its release; after that it changes only when you\n" +
+			"save it from the editor.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {

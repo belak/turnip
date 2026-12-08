@@ -27,11 +27,10 @@ var mappingFields = []string{"mb_albumid", "mb_releasetrackid", "mb_trackid"}
 // no value) are in Plan.Errors, and the plan still has a screen and a
 // proposed turnip.toml to edit.
 //
-// turnip creates turnip.toml, with a table for every track, for a local
-// album or when --keep seeds overrides; a released album without
-// overrides needs none, since its tags name the release. After that the
-// file is the user's: it is written only as the user saved it in the
-// editor.
+// turnip creates turnip.toml, with a table for every track, when the
+// album has none: it names the release and marks the directory as an
+// album. After that the file is the user's: it is written only as the
+// user saved it in the editor.
 func Make(in Input) (*Plan, error) {
 	if err := CheckKeep(in.Keep, in.Fields); err != nil {
 		return nil, err
@@ -221,11 +220,6 @@ func (pl *planner) keep() {
 	}
 }
 
-// overrides reports whether --keep seeded any override.
-func (pl *planner) overrides() bool {
-	return len(pl.album) > 0 || slices.ContainsFunc(pl.track, func(l meta.Layer) bool { return len(l) > 0 })
-}
-
 // redundant describes the overrides equal to the release: a track's own
 // value equal to its track's, or an [album] value equal on every track.
 func (pl *planner) redundant() []string {
@@ -362,9 +356,7 @@ func (pl *planner) finish() {
 			}
 		}
 		p.Proposed = intent.Render(d)
-		if pl.overrides() {
-			p.Intent = p.Proposed
-		}
+		p.Intent = p.Proposed
 	case pl.in.Disk == nil || !bytes.Equal(pl.in.Cur.Text, pl.in.Disk.Text):
 		p.Intent = intent.Relabel(pl.in.Cur.Text, pl.keyLabels())
 		p.Proposed = p.Intent

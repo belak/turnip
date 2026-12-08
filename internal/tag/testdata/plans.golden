@@ -22,9 +22,22 @@ DROPPED
   also removed: ENCODEDBY
 
 STEPS
+  write     turnip.toml (new)
   write     3 files: tags, ids
 
 3 tracks, 5 values changed, 1 value dropped, 1 tag removed
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."53d8a1f983012650e14f977db9149e23"]   # 1. So What
+
+[track."58d7b5d825e8111b1026a9209fc879df"]   # 2. Freddie Freeloader
+
+[track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
 
 === TestScreens/--keep_seeds_genre
 Kind of Blue | Miles Davis | 1997 US | CK 1
@@ -250,9 +263,24 @@ DROPPED
   also removed: ENCODEDBY
 
 STEPS
+  write     turnip.toml (new)
   write     4 files: tags, ids
 
 4 tracks, 13 values changed, 3 values dropped, 1 tag removed
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."53d8a1f983012650e14f977db9149e23"]   # 1. So What
+
+[track."58d7b5d825e8111b1026a9209fc879df"]   # 2. Freddie Freeloader
+
+[track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
+
+[track."c4d716bf8a1986d72acee5c6c79cdff4"]   # 04 bonus.flac
 
 === TestScreens/a_file_far_from_its_track's_duration_maps_by_number
 Kind of Blue | Miles Davis | 1997 US | CK 1
@@ -278,9 +306,22 @@ DROPPED
   also removed: ENCODEDBY
 
 STEPS
+  write     turnip.toml (new)
   write     3 files: tags, ids
 
 3 tracks, 5 values changed, 1 value dropped, 1 tag removed
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."53d8a1f983012650e14f977db9149e23"]   # 1. So What
+
+[track."58d7b5d825e8111b1026a9209fc879df"]   # 2. Freddie Freeloader
+
+[track."dd16f2ad41ce612de6d8342cef35216d"]   # 3. Blue in Green
 
 === TestScreens/other_spellings_of_written_fields
 FEZ | Disasterpeace | local
@@ -331,7 +372,20 @@ TRACKS
     TITLE: Song 2 -> Track 2
 
 STEPS
+  write     turnip.toml (new)
   write     3 files: tags, ids
 
 3 tracks, 8 values changed
+--- turnip.toml
+# turnip: set a field to override MusicBrainz, for the album under [album]
+# or for one track under its table; delete it to follow MusicBrainz again.
+mb_release = "00000000-0000-4000-8000-000000000001"
+
+[album]
+
+[track."1b1d7ef3ede99a7602450a3a8980ae00"]   # 0. Hidden
+
+[track."f7987b4baf3094897da2db4994c2bb5e"]   # 1. Track 1
+
+[track."b8f0089d02939f244d7b241b80938763"]   # 2. Track 2
 

@@ -65,7 +65,7 @@ turnip import ~/rips/kind-of-blue              # pick the release, review, copy 
 turnip import --release ID --move ~/rips/x     # skip the prompt, remove the rip after
 turnip fix                                     # bring every album up to date
 turnip fix ~/music/Artist                      # just the albums under a folder
-turnip tag --write-toml ~/music/Artist/Album   # start a turnip.toml to override fields
+turnip tag ~/music/Artist/Album                # adopt an album turnip did not import
 turnip tag --local ~/music/OVERWERK/Singles    # no release; turnip.toml holds it all
 
 turnip init --mirror default                   # mark a new mirror's root, once
@@ -109,9 +109,10 @@ changes exits 1 rather than apply them. `turnip COMMAND
   keeps its logs and cues.
 - `fix [PATH...]` brings every album under the root, or under the paths,
   up to date: `tag`, `art`, `gain`, `compress`, and `rename` together,
-  with one write per file before compressing. Albums are tagged against
-  the release their `turnip.toml` or tags name; one with none is left out
-  for `tag` to choose one. One screen lists every album with changes. An album unchanged since fix last left it
+  with one write per file before compressing. An album is a directory
+  with audio and a `turnip.toml`, and is tagged against the release it
+  names; a directory with audio but no `turnip.toml` is listed and left
+  for `tag` to adopt. One screen lists every album with changes. An album unchanged since fix last left it
   is not read again (`--full` reads it). An album outside the root is
   moved into it. `--no-compress` leaves compression out.
 - `tag DIR` makes the tags match the release, plus any overrides in
@@ -142,7 +143,8 @@ changes exits 1 rather than apply them. `turnip COMMAND
   ReplayGain, and the cover embedded or as `cover.jpg`.
   It only encodes new audio or new settings: a tag change is a retag, a
   renamed file or moved album a move. Directories whose album is gone are
-  removed, and files the mirror did not write are left alone. An album
+  removed, and files the mirror did not write are left alone. A directory
+  with audio but no `turnip.toml` is listed, and its copy left as it is. An album
   whose files are as they were at the last sync is not read again
   (`--full` reads it). `--mirror NAME` syncs another mirror.
 - `inspect DIR|FILE` prints each audio file's format, audio ID, tags,
@@ -153,9 +155,9 @@ changes exits 1 rather than apply them. `turnip COMMAND
 
 ## turnip.toml
 
-A released album needs no `turnip.toml` until you want to override
-MusicBrainz: its tags already name the release. `tag --write-toml` writes one
-with a table for every track. Set a field under `[album]` or a track's
+Every album has a `turnip.toml`: `import` and `tag` create one, with a
+table for every track, and its `mb_release` is the album's release.
+`tag --write-toml` writes one without touching the tags. Set a field under `[album]` or a track's
 table to override it, and delete the line to follow MusicBrainz again.
 `title`, `number`, and `lyrics` differ by track, so only a track's
 table sets them.

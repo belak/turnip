@@ -154,7 +154,7 @@ func TestStandaloneLaw(t *testing.T) {
 
 	a, err := inspect.Read(ctx, dir, inspect.Options{})
 	assert.NoError(t, err)
-	assert.Zero(t, readIntent(t, a), "no overrides, no turnip.toml")
+	assert.NotZero(t, readIntent(t, a), "turnip.toml is created")
 
 	rin, err := rename.Load(rename.Input{Album: a, Values: rename.FromTags(a), Root: w.root, Paths: renderer(t)})
 	assert.NoError(t, err)

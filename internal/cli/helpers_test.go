@@ -162,6 +162,14 @@ func (e *env) rip(t *testing.T, rel string, n int, extra ...string) string {
 	return dir
 }
 
+// libraryAlbum writes an album into the library as writeAlbum does, with
+// a turnip.toml for a local album, which makes the directory an album.
+func libraryAlbum(t *testing.T, dir string, n int, extra ...string) {
+	t.Helper()
+	writeAlbum(t, dir, n, extra...)
+	fixture.WriteFile(t, filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"))
+}
+
 // writeAlbum writes n generated tracks into dir, named and tagged as a rip
 // might be.
 func writeAlbum(t *testing.T, dir string, n int, extra ...string) []string {

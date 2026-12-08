@@ -71,7 +71,7 @@ func MirrorDirs(root string) ([]string, error) {
 func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 	s := y.Settings
 	sync := &Sync{Settings: s, Library: y.Library, snapshots: y.Snapshots, sources: map[string][]snapshot.Entry{}}
-	albums, err := inspect.Albums(y.Library)
+	albums, untracked, err := inspect.Albums(y.Library)
 	if err != nil {
 		return nil, err
 	}
@@ -80,13 +80,18 @@ func (y *Syncer) Plan(ctx context.Context) (*Sync, error) {
 		return nil, err
 	}
 	// An unmounted library reads as empty, and would remove the mirror.
-	if len(albums) == 0 && len(mirrored) > 0 {
+	if len(albums)+len(untracked) == 0 && len(mirrored) > 0 {
 		return nil, fmt.Errorf("the library at %s has no albums; is it mounted?", y.Library)
 	}
 
+	// An untracked album is left as it is: its copy is neither synced
+	// nor removed.
 	isAlbum := map[string]bool{}
-	for _, rel := range albums {
+	for _, rel := range slices.Concat(albums, untracked) {
 		isAlbum[rel] = true
+	}
+	for _, rel := range untracked {
+		sync.Warnings = append(sync.Warnings, rel+": no turnip.toml, so left as it is; turnip tag adopts it")
 	}
 	var orphans []*Dest
 	var orphanRels []string

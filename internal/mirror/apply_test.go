@@ -36,6 +36,7 @@ func newWorld(t *testing.T) *world {
 		}.Write(t, filepath.Join(dir, []string{"01. One.flac", "02. Two.flac"}[i]))
 	}
 	fixture.WriteJPEG(t, filepath.Join(dir, "cover.jpg"), 700, 700)
+	fixture.WriteFile(t, filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n"))
 	// A player's own directory, which the mirror never looks in.
 	fixture.WriteFile(t, filepath.Join(w.root, ".rockbox", "config.cfg"), []byte("x"))
 	return w
@@ -151,6 +152,7 @@ func TestSync(t *testing.T) {
 	t.Run("an album gone from the library goes", func(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(w.root, "Other", "Album", "notes.txt"), []byte("mine"))
 		fixture.FLAC{Tags: fixture.Tags("TITLE", "Kept"), Tone: 1000}.Write(t, filepath.Join(w.library, "Kept", "01.flac"))
+		fixture.WriteFile(t, filepath.Join(w.library, "Kept", "turnip.toml"), []byte("mb_release = \"\"\n"))
 		assert.NoError(t, os.RemoveAll(filepath.Join(w.library, "Artist")))
 		res := w.sync(t)
 		assert.Equal(t, mirror.Result{Removed: 3, Pruned: 1, Encoded: 1}, res)

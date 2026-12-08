@@ -55,7 +55,7 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 	if err != nil {
 		return err
 	}
-	dirs, err := fixDirs(root, args)
+	dirs, untracked, err := fixDirs(root, args)
 	if err != nil {
 		return err
 	}
@@ -76,6 +76,9 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 	}
 
 	lib := review.Library{Header: "fix", From: root, To: root}
+	for _, dir := range untracked {
+		lib.Warnings = append(lib.Warnings, name(dir)+": no turnip.toml, so skipped; turnip tag adopts it")
+	}
 	var targets []fixTarget
 	err = a.withFirstProgress(func(p *progress) error {
 		p.Step("read", plural(len(dirs), "album", "albums"), len(dirs))
@@ -195,38 +198,51 @@ func (a *app) fixLibrary(ctx context.Context, args []string, o fixLibOpts) error
 }
 
 // fixDirs lists the albums the paths name: each path that is an album, and
-// every album below each. No path is the root.
-func fixDirs(root string, args []string) ([]string, error) {
+// every album below each, and the directories with audio but no
+// turnip.toml, which are untracked. No path is the root.
+func fixDirs(root string, args []string) (albums, untracked []string, err error) {
 	if len(args) == 0 {
 		args = []string{root}
 	}
-	var out []string
 	for _, arg := range args {
 		dir, err := inspect.Dir(arg)
 		if err != nil {
-			return nil, usageErr(err)
+			return nil, nil, usageErr(err)
 		}
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return nil, usageErr(err)
+			return nil, nil, usageErr(err)
 		}
-		found := slices.ContainsFunc(entries, func(e os.DirEntry) bool { return inspect.IsAudio(e.Name()) })
-		if found {
-			out = append(out, dir)
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				names = append(names, e.Name())
+			}
 		}
-		below, err := inspect.Albums(dir)
+		found := slices.ContainsFunc(names, inspect.IsAudio)
+		switch {
+		case inspect.IsAlbum(names):
+			albums = append(albums, dir)
+		case found:
+			untracked = append(untracked, dir)
+		}
+		below, notTracked, err := inspect.Albums(dir)
 		if err != nil {
-			return nil, failureErr(err)
+			return nil, nil, failureErr(err)
 		}
 		for _, rel := range below {
-			out = append(out, filepath.Join(dir, filepath.FromSlash(rel)))
+			albums = append(albums, filepath.Join(dir, filepath.FromSlash(rel)))
 		}
-		if !found && len(below) == 0 {
-			return nil, usageErr(fmt.Errorf("%s: no albums", dir))
+		for _, rel := range notTracked {
+			untracked = append(untracked, filepath.Join(dir, filepath.FromSlash(rel)))
+		}
+		if !found && len(below) == 0 && len(notTracked) == 0 {
+			return nil, nil, usageErr(fmt.Errorf("%s: no albums", dir))
 		}
 	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	slices.Sort(albums)
+	slices.Sort(untracked)
+	return slices.Compact(albums), slices.Compact(untracked), nil
 }
 
 // fixSettings is everything a fix plan depends on besides the album's

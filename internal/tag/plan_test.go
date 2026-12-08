@@ -115,7 +115,7 @@ func TestScreens(t *testing.T) {
 		p := make_(t, in)
 		record(t.Name(), p)
 		assert.Equal(t, 0, len(p.Errors))
-		assert.Zero(t, p.Intent, "the tags name the release")
+		assert.Equal(t, string(p.Proposed), string(p.Intent), "turnip.toml is created")
 		assert.Contains(t, string(p.Proposed), `mb_release = "`+testkit.MBID(1)+`"`)
 		assert.Equal(t, 3, len(p.Edits))
 		for _, e := range p.Edits {
@@ -357,7 +357,7 @@ func TestScreens(t *testing.T) {
 		assert.Equal(t, []string{"0"}, hidden.Change.Text["TRACKNUMBER"])
 		assert.Equal(t, []string{"2"}, hidden.Change.Text["TRACKTOTAL"], "MusicBrainz does not count the pregap track")
 		assert.Equal(t, []string{"rt-1-0"}, hidden.Change.Text["MUSICBRAINZ_RELEASETRACKID"])
-		assert.Zero(t, p.Intent, "no overrides, no turnip.toml")
+		assert.Equal(t, string(p.Proposed), string(p.Intent), "turnip.toml is created")
 		assert.Contains(t, string(p.Proposed), "]   # 0. Hidden\n")
 		assertIdempotent(t, in, p)
 	})
