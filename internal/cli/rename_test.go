@@ -37,6 +37,20 @@ func TestRename(t *testing.T) {
 	assert.Equal(t, target+": up to date\n", out)
 }
 
+// TestRenamePathOverride renames by turnip.toml's path values, leaving the
+// tags alone.
+func TestRenamePathOverride(t *testing.T) {
+	e := newEnv(t)
+	dir := e.rip(t, "a", 1)
+	fixture.WriteFile(t, filepath.Join(dir, "turnip.toml"), []byte("mb_release = \"\"\n[album]\npath.album = \"Renamed\"\n"))
+	target := filepath.Join(e.root, "Artist", "Renamed (2000)")
+
+	code, out, stderr := e.answer(t, "a\n", "rename", dir)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, dir+"/ moved to "+target+"/")
+	assert.Equal(t, []string{"Album"}, readTags(t, filepath.Join(target, "01. Song 1.flac"))["ALBUM"])
+}
+
 func TestRenameRoot(t *testing.T) {
 	e := newEnv(t)
 	e.writeConfig(t, "")

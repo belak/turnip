@@ -244,6 +244,26 @@ title = "a\nb"
 			want: []string{`[track."` + idB + `"] (03. Blue in Green.flac): album cannot be empty`},
 		},
 		{
+			name: "path fields",
+			doc:  "mb_release = \"\"\n[album]\npath.year = 2000\npath.number = 1\npath.titel = \"x\"\npath.title = \"\"\n",
+			want: []string{
+				"[album]: path.number cannot be set; path overrides text fields such as album and title",
+				"[album]: unknown field path.titel",
+				"[album]: path.title: want a non-empty string on one line",
+				"[album]: path.year cannot be set; path overrides text fields such as album and title",
+			},
+		},
+		{
+			name: "path not a table",
+			doc:  "mb_release = \"\"\n[album]\npath = \"x\"\n",
+			want: []string{`[album]: path must be a table, such as path.title = "..."`},
+		},
+		{
+			name: "path for audio no file has",
+			doc:  "mb_release = \"\"\n[track.\"" + idC + "\"]\npath.title = \"x\"\n",
+			want: []string{"entry for audio " + idC + " matches no file; was it re-ripped? Delete the entry or change its key"},
+		},
+		{
 			name: "array on a single-valued field",
 			doc:  "mb_release = \"\"\n[album]\ngenre = [\"Jazz\", \"Bop\"]\n",
 			want: []string{`[album]: genre: holds one value, not a list; [] clears it`},
@@ -255,6 +275,29 @@ title = "a\nb"
 			assertProblems(t, err, c.want...)
 		})
 	}
+}
+
+func TestParsePath(t *testing.T) {
+	in, err := parse(t, `mb_release = "`+release+`"
+[album]
+genre = "Jazz"
+path.album = "Cross"
+
+[track."`+idB+`"]
+path.title = "Blackstar"
+path.album = "Other"
+`, files)
+	assert.NoError(t, err)
+	assert.Equal(t, meta.Layer{"genre": {"Jazz"}}, in.Album)
+	assert.Equal(t, meta.Layer{"album": {"Cross"}}, in.AlbumPath)
+	assert.Equal(t, meta.Layer{}, in.Track(1), "path values are not tag values")
+	assert.Equal(t, []meta.Layer{
+		{"album": {"Cross"}},
+		{"album": {"Other"}, "title": {"Blackstar"}},
+	}, in.PathLayers(2))
+
+	var none *intent.Intent
+	assert.Equal(t, nil, none.PathLayers(2))
 }
 
 func TestParseFieldsNotWritten(t *testing.T) {

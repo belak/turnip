@@ -80,7 +80,7 @@ type Inputs struct {
 func Load(ctx context.Context, env Env, a *inspect.Album, t *tag.Plan) (Inputs, error) {
 	var in Inputs
 	var err error
-	r := rename.Input{Album: a, Values: t.Effective, Root: env.Root, Paths: env.Paths, Copy: env.Phase == ImportRip}
+	r := rename.Input{Album: a, Values: t.Effective, Overrides: t.Paths, Root: env.Root, Paths: env.Paths, Copy: env.Phase == ImportRip}
 	if in.Rename, err = rename.Load(r); err != nil {
 		return in, err
 	}

@@ -496,6 +496,16 @@ func TestAlbumSettings(t *testing.T) {
 	assert.True(t, flagged(20*time.Second, "duration_tolerance = \"1s\"\n"))
 }
 
+// TestPathOverrides passes turnip.toml's path values on for rename, and
+// writes none of them as tags.
+func TestPathOverrides(t *testing.T) {
+	in := input(t, rip(), []byte("mb_release = \""+testkit.MBID(1)+"\"\n[album]\npath.album = \"Blue\"\n"), tag.Target{Release: testkit.MBID(1)}, kindOfBlue())
+	p := make_(t, in)
+	assertIdempotent(t, in, p)
+	assert.Equal(t, meta.Layer{"album": {"Blue"}}, p.Paths[0])
+	assert.Equal(t, "Kind of Blue", p.Effective[0].Get("album"))
+}
+
 // TestDiscNumberShown checks that DISCNUMBER is bookkeeping on a one-disc
 // album, counted but not listed, and shown on a multi-disc one.
 func TestDiscNumberShown(t *testing.T) {

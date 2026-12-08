@@ -64,6 +64,7 @@ func Make(in Input) (*Plan, error) {
 			}
 		}
 	}
+	pl.p.Paths = pl.in.Cur.PathLayers(len(files))
 	if pl.in.Cur != nil {
 		if pl.in.Cur.Album != nil {
 			pl.album = pl.in.Cur.Album.Clone()

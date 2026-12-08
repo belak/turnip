@@ -47,8 +47,8 @@ func (a *app) openWith(ctx context.Context, arg string, anyDiscFolder bool) (*se
 	return s, nil
 }
 
-// openAlbum is open without turnip.toml, for rename, which does not use
-// it.
+// openAlbum is open without turnip.toml, for the commands that do not
+// use it.
 func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
 	return a.openDir(ctx, arg, false)
 }

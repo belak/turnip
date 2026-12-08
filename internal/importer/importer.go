@@ -28,6 +28,7 @@ import (
 	"github.com/belak/turnip/internal/glob"
 	"github.com/belak/turnip/internal/inspect"
 	"github.com/belak/turnip/internal/intent"
+	"github.com/belak/turnip/internal/meta"
 	"github.com/belak/turnip/internal/paths"
 	"github.com/belak/turnip/internal/rename"
 	"github.com/belak/turnip/internal/retag"
@@ -211,15 +212,16 @@ func Existing(ctx context.Context, target string, src *inspect.Album, h flac.Hel
 	return true, nil
 }
 
-// TagTarget is where the album's own tags would put it under root, ""
-// when they render no path. import looks there for the album already
+// TagTarget is where the album's own tags, with its turnip.toml's path
+// overrides (intent.PathLayers, nil for none), would put it under root,
+// "" when they render no path. import looks there for the album already
 // imported before asking for a release.
-func TagTarget(a *inspect.Album, r *paths.Renderer, root string) string {
+func TagTarget(a *inspect.Album, overrides []meta.Layer, r *paths.Renderer, root string) string {
 	exts := make([]string, len(a.Files))
 	for i, f := range a.Files {
 		exts[i] = strings.ToLower(filepath.Ext(f.Name))
 	}
-	p := r.Album(rename.FromTags(a), exts)
+	p := r.Album(rename.PathValues(rename.FromTags(a), overrides), exts)
 	if p.Dir == "" || len(p.Errs) > 0 {
 		return ""
 	}

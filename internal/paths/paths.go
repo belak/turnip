@@ -32,7 +32,7 @@ const (
 )
 
 // shorten ends a length error with how to resolve it.
-const shorten = "; override a field it renders from, such as title, in turnip.toml"
+const shorten = "; set a shorter path.title (or path.album, ...) in turnip.toml"
 
 // Env is the typed environment each path component is evaluated in.
 type Env struct {

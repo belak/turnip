@@ -81,6 +81,16 @@ func TestMake(t *testing.T) {
 		assert.Equal(t, 0, len(p.Prune), "the rip's parents are outside the root")
 	})
 
+	t.Run("path overrides", func(t *testing.T) {
+		a := &inspect.Album{Dir: rip, Files: []inspect.File{track("01.flac", 1, "So What"), track("02.flac", 2, "Freddie Freeloader")}}
+		in := input(t, a, facts(a))
+		in.Overrides = []meta.Layer{{"album": {"Blue"}}, {"album": {"Blue"}, "title": {"Freddie"}}}
+		p := rename.Make(in)
+		assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
+		assert.Equal(t, root+"/Miles Davis/Blue (1959)", p.To)
+		assert.Equal(t, []string{"01. So What.flac", "02. Freddie.flac"}, p.Names)
+	})
+
 	t.Run("already in place", func(t *testing.T) {
 		a := &inspect.Album{Dir: target, Files: []inspect.File{track("01. So What.flac", 1, "So What")}}
 		f := facts(a, root+"/Miles Davis", target)

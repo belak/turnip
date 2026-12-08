@@ -27,6 +27,8 @@ const (
 	keyTolerance = "duration_tolerance"
 	keyAlbum     = "album"
 	keyTrack     = "track"
+	// keyPath is the path table inside [album] and [track] tables.
+	keyPath = "path"
 )
 
 // Parse reads a turnip.toml for an album's files. fields is tags.fields,
@@ -81,7 +83,7 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 		if !isTable {
 			p.fail("album must be a table")
 		}
-		in.Album = p.layer("[album]", t)
+		in.Album, in.AlbumPath = p.tables("[album]", t)
 	}
 
 	names := map[string][]string{}
@@ -108,7 +110,7 @@ func Parse(data []byte, files []File, fields []string) (*Intent, error) {
 				p.fail("%s must be a table", where)
 				continue
 			}
-			e.Fields = p.layer(where, tt)
+			e.Fields, e.Path = p.tables(where, tt)
 			in.Entries = append(in.Entries, e)
 		}
 	}
@@ -175,6 +177,46 @@ func (p *parser) tolerance(raw map[string]any) *time.Duration {
 	return nil
 }
 
+// tables reads an [album] or [track] table's field values, and those of
+// its path table.
+func (p *parser) tables(where string, t map[string]any) (fields, path meta.Layer) {
+	v, ok := t[keyPath]
+	if !ok {
+		return p.layer(where, t), nil
+	}
+	pt, isTable := v.(map[string]any)
+	rest := maps.Clone(t)
+	delete(rest, keyPath)
+	if !isTable {
+		p.fail("%s: path must be a table, such as path.title = \"...\"", where)
+		return p.layer(where, rest), nil
+	}
+	return p.layer(where, rest), p.pathLayer(where, pt)
+}
+
+// pathLayer reads a path table: text fields, each a non-empty string.
+func (p *parser) pathLayer(where string, t map[string]any) meta.Layer {
+	l := meta.Layer{}
+	for _, name := range slices.Sorted(maps.Keys(t)) {
+		f, ok := meta.Lookup(name)
+		switch {
+		case !ok:
+			p.fail("%s: unknown field path.%s", where, name)
+			continue
+		case !f.Editable || f.Type != meta.String:
+			p.fail("%s: path.%s cannot be set; path overrides text fields such as album and title", where, name)
+			continue
+		}
+		s, isStr := t[name].(string)
+		if !isStr || s == "" || strings.ContainsAny(s, "\n\r") {
+			p.fail("%s: path.%s: want a non-empty string on one line", where, name)
+			continue
+		}
+		l[name] = []string{s}
+	}
+	return l
+}
+
 // layer reads one table's field values.
 func (p *parser) layer(where string, t map[string]any) meta.Layer {
 	l := meta.Layer{}
@@ -215,7 +257,7 @@ func (p *parser) match(in *Intent, files []File) {
 	for j := range in.Entries {
 		e := &in.Entries[j]
 		e.Files = byID[e.Key]
-		if len(e.Files) == 0 && len(e.Fields) > 0 {
+		if len(e.Files) == 0 && (len(e.Fields) > 0 || len(e.Path) > 0) {
 			p.fail("entry for audio %s matches no file; was it re-ripped? Delete the entry or change its key", e.Key)
 		}
 	}

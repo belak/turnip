@@ -43,8 +43,10 @@ type Intent struct {
 	// Tolerance overrides musicbrainz.duration_tolerance, or is nil when
 	// the key is absent.
 	Tolerance *time.Duration
-	// Album holds the values set under [album].
-	Album meta.Layer
+	// Album holds the values set under [album], and AlbumPath those under
+	// its path table.
+	Album     meta.Layer
+	AlbumPath meta.Layer
 	// Entries are the [track] tables, sorted by key.
 	Entries []Entry
 	// Warnings are dead but harmless entries, to show above the change
@@ -63,6 +65,9 @@ type Entry struct {
 	// Key is the table key: an audio identity.
 	Key    string
 	Fields meta.Layer
+	// Path holds the values set under the table's path table: what the
+	// path template sees instead of Fields' for this track.
+	Path meta.Layer
 	// Files are the album files with this audio, by index: one, or more
 	// when files share audio. None for a table whose audio matches no
 	// file, which is possible only for an empty table.
@@ -83,6 +88,26 @@ func (in *Intent) Entry(i int) (Entry, bool) {
 func (in *Intent) Track(i int) meta.Layer {
 	e, _ := in.Entry(i)
 	return e.Fields
+}
+
+// PathLayers returns the path overrides for each of n album files: its
+// table's path values over [album]'s. Nil when in is nil.
+func (in *Intent) PathLayers(n int) []meta.Layer {
+	if in == nil {
+		return nil
+	}
+	out := make([]meta.Layer, n)
+	for i := range out {
+		e, _ := in.Entry(i)
+		out[i] = in.AlbumPath.Clone()
+		if out[i] == nil {
+			out[i] = meta.Layer{}
+		}
+		for k, v := range e.Path {
+			out[i][k] = v
+		}
+	}
+	return out
 }
 
 // File is an album file as Parse matches entries to it.

@@ -39,6 +39,10 @@ type Input struct {
 	// the album's files: from the tags (FromTags) when rename runs alone,
 	// or tag's planned fields inside fix.
 	Values []meta.Values
+	// Overrides are turnip.toml's path values for each file, aligned with
+	// the album's files (intent.PathLayers): what the path template sees
+	// over Values. Nil when there are none.
+	Overrides []meta.Layer
 	// Root is the absolute, symlink-free root the album moves under.
 	Root  string
 	Paths *paths.Renderer
@@ -126,7 +130,20 @@ func render(in Input) *paths.AlbumPaths {
 	for i, f := range in.Album.Files {
 		exts[i] = strings.ToLower(filepath.Ext(f.Name))
 	}
-	return in.Paths.Album(in.Values, exts)
+	return in.Paths.Album(PathValues(in.Values, in.Overrides), exts)
+}
+
+// PathValues returns the values the path template sees: each file's
+// values with its path overrides over them.
+func PathValues(values []meta.Values, overrides []meta.Layer) []meta.Values {
+	if overrides == nil {
+		return values
+	}
+	out := make([]meta.Values, len(values))
+	for i, v := range values {
+		out[i] = meta.Resolve(v, overrides[i])
+	}
+	return out
 }
 
 // Needs lists the facts Make needs: the album directory and the root,

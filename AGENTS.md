@@ -91,7 +91,8 @@ planning again changes nothing.
   `paren`, `pad`), and post-processing; golden
   tests in `testdata/render.golden` (`just golden`, then review the diff)
 - `internal/intent` - `turnip.toml`: parsing and validation, entries keyed
-  by audio identity, rendering a new file (turnip never rewrites one);
+  by audio identity, `path` tables (what rename's template sees over the
+  tags, `PathLayers`), rendering a new file (turnip never rewrites one);
   golden output in `testdata/render.golden`
 - `internal/review` - the change screen: what the default screen shows
   and what only `v` (`Options.All`) does, grouping, DROPPED, the STEPS

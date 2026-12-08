@@ -157,8 +157,7 @@ A released album needs no `turnip.toml` until you want to override
 MusicBrainz: its tags already name the release. `tag --write-toml` writes one
 with a table for every track. Set a field under `[album]` or a track's
 table to override it, and delete the line to follow MusicBrainz again.
-`genre`, `lyrics`, and `comment` come only from here; a title too long
-for a file name can be shortened, with the full one kept in `comment`.
+`genre`, `lyrics`, and `comment` come only from here.
 
 ```toml
 mb_release = "7e2d1c3a-..."
@@ -168,6 +167,18 @@ genre = "Jazz"
 
 [track."60303ae22b998861bce3b28f33eec1be"]   # 03. Blue in Green
 composer = "Bill Evans"
+```
+
+A `path` table in `[album]` or a track's table sets what the path
+template sees instead of the tag, for a name that transliterates badly
+or is too long for a file name. The tags keep the real text:
+
+```toml
+[album]
+path.album = "Cross"         # the folder; ALBUM stays ✝
+
+[track."60303ae22b998861bce3b28f33eec1be"]   # 01. ★
+path.title = "Blackstar"
 ```
 
 Tracks are keyed by their audio (the FLAC STREAMINFO MD5, or for an MP3

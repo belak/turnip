@@ -94,7 +94,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if err != nil {
 		return usageErr(err)
 	}
-	if guess := importer.TagTarget(s.album, r, root); guess != "" {
+	if guess := importer.TagTarget(s.album, s.cur.PathLayers(len(s.album.Files)), r, root); guess != "" {
 		if already, err := importer.Existing(ctx, guess, s.album, s.flac); err == nil && already {
 			return alreadyImported(src, guess)
 		}

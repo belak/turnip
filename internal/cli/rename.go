@@ -31,9 +31,10 @@ func (a *app) renameCommand(parent *ff.FlagSet) *ff.Command {
 		Usage:     "turnip rename [FLAGS] DIR",
 		ShortHelp: "move an album and its files to their template paths",
 		LongHelp: "Moves the album to its path under the root and renames its files, as\n" +
-			"paths.album renders them from the tags as they are now. Other files\n" +
-			"move with the directory. Nothing is overwritten: any conflict stops\n" +
-			"the rename before anything moves.",
+			"paths.album renders them from the tags as they are now, with the\n" +
+			"path values in turnip.toml over them. Other files move with the\n" +
+			"directory. Nothing is overwritten: any conflict stops the rename\n" +
+			"before anything moves.",
 		Flags: flags,
 		Exec: func(ctx context.Context, args []string) error {
 			if len(args) != 1 {
@@ -87,7 +88,7 @@ func rootDir(flag, configured string) (string, error) {
 }
 
 func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
-	s, err := a.openAlbum(ctx, arg)
+	s, err := a.open(ctx, arg)
 	if err != nil {
 		return err
 	}
@@ -99,7 +100,10 @@ func (a *app) rename(ctx context.Context, arg string, o renameOpts) error {
 	if err != nil {
 		return usageErr(err)
 	}
-	in, err := rename.Load(rename.Input{Album: s.album, Values: rename.FromTags(s.album), Root: root, Paths: r})
+	in, err := rename.Load(rename.Input{
+		Album: s.album, Values: rename.FromTags(s.album), Overrides: s.cur.PathLayers(len(s.album.Files)),
+		Root: root, Paths: r,
+	})
 	if err != nil {
 		return failureErr(err)
 	}
