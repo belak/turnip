@@ -85,6 +85,8 @@ func Candidates(a *inspect.Album, results []mb.Release, full map[string]*mb.Rele
 		switch {
 		case c.CountDiff != 0:
 			fit = fmt.Sprintf("%d tracks for %d files", r.TotalTracks(), len(a.Files))
+		case c.Unmapped > 0:
+			fit = fmt.Sprintf("%d files match no disc and track", c.Unmapped)
 		case c.Checked && c.Fits:
 			fit = "durations fit"
 		case c.Checked:

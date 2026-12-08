@@ -202,10 +202,13 @@ type Candidate struct {
 	Full    *mb.Release
 
 	CountDiff int
+	// Unmapped counts the files Map leaves without a track on the full
+	// release, when it has the files' track count.
+	Unmapped int
 	// Checked is set when the durations were compared: the full release
-	// is known, has the files' track count, and every length is known.
-	// Fits is then set when each is within Prefs.Tolerance; Distance is their
-	// total difference.
+	// is known, has the files' track count, Map gives every file a track,
+	// and every length is known. Fits is then set when each is within
+	// Prefs.Tolerance; Distance is their total difference.
 	Checked  bool
 	Fits     bool
 	Distance time.Duration
@@ -228,64 +231,58 @@ func (c *Candidate) Score(locals []Local, prefs Prefs) {
 	}
 	c.Media = rank(prefs.Media, formats)
 	c.Country = rank(prefs.Countries, r.Areas())
-	c.Checked, c.Fits, c.Distance = false, false, 0
+	c.Unmapped, c.Checked, c.Fits, c.Distance = 0, false, false, 0
 	if c.Full == nil || c.CountDiff != 0 {
 		return
 	}
-	order := sortedLocals(locals)
-	refs := c.Full.Tracks()
-	if extra == 0 {
-		refs = slices.DeleteFunc(refs, func(t mb.TrackRef) bool { return t.Track.Position == 0 })
+	// Compare the pairs tagging will use, so a release whose discs split
+	// the tracks differently from the files' does not seem to fit.
+	tracks := map[string]*mb.Track{}
+	for _, t := range c.Full.Tracks() {
+		tracks[t.Track.ID] = t.Track
 	}
-	if len(refs) != len(locals) {
+	known := true
+	var gaps []time.Duration
+	for i, id := range Map(c.Full, locals) {
+		if id == "" {
+			c.Unmapped++
+			continue
+		}
+		ms, ok := tracks[id].LengthMS()
+		if !ok || locals[i].Length == 0 {
+			known = false
+		}
+		gaps = append(gaps, (locals[i].Length - time.Duration(ms)*time.Millisecond).Abs())
+	}
+	if c.Unmapped > 0 || !known {
 		return
 	}
 	fits := true
 	var dist time.Duration
-	for i, li := range order {
-		ms, ok := refs[i].Track.LengthMS()
-		l := locals[li].Length
-		if !ok || l == 0 {
-			return
-		}
-		diff := (l - time.Duration(ms)*time.Millisecond).Abs()
-		dist += diff
-		if diff > prefs.Tolerance {
+	for _, gap := range gaps {
+		dist += gap
+		if gap > prefs.Tolerance {
 			fits = false
 		}
 	}
 	c.Checked, c.Fits, c.Distance = true, fits, dist
 }
 
-// fitRank orders durations that fit, then unknown, then ones that do not.
+// fitRank orders durations that fit, then unknown, then ones that do not
+// or files that map to no track.
 func (c *Candidate) fitRank() int {
 	switch {
 	case c.Checked && c.Fits:
 		return 0
-	case !c.Checked:
+	case !c.Checked && c.Unmapped == 0:
 		return 1
 	default:
 		return 2
 	}
 }
 
-// sortedLocals orders files by disc and number, for comparing with a
-// release's track order.
-func sortedLocals(locals []Local) []int {
-	order := make([]int, len(locals))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int {
-		na, _ := locals[a].Number()
-		nb, _ := locals[b].Number()
-		return cmp.Or(cmp.Compare(locals[a].Disc(), locals[b].Disc()), cmp.Compare(na, nb))
-	})
-	return order
-}
-
 // Rank orders candidates: track count, then whether durations fit
-// (fitting, unchecked, not fitting), then media preference, then country
+// (fitting, unchecked, not fitting or leaving files unmapped), then media preference, then country
 // preference, then total duration difference, then MusicBrainz's search
 // score.
 func Rank(cands []*Candidate) {

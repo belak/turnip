@@ -143,6 +143,35 @@ func TestRank(t *testing.T) {
 	assert.True(t, c.Checked && c.Fits, "a wider tolerance fits")
 }
 
+func TestScoreDiscLayout(t *testing.T) {
+	// Two discs of two files against one medium of four tracks: the
+	// lengths line up in order, but disc 2's files match no track.
+	locals := []Local{
+		local("1", "1", 100*time.Second), local("2", "1", 200*time.Second),
+		local("1", "2", 300*time.Second), local("2", "2", 400*time.Second),
+	}
+	one := release([]int{100000, 200000, 300000, 400000})
+	two := release([]int{100000, 200000}, []int{300000, 400000})
+	prefs := Prefs{Tolerance: 3 * time.Second}
+
+	c := &Candidate{Release: one, Full: one}
+	c.Score(locals, prefs)
+	assert.Equal(t, 2, c.Unmapped)
+	assert.False(t, c.Checked, "durations are not compared")
+
+	c = &Candidate{Release: two, Full: two}
+	c.Score(locals, prefs)
+	assert.Equal(t, 0, c.Unmapped)
+	assert.True(t, c.Checked && c.Fits)
+
+	unchecked := &Candidate{Release: &mb.Release{ID: "unchecked", TrackCount: 4}}
+	unchecked.Score(locals, prefs)
+	cands := []*Candidate{{Release: one, Full: one}, unchecked}
+	cands[0].Score(locals, prefs)
+	Rank(cands)
+	assert.Equal(t, "unchecked", cands[0].Release.ID, "unmapped files rank below unchecked durations")
+}
+
 func TestPregap(t *testing.T) {
 	r := release([]int{100000, 200000})
 	r.Media[0].Pregap = &mb.Track{ID: "rt-pregap", Position: 0, Number: "0", Length: ms(27000), Recording: mb.Recording{ID: "rec-pregap"}}
