@@ -77,7 +77,8 @@ func TestReadMP3(t *testing.T) {
 func TestReadAudioBelow(t *testing.T) {
 	dir := t.TempDir()
 	fixture.FLAC{}.Write(t, filepath.Join(dir, "CD2", "01.flac"))
-	fixture.FLAC{}.Write(t, filepath.Join(dir, "CD1", "01.flac"))
+	fixture.FLAC{Tone: 700}.Write(t, filepath.Join(dir, "CD1", "01.flac"))
+	fixture.WriteFile(t, filepath.Join(dir, "CD1", "rip.log"), []byte("log"))
 
 	_, err := inspect.Read(context.Background(), dir, inspect.Options{})
 	var sub *inspect.SubdirAudioError
@@ -85,7 +86,21 @@ func TestReadAudioBelow(t *testing.T) {
 	assert.Equal(t, []string{"CD1/01.flac", "CD2/01.flac"}, sub.Files)
 	assert.Equal(t, dir+": audio files below the album directory:\n"+
 		"  CD1/ (1 file)\n  CD2/ (1 file)\n"+
-		"move them into the album directory, or tag each folder as its own album", err.Error())
+		"move them into the album directory, import with --disc-per-folder\n"+
+		"to read each folder as a disc, or tag each folder as its own album", err.Error())
+
+	a, err := inspect.Read(context.Background(), dir, inspect.Options{AnyDiscFolder: true})
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"CD1/01.flac", "CD2/01.flac"}, a.Names())
+	assert.Equal(t, []string{"CD1/rip.log"}, a.Other)
+	assert.Equal(t, map[string]int{"CD1": 1, "CD2": 2}, a.Discs, "numbered in name order")
+	assert.Equal(t, 2, a.Disc("CD2/01.flac"))
+	assert.Equal(t, 0, a.Disc("01.flac"))
+
+	fixture.FLAC{Tone: 900}.Write(t, filepath.Join(dir, "CD1", "Extra", "01.flac"))
+	_, err = inspect.Read(context.Background(), dir, inspect.Options{AnyDiscFolder: true})
+	assert.True(t, errors.As(err, &sub), "%v", err)
+	assert.Equal(t, []string{"CD1/Extra/01.flac"}, sub.Files, "only one level down")
 }
 
 func TestReadSymlink(t *testing.T) {

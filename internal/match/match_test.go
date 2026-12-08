@@ -68,23 +68,28 @@ func TestParseHint(t *testing.T) {
 	tests := []struct {
 		name string
 		tags map[string][]string
+		disc int
 		want Hint
 	}{
-		{"01. Intro.flac", nil, Hint{Title: "Intro", Number: 1, HasNumber: true}},
-		{"07 - Some Song.flac", nil, Hint{Title: "Some Song", Number: 7, HasNumber: true}},
-		{"2-03 Deep Cut.flac", nil, Hint{Title: "Deep Cut", Number: 3, HasNumber: true, Disc: 2}},
-		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}}, Hint{Number: 3, HasNumber: true}},
-		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}, "TRACKNUMBER": {"3"}}, Hint{}},
-		{"Intro.flac", nil, Hint{}},
-		{"2-03 Deep Cut.flac", map[string][]string{"DISCNUMBER": {"1"}}, Hint{Title: "Deep Cut", Number: 3, HasNumber: true}},
-		{"00. mmhmm.flac", nil, Hint{Title: "mmhmm", Number: 0, HasNumber: true}},
+		{"01. Intro.flac", nil, 0, Hint{Title: "Intro", Number: 1, HasNumber: true}},
+		{"07 - Some Song.flac", nil, 0, Hint{Title: "Some Song", Number: 7, HasNumber: true}},
+		{"2-03 Deep Cut.flac", nil, 0, Hint{Title: "Deep Cut", Number: 3, HasNumber: true, Disc: 2}},
+		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}}, 0, Hint{Number: 3, HasNumber: true}},
+		{"03. Kept.flac", map[string][]string{"TITLE": {"Tagged"}, "TRACKNUMBER": {"3"}}, 0, Hint{}},
+		{"Intro.flac", nil, 0, Hint{}},
+		{"2-03 Deep Cut.flac", map[string][]string{"DISCNUMBER": {"1"}}, 0, Hint{Title: "Deep Cut", Number: 3, HasNumber: true}},
+		{"00. mmhmm.flac", nil, 0, Hint{Title: "mmhmm", Number: 0, HasNumber: true}},
+		{"CD2/03. Deep Cut.flac", nil, 2, Hint{Title: "Deep Cut", Number: 3, HasNumber: true, Disc: 2}},
+		{"Disc 2/1-03 Deep Cut.flac", nil, 2, Hint{Title: "Deep Cut", Number: 3, HasNumber: true, Disc: 2}},
+		{"CD2/x.flac", map[string][]string{"TITLE": {"T"}, "TRACKNUMBER": {"3"}}, 2, Hint{Disc: 2}},
+		{"CD2/x.flac", map[string][]string{"DISCNUMBER": {"1"}}, 2, Hint{}},
 	}
 	for _, tt := range tests {
 		tags := tt.tags
 		if tags == nil {
 			tags = map[string][]string{}
 		}
-		assert.Equal(t, tt.want, ParseHint(tt.name, tags), tt.name)
+		assert.Equal(t, tt.want, ParseHint(tt.name, tags, tt.disc), tt.name)
 	}
 	l := Local{Tags: map[string][]string{}, Hint: Hint{Number: 4, HasNumber: true, Disc: 2}}
 	n, ok := l.Number()

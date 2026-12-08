@@ -20,6 +20,8 @@ type importOpts struct {
 	fixOpts
 	// move and copy override import.move; resolved, move is the choice.
 	move, copy bool
+	// discPerFolder reads every folder in SRC holding audio as a disc.
+	discPerFolder bool
 }
 
 func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
@@ -31,6 +33,7 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 	flags.StringVar(&o.root, 0, "root", "", "use `ROOT` as the library root (default paths.root)")
 	flags.BoolVar(&o.move, 0, "move", "remove what was copied from the rip once the import is done (default import.move)")
 	flags.BoolVar(&o.copy, 0, "copy", "leave the rip as it is, whatever import.move says")
+	flags.BoolVar(&o.discPerFolder, 0, "disc-per-folder", "read every folder in SRC holding audio as a disc, whatever its name")
 	return &ff.Command{
 		Name:      "import",
 		Usage:     "turnip import [FLAGS] SRC",
@@ -40,6 +43,12 @@ func (a *app) importCommand(parent *ff.FlagSet) *ff.Command {
 			"and moves it to its path. SRC itself is only read. Use --release or\n" +
 			"--local when the rip's tags name no release and you would rather not\n" +
 			"search.\n" +
+			"\n" +
+			"Audio in a folder in SRC is an error unless --disc-per-folder reads\n" +
+			"each folder directly in SRC as a disc (CD1/, CD2/). A track without a\n" +
+			"DISCNUMBER tag takes its folder's place in name order as its disc.\n" +
+			"The tracks move up into the album directory; each folder keeps its\n" +
+			"other files.\n" +
 			"\n" +
 			"The copy holds the audio, turnip.toml, and the other files that\n" +
 			"import.include_sidecars and import.exclude_sidecars let through. With\n" +
@@ -64,7 +73,7 @@ func (a *app) importAlbum(ctx context.Context, arg string, o importOpts) error {
 	if o.move && o.copy {
 		return usageErr(errors.New("--move and --copy are mutually exclusive"))
 	}
-	s, err := a.open(ctx, arg)
+	s, err := a.openWith(ctx, arg, o.discPerFolder)
 	if err != nil {
 		return err
 	}

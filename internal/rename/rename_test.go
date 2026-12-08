@@ -268,3 +268,39 @@ func TestApply(t *testing.T) {
 	again := plan()
 	assert.False(t, again.Changes(), "%+v", again)
 }
+
+func TestApplyDiscFolders(t *testing.T) {
+	ctx := context.Background()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	assert.NoError(t, err)
+	dir := filepath.Join(base, "music", "Artist", "Album (2000)")
+	tags := func(disc, title string) [][2]string {
+		return fixture.Tags("ALBUM", "Album", "ALBUMARTIST", "Artist", "DATE", "2000",
+			"DISCNUMBER", disc, "DISCTOTAL", "2", "TITLE", title, "TRACKNUMBER", "1")
+	}
+	fixture.FLAC{Tags: tags("1", "One")}.Write(t, filepath.Join(dir, "CD1", "01.flac"))
+	fixture.FLAC{Tags: tags("2", "Two"), Tone: 500}.Write(t, filepath.Join(dir, "CD2", "01.flac"))
+	fixture.WriteFile(t, filepath.Join(dir, "CD1", "rip.log"), []byte("log"))
+
+	plan := func() *rename.Plan {
+		a, err := inspect.Read(ctx, dir, inspect.Options{AnyDiscFolder: true})
+		assert.NoError(t, err)
+		in := rename.Input{Album: a, Values: rename.FromTags(a), Root: filepath.Join(base, "music"), Paths: renderer(t)}
+		in, err = rename.Load(in)
+		assert.NoError(t, err)
+		return rename.Make(in)
+	}
+	p := plan()
+	assert.Equal(t, 0, len(p.Errors), "%q", p.Errors)
+	assert.NoError(t, rename.Executor{}.Apply(ctx, p))
+
+	for _, name := range []string{"1.01. One.flac", "2.01. Two.flac", "CD1/rip.log"} {
+		_, err := os.Stat(filepath.Join(dir, name))
+		assert.NoError(t, err, name)
+	}
+	_, err = os.Stat(filepath.Join(dir, "CD2"))
+	assert.True(t, os.IsNotExist(err), "the emptied disc folder is removed")
+
+	again := plan()
+	assert.False(t, again.Changes(), "%+v", again)
+}

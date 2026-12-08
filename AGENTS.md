@@ -114,9 +114,10 @@ planning again changes nothing.
 - `internal/tags` - TagLib reader and writer, including the selective
   `Update` that replaces one family (text, ReplayGain, pictures) at a time
 - `internal/inspect` - reads an album directory into an `Album`: audio
-  files (FLAC, and MP3 for lossy-only tracks) with tags, audio identity
-  (`Options.Identity`, by format), durations, and pictures; `Albums`
-  walks a root for album directories
+  files (FLAC, and MP3 for lossy-only tracks), and with
+  `Options.AnyDiscFolder` those in its folders as discs, with tags,
+  audio identity (`Options.Identity`, by format), durations, and
+  pictures; `Albums` walks a root for album directories
 - `internal/snapshot` - the stat (size, mtime, ctime, inode) of
   directories' entries when a command last left an album settled, cached
   so a library-wide command skips untouched albums without reading them

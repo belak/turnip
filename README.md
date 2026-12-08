@@ -103,6 +103,10 @@ changes exits 1 rather than apply them. `turnip COMMAND
   Its change screen also lists the album-wide tags that stay as they are,
   and each track's title and, when it differs from the album artist, its
   artist, so nothing looks missing when nothing changes.
+  `--disc-per-folder` imports a rip split into folders (`CD1/`, `CD2/`)
+  as one album: each folder is a disc, in name order, when the tags
+  don't say, the tracks land in the album directory, and each folder
+  keeps its logs and cues.
 - `fix [PATH...]` brings every album under the root, or under the paths,
   up to date: `tag`, `art`, `gain`, `compress`, and `rename` together,
   with one write per file before compressing. Albums are tagged against

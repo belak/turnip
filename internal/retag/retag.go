@@ -197,7 +197,7 @@ func (w *Writer) write(ctx context.Context, dir, stage string, e Edit) error {
 	}
 	staged := path
 	if !w.InPlace {
-		staged = filepath.Join(stage, e.Name)
+		staged = filepath.Join(stage, filepath.Base(e.Name))
 		if err := fsafe.Copy(path, staged); err != nil {
 			return err
 		}

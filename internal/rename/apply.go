@@ -77,8 +77,9 @@ func (e Executor) step(phase, detail string) {
 	}
 }
 
-// Apply carries out a plan: files renamed in order, then the album
-// directory moved and the directories it left empty removed. Nothing is
+// Apply carries out a plan: files renamed in order, the disc folders
+// that leaves empty removed, then the album directory moved and the
+// directories it left empty removed. Nothing is
 // ever replaced. Cancelling ctx stops before the next step.
 func (e Executor) Apply(ctx context.Context, p *Plan) error {
 	if len(p.Errors) > 0 {
@@ -102,6 +103,9 @@ func (e Executor) Apply(ctx context.Context, p *Plan) error {
 			return fmt.Errorf("rename %s: %w", m.From, err)
 		}
 		crash.Point(crash.PathRenamed)
+	}
+	if err := removeEmptied(p); err != nil {
+		return err
 	}
 	if p.From == p.To {
 		return nil
@@ -128,6 +132,26 @@ func (e Executor) Apply(ctx context.Context, p *Plan) error {
 		entries, err := os.ReadDir(d)
 		if err != nil || len(entries) > 0 {
 			break
+		}
+		if err := os.Remove(d); err != nil {
+			return fmt.Errorf("remove empty directory: %w", err)
+		}
+	}
+	return nil
+}
+
+// removeEmptied removes the disc folders the plan's moves took the last
+// files out of.
+func removeEmptied(p *Plan) error {
+	for _, m := range p.Moves {
+		dir, _, nested := strings.Cut(m.From, "/")
+		if !nested {
+			continue
+		}
+		d := filepath.Join(p.From, dir)
+		entries, err := os.ReadDir(d)
+		if err != nil || len(entries) > 0 {
+			continue
 		}
 		if err := os.Remove(d); err != nil {
 			return fmt.Errorf("remove empty directory: %w", err)

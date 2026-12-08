@@ -46,7 +46,7 @@ type Candidate struct {
 func Locals(a *inspect.Album) []match.Local {
 	out := make([]match.Local, len(a.Files))
 	for i, f := range a.Files {
-		out[i] = match.Local{Name: f.Name, Tags: f.Tags, Length: f.Audio.Length, Hint: match.ParseHint(f.Name, f.Tags)}
+		out[i] = match.Local{Name: f.Name, Tags: f.Tags, Length: f.Audio.Length, Hint: match.ParseHint(f.Name, f.Tags, a.Disc(f.Name))}
 	}
 	return out
 }

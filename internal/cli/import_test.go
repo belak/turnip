@@ -133,6 +133,51 @@ func TestImportChooseAgain(t *testing.T) {
 	assert.Equal(t, []string{testkit.MBID(2)}, got["MUSICBRAINZ_ALBUMID"])
 }
 
+// TestImportDiscPerFolder imports a rip split into folders, without
+// DISCNUMBER tags, only with --disc-per-folder: the folders give the discs
+// in name order, the tracks land in the album directory, and each folder
+// keeps its sidecars.
+func TestImportDiscPerFolder(t *testing.T) {
+	e := newEnv(t)
+	srv := newMBServer(t)
+	r := testkit.Release(1, testkit.ReleaseOpts{Titles: []string{"One", "Two"}})
+	disc2 := testkit.Release(1, testkit.ReleaseOpts{Titles: []string{"Three", "Four"}}).Media[0]
+	disc2.Position = 2
+	for i := range disc2.Tracks {
+		disc2.Tracks[i].ID += "-d2"
+		disc2.Tracks[i].Recording.ID += "-d2"
+	}
+	r.Media = append(r.Media, disc2)
+	srv.add(r)
+	src := filepath.Join(e.dir, "rips", "two discs")
+	for d, folder := range []string{"CD1", "CD2"} {
+		for n := 1; n <= 2; n++ {
+			tags := fixture.Tags("ALBUMARTIST", "Artist", "ALBUM", "Album", "TRACKNUMBER", fmt.Sprint(n),
+				"MUSICBRAINZ_ALBUMID", testkit.MBID(1))
+			fixture.FLAC{Tags: tags, Tone: 400 + 100*d + 37*n}.Write(t, filepath.Join(src, folder, fmt.Sprintf("%02d.flac", n)))
+		}
+		fixture.WriteFile(t, filepath.Join(src, folder, "rip.log"), []byte("log "+folder))
+	}
+	target := filepath.Join(e.root, "Artist", "Album (2000)")
+
+	code, _, stderr := e.cmd(t, "import", "-n", src)
+	assert.Equal(t, exitFailure, code)
+	assert.Contains(t, stderr, "import with --disc-per-folder")
+
+	code, out, stderr := e.answer(t, "a\n", "import", "--disc-per-folder", src)
+	assert.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "imported: "+target+"/\n")
+	for name, want := range map[string]string{"1.01. One.flac": "1", "1.02. Two.flac": "1", "2.01. Three.flac": "2", "2.02. Four.flac": "2"} {
+		assert.Equal(t, []string{want}, readTags(t, filepath.Join(target, name))["DISCNUMBER"], name)
+	}
+	assert.Equal(t, "log CD1", readFile(t, filepath.Join(target, "CD1", "rip.log")))
+	assert.Equal(t, "log CD2", readFile(t, filepath.Join(target, "CD2", "rip.log")))
+
+	code, out, _ = e.cmd(t, "fix", target)
+	assert.Equal(t, exitOK, code)
+	assert.Equal(t, target+": up to date\n", out)
+}
+
 // TestImportMoveConfig moves by import.move, which --copy overrides for
 // one run; --move with --copy is a usage error.
 func TestImportMoveConfig(t *testing.T) {

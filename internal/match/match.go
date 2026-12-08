@@ -45,13 +45,18 @@ var hintRes = []*regexp.Regexp{
 // ParseHint reads "NN. Title", "NN - Title", or "D-NN Title" from a file
 // name, filling only what the tags lack: the title when there is no
 // TITLE, the number when there is no TRACKNUMBER, and the disc when there
-// is no DISCNUMBER. It returns an empty hint when the tags have both a
-// title and a track number.
-func ParseHint(name string, tags map[string][]string) Hint {
+// is no DISCNUMBER. disc is the disc the file's folder gives, 0 for none,
+// and comes before the name's.
+func ParseHint(name string, tags map[string][]string, disc int) Hint {
+	var folder Hint
+	noDisc := meta.ParseInt(tagValue(tags, "disc")) == 0
+	if noDisc {
+		folder.Disc = disc
+	}
 	title := tagValue(tags, "title")
 	_, hasNumber := meta.ParseNumber(tagValue(tags, "number"))
 	if title != "" && hasNumber {
-		return Hint{}
+		return folder
 	}
 	stem := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	for _, re := range hintRes {
@@ -59,7 +64,7 @@ func ParseHint(name string, tags map[string][]string) Hint {
 		if m == nil {
 			continue
 		}
-		var h Hint
+		h := folder
 		get := func(group string) string {
 			if i := re.SubexpIndex(group); i >= 0 {
 				return m[i]
@@ -73,12 +78,12 @@ func ParseHint(name string, tags map[string][]string) Hint {
 			h.Number, _ = strconv.Atoi(get("number"))
 			h.HasNumber = true
 		}
-		if d := get("disc"); d != "" && meta.ParseInt(tagValue(tags, "disc")) == 0 {
+		if d := get("disc"); d != "" && noDisc && h.Disc == 0 {
 			h.Disc, _ = strconv.Atoi(d)
 		}
 		return h
 	}
-	return Hint{}
+	return folder
 }
 
 func tagValue(tags map[string][]string, field string) string {

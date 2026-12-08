@@ -23,12 +23,21 @@ type session struct {
 	// cur is the album's turnip.toml, nil when it has none or it was not
 	// read.
 	cur *intent.Intent
+	// anyDiscFolder reads every folder in an album directory as a disc
+	// (import --disc-per-folder).
+	anyDiscFolder bool
 }
 
 // open loads the config and reads the album directory arg selects, with
 // its turnip.toml.
 func (a *app) open(ctx context.Context, arg string) (*session, error) {
-	s, err := a.openAlbum(ctx, arg)
+	return a.openWith(ctx, arg, false)
+}
+
+// openWith is open, reading every folder in the album directory as a
+// disc when anyDiscFolder is set.
+func (a *app) openWith(ctx context.Context, arg string, anyDiscFolder bool) (*session, error) {
+	s, err := a.openDir(ctx, arg, anyDiscFolder)
 	if err != nil {
 		return nil, err
 	}
@@ -41,6 +50,10 @@ func (a *app) open(ctx context.Context, arg string) (*session, error) {
 // openAlbum is open without turnip.toml, for rename, which does not use
 // it.
 func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
+	return a.openDir(ctx, arg, false)
+}
+
+func (a *app) openDir(ctx context.Context, arg string, anyDiscFolder bool) (*session, error) {
 	cfg, _, err := a.loadConfig()
 	if err != nil {
 		return nil, err
@@ -53,6 +66,7 @@ func (a *app) openAlbum(ctx context.Context, arg string) (*session, error) {
 	if err != nil {
 		return nil, usageErr(err)
 	}
+	s.anyDiscFolder = anyDiscFolder
 	if err := s.read(ctx, dir); err != nil {
 		return nil, err
 	}
@@ -73,7 +87,7 @@ func (a *app) newSession(cfg *config.Config) (*session, error) {
 
 // read reads the album directory. Its turnip.toml is left unread.
 func (s *session) read(ctx context.Context, dir string) error {
-	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac})
+	al, err := inspect.Read(ctx, dir, inspect.Options{FLAC: s.flac, AnyDiscFolder: s.anyDiscFolder})
 	if err != nil {
 		return failureErr(err)
 	}

@@ -134,7 +134,7 @@ func (e *Executor) encode(ctx context.Context, p *Plan, j Job) (int64, error) {
 		return 0, err
 	}
 	defer func() { _ = os.RemoveAll(stage) }()
-	staged := filepath.Join(stage, j.Name)
+	staged := filepath.Join(stage, filepath.Base(j.Name))
 	if err := e.FLAC.Encode(ctx, path, staged, p.Args); err != nil {
 		if ctx.Err() != nil {
 			return 0, ctx.Err()
